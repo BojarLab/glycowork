@@ -2091,6 +2091,11 @@ def test_composition_to_mass():
             for label in ('Dimethyl:2H(4)', 'Dimethyl:2H(4)13C(2)', 'Dimethyl:2H(6)13C(2)')] == [4.025107, 6.031817, 8.04437]
     with pytest.raises(ValueError, match = 'no elemental formula'):
         get_formula('H5N4', peptide = 'NGTK[Dimethyl:2H(4)]')
+    # diethyl labeling (Unimod 518, light) has a formula; its 13C4 form weighs four 13C more and, isotope-coded, has none
+    assert get_formula('H5N4', peptide = 'NGTK[Diethyl]') == get_formula('H5N4', peptide = 'NGTK[+C4H8]')
+    assert round(composition_to_mass('H5N4', peptide = 'NGTK[Diethyl:13C(4)]') - composition_to_mass('H5N4', peptide = 'NGTK[Diethyl]'), 6) == 4.013421
+    with pytest.raises(ValueError, match = 'no elemental formula'):
+        get_formula('H5N4', peptide = 'NGTK[Diethyl:13C(4)]')
     # Permethylated reduced should add extra methyl (ring-opening creates methylatable OH at C5)
     comp = {'Hex': 5, 'HexNAc': 2}
     base_perm = composition_to_mass(comp, sample_prep = 'permethylated')

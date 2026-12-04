@@ -1418,8 +1418,8 @@ def get_volcano(
     ax.scatter(x[~sig], y[~sig], color = 'a3', names = labels[~sig], **kwargs)
     ax.scatter(x[sig & (x <= 0)], y[sig & (x <= 0)], color = 'b1', names = labels[sig & (x <= 0)], **kwargs)
     ax.scatter(x[sig & (x > 0)], y[sig & (x > 0)], color = 'a1', names = labels[sig & (x > 0)], **kwargs)
-    ax.set(xlabel = x_metric, ylabel = '-log10(corr p-val)',
-           title = df_res.attrs.get('dataset', '') if title is None else title)
+    heading = df_res.attrs.get('dataset', '') if title is None else title
+    ax.set(xlabel = x_metric, ylabel = '-log10(corr p-val)', title = heading)
     ax.axhline(-np.log10(y_thresh))
     ax.axvline(x_thresh)
     ax.axvline(-x_thresh)
@@ -1431,6 +1431,19 @@ def get_volcano(
                                                     {'size': 8, 'va': 'baseline'}))
     if highlight is not None:
         ax.highlight(highlight)
+    # The plot in its own terms, which every file of it carries as alt text: how many rise and fall past the thresholds,
+    # and the largest changes each way
+    noun = ('glycosites' if 'Glycosite' in df_res.columns else 'glycans' if all('(' in str(v) for v in labels) else
+            'features')
+    named = lambda idx: ', '.join(f'{labels[i]} ({x[i]:+.2f})' for i in idx)
+    ups, downs = np.where(sig & (x > 0))[0], np.where(sig & (x <= 0))[0]
+    fig.alt_text = (f"{heading + ': v' if heading else 'V'}olcano plot of {len(x):,} {noun}, {x_metric} against "
+                    f"-log10 corrected p. {f'{len(ups):,} up and {len(downs):,} down' if sig.any() else 'None'} past "
+                    f"corrected p < {y_thresh:.3g}"
+                    + (f" and |{x_metric}| > {x_thresh:g}" if x_thresh else '') + '.'
+                    + (f" Largest increases: {named(ups[np.argsort(-x[ups])][:3])}." if len(ups) else '')
+                    + (f" Largest decreases: {named(downs[np.argsort(x[downs])][:3])}." if len(downs) else '')
+                    + (f" Highlighted: {', '.join(map(str, highlight))}." if highlight else ''))
     finish(fig, filepath = filepath, interactive = interactive)
 
 

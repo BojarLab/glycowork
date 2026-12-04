@@ -1,7 +1,8 @@
 # Changelog
 
 ## [1.12.1]
-- Raised required `viscose` version to `0.3.3` (1b93b15)
+- Raised required `viscose` version to `0.4.0` (1b93b15)
+- Raised required `glycorender` version to `0.6.0`, with which PDFs from `GlycoDraw` are tagged PDFs that carry the drawing's description as alt text for screen readers ()
 
 ### motif
 #### processing
@@ -32,7 +33,7 @@
 
 #### annotate
 ##### Fixed 🐛
-- Made sure composition-only glycans get the same `dHex` -> `Fuc` and `Sia` = `Neu5Ac` + `Neu5Gc` operations as structure-glycans in `get_k_saccharides` ()
+- Made sure composition-only glycans get the same `dHex` -> `Fuc` and `Sia` = `Neu5Ac` + `Neu5Gc` operations as structure-glycans in `get_k_saccharides` (a6fa0f9)
 
 ### glycan_data
 #### data_entry
