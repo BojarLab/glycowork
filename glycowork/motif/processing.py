@@ -392,7 +392,7 @@ def enforce_class(glycan: str, # Glycan in IUPAC-condensed nomenclature
     glycan = glycan[:-3] if glycan.endswith('-ol') else glycan[:-4] if glycan.endswith('1Cer') else glycan
     truth = bool(re.search(f"({_CLASS_POOLS[glycan_class]})$", glycan))
     if truth and glycan_class in {'free', 'lipid', 'O'}:
-        truth = not re.search(r'(GlcNAc\(b1-4\)GlcNAc|\[Fuc\(a1-6\)]GlcNAc)$', glycan)
+        truth = not re.search(r'(GlcNAc\(b1-4\)GlcNAc|\[Fuc\(a1-6\)]GlcNAc|Man\(b1-4\)GlcNAc)$', glycan)
     return conf > extra_thresh if not truth and conf is not None else truth
 
 
@@ -406,7 +406,8 @@ def get_class(glycan: str # Glycan in IUPAC-condensed nomenclature
         return 'free'
     if glycan.endswith(('1Cer', 'Ins')):
         return 'lipid'
-    if glycan.endswith(('GlcNAc(b1-4)GlcNAc', '[Fuc(a1-6)]GlcNAc', '[Fuc(a1-3)]GlcNAc')):
+    # (an N-glycan cut by an endoglycosidase, or freed in the cytosol, keeps one GlcNAc of its chitobiose core: Man(b1-4)GlcNAc, which no O-glycan ends in)
+    if glycan.endswith(('GlcNAc(b1-4)GlcNAc', '[Fuc(a1-6)]GlcNAc', '[Fuc(a1-3)]GlcNAc', 'Man(b1-4)GlcNAc')):
         return 'N'
     if re.search(r'(GalNAc|GalNAcOS|GalNAc[46]S|Man|Fuc|Gal|GlcNAc|GlcNAcOS|GlcNAc6S)$', glycan):
         return 'O'

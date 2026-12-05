@@ -2094,6 +2094,9 @@ def test_composition_to_mass():
     # diethyl labeling (Unimod 518, light) has a formula; its 13C4 form weighs four 13C more and, isotope-coded, has none
     assert get_formula('H5N4', peptide = 'NGTK[Diethyl]') == get_formula('H5N4', peptide = 'NGTK[+C4H8]')
     assert round(composition_to_mass('H5N4', peptide = 'NGTK[Diethyl:13C(4)]') - composition_to_mass('H5N4', peptide = 'NGTK[Diethyl]'), 6) == 4.013421
+    # an N-terminal carbamidomethyl Cys cyclized (Unimod 26, a delta from Cys): carbamidomethyl less NH3
+    assert get_formula('H5N4', peptide = 'C[Pyro-carbamidomethyl]GLVPVLAENYNK') == get_formula('H5N4', peptide = 'C[Carbamidomethyl]GLVPVLAENYNK[-NH3]')
+    assert round(composition_to_mass('H5N4', peptide = 'C[Carbamidomethyl]GLVPVLAENYNK') - composition_to_mass('H5N4', peptide = 'C[Pyro-carbamidomethyl]GLVPVLAENYNK'), 6) == 17.026549
     with pytest.raises(ValueError, match = 'no elemental formula'):
         get_formula('H5N4', peptide = 'NGTK[Diethyl:13C(4)]')
     # Permethylated reduced should add extra methyl (ring-opening creates methylatable OH at C5)
@@ -2823,11 +2826,15 @@ def test_get_class():
     assert get_class("[Glc(b1-3)]Glc(b1-6)Glc") == "repeat"
     assert get_class("Gal(b1-3)GalNAc1Ser") == "O"  # amino-acid aglycones, as canonicalize_iupac keeps them
     assert get_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc1Asn") == "N"
+    assert get_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc") == "N"  # Endo H product / cytosolic free N-glycan, one GlcNAc left
 
 
 def test_enforce_class():
     # Test N-glycan
     assert enforce_class("GlcNAc(b1-4)GlcNAc", "N") == True
+    assert enforce_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc", "N") == True
+    assert enforce_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc", "O") == False
+    assert enforce_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc-ol", "free") == False
     assert enforce_class("GalNAc(b1-3)GalNAc", "N") == False
     # Test O-glycan
     assert enforce_class("GalNAc(b1-3)GalNAc", "O") == True

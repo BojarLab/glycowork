@@ -1,8 +1,8 @@
 # Changelog
 
 ## [1.12.1]
-- Raised required `viscose` version to `0.4.0` (1b93b15)
-- Raised required `glycorender` version to `0.6.0`, with which PDFs from `GlycoDraw` are tagged PDFs that carry the drawing's description as alt text for screen readers ()
+- Raised required `viscose` version to `0.4.0` (1b93b15, 0424688)
+- Raised required `glycorender` version to `0.6.0`, with which PDFs from `GlycoDraw` are tagged PDFs that carry the drawing's description as alt text for screen readers (0424688)
 
 ### motif
 #### processing
@@ -14,6 +14,7 @@
 
 ##### Fixed 🐛
 - Fixed `get_class` returning an empty class for milk oligosaccharides with a `Fuc(a1-3)` on the reducing-end `Glc` (5f37044)
+- Fixed `get_class` calling N-glycans with a single reducing-end `GlcNAc` (endoglycosidase products and cytosolic free N-glycans, ending in `Man(b1-4)GlcNAc`) O-glycans, and `enforce_class` admitting them to the O, free and lipid classes ()
 
 ##### Deprecated ⚠️
 
