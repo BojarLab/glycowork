@@ -177,6 +177,28 @@ def _tree_embeddings(g1: GlycanGraph,  # Glycan graph
     return (embed(r2[0], v) for v in g1)
 
 
+def _forest_embeddings(g1: GlycanGraph,  # Glycan graph
+                       g2: GlycanGraph,  # Motif graph with several trees (floating parts)
+                       node_match: Callable[[dict, dict], bool]  # Node matcher, called as node_match(g1 data, g2 data)
+                       ) -> Iterator[set[frozenset[int]]] | None:  # One {g1 node set} per placement of the motif's trees, the same set as often as it is reached; None if VF2 is needed
+    "Induced subgraph isomorphism of an out-forest motif: each tree embeds rooted as in _tree_embeddings, the trees' images are disjoint, and no g1 edge joins two of them, which in an out-forest g1 means that the parent of a tree's root image lies in no other tree's image"
+    if _roots(g1) is None or (r2 := _roots(g2)) is None:
+        return None
+    embed, p1 = _embedder(g1, g2, node_match), g1.pred
+    # each tree's images with the g1 parent of their root image, trees with the fewest images first (the order only changes how fast the search ends)
+    trees = sorted(([(s, next(iter(p1[v]), None)) for v in g1 for s in embed(u, v)] for u in r2), key = len)
+
+    def place(i, used, parents):  # placements of trees i onwards beside the images in used, whose root images hang from parents
+        if i == len(trees):
+            yield {used}
+            return
+        for s, p in trees[i]:
+            if p not in used and used.isdisjoint(s) and parents.isdisjoint(s):
+                yield from place(i + 1, used | s, parents | {p})
+
+    return place(0, frozenset(), frozenset())
+
+
 def _embedder(g1: GlycanGraph,  # Glycan graph
               g2: GlycanGraph,  # Motif graph
               node_match: Callable[[dict, dict], bool]  # Node matcher, called as node_match(g1 data, g2 data)
@@ -677,7 +699,7 @@ def subgraph_isomorphism(glycan: str | GlycanGraph | nx.DiGraph, # Glycan sequen
             return (0, []) if return_matches else 0 if count else False
         # after PTM wildcarding, the wildcard matcher is the one that checks the stated PTM positions kept in 'ptm'
         node_match = categorical_node_match_wildcard('string_labels', 'unknown', {}, 'termini', 'flexible') if ptm else _label_match
-    if (not return_matches or return_matches is _ANY_ORDER) and (hits := _tree_embeddings(g1, g2, node_match)) is not None:  # only the order of returned matches still needs VF2
+    if (not return_matches or return_matches is _ANY_ORDER) and ((hits := _tree_embeddings(g1, g2, node_match)) is not None or (hits := _forest_embeddings(g1, g2, node_match)) is not None):  # only the order of returned matches still needs VF2
         if return_matches:
             return len(hits := set().union(*hits)), [sorted(h) for h in hits]
         return len(set().union(*hits)) if count else any(hits)

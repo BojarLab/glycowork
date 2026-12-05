@@ -36,6 +36,10 @@
 ##### Fixed 🐛
 - Made sure composition-only glycans get the same `dHex` -> `Fuc` and `Sia` = `Neu5Ac` + `Neu5Gc` operations as structure-glycans in `get_k_saccharides` (a6fa0f9)
 
+#### graph
+##### Changed 🔄
+- `subgraph_isomorphism` matches motifs with floating parts (several unconnected parts) in glycans without networkx's VF2 when `return_matches` is off, as it did for one-part motifs: same answers, 4-13x faster on such motifs ()
+
 ### glycan_data
 #### data_entry
 ##### Added ✨
