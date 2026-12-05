@@ -14,7 +14,7 @@
 
 ##### Fixed 🐛
 - Fixed `get_class` returning an empty class for milk oligosaccharides with a `Fuc(a1-3)` on the reducing-end `Glc` (5f37044)
-- Fixed `get_class` calling N-glycans with a single reducing-end `GlcNAc` (endoglycosidase products and cytosolic free N-glycans, ending in `Man(b1-4)GlcNAc`) O-glycans, and `enforce_class` admitting them to the O, free and lipid classes ()
+- Fixed `get_class` calling N-glycans with a single reducing-end `GlcNAc` (endoglycosidase products and cytosolic free N-glycans, ending in `Man(b1-4)GlcNAc`) O-glycans, and `enforce_class` admitting them to the O, free, and lipid classes (dc48dbb)
 
 ##### Deprecated ⚠️
 
@@ -38,5 +38,12 @@
 
 ### glycan_data
 #### data_entry
+##### Added ✨
+- `read_glycoproteomics` now reads Glyco-Decipher's per-run `GlycoPeptideQuantificationArea.txt`, as deposited with its raw files, one sample per file ()
+
 ##### Fixed 🐛
 - `read_glycoproteomics(level = 'psm')` keeps GlycanFinder's fraction in the run (`<file>:F1`), so the same scan number in two fractions stays two spectra (e78b66e)
+
+#### loader
+##### Added ✨
+- Added new curated N-glycoproteomics datasets: `mouse_thymus_aging_N_PMID40704636`, `human_serum_gastriccancer_N_PMID38084450`, and `human_serum_liverdisease_N_PMID38561745` ()

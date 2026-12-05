@@ -80,6 +80,9 @@ schistosoma_mansoni_sex_N_PMID41545360,PMID:41545360,10.1038/s41467-026-68400-9,
 schistosoma_mansoni_sex_O_PMID41545360,PMID:41545360,10.1038/s41467-026-68400-9,MassIVE,MSV000097695,Schistosoma mansoni,whole worm,whole organism,,O,positive,none,RP-LC
 human_colorectal_N_PMID40285620,PMID:40285620,10.1002/advs.202415645,ProteomeXchange,PXD055935; PXD055957,Homo sapiens,colorectal,primary tissue,colorectal carcinoma,N,positive,none,RP-LC
 mouse_ovary_aging_N_PMID40073759,PMID:40073759,10.1016/j.redox.2025.103584,ProteomeXchange,PXD056126,Mus musculus,ovary,primary tissue,,N,positive,TMT,RP-LC
+mouse_thymus_aging_N_PMID40704636,PMID:40704636,10.1002/advs.202502013,ProteomeXchange,PXD058066; PXD060000,Mus musculus,thymus,primary tissue,,N,positive,TMT,RP-LC
+human_serum_gastriccancer_N_PMID38084450,PMID:38084450,10.1002/advs.202306955,jPOST,JPST001841; PXD036733,Homo sapiens,serum,body fluid,gastric carcinoma,N,positive,none,RP-LC
+human_serum_liverdisease_N_PMID38561745,PMID:38561745,10.1186/s12964-024-01569-y,jPOST,,Homo sapiens,serum,body fluid,hepatocellular carcinoma,N,positive,none,RP-LC
 A549_influenza_PMID33046650,PMID:33046650,10.1073/pnas.2008203117,Synapse,syn21975628,Homo sapiens,lung,cell line,lung adenocarcinoma,,,,
 HEK_XBP1_PMID30305426,PMID:30305426,10.1073/pnas.1805425115,,,Homo sapiens,kidney,cell line,,,,,
 bacteria_PMID20973590,PMID:20973590,10.1021/ac1022309,,,Escherichia coli; Enterobacter cloacae; Staphylococcus aureus; Bacillus subtilis,,bacteria,,,,,

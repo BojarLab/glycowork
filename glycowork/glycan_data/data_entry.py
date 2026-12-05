@@ -18,7 +18,7 @@ from glycowork.motif.graph import glycan_to_nxGraph, compare_glycans
 _GP_SIGNATURES = [('fragpipe', ('totalglycancomposition', 'proteinstart')), ('pglyco', ('prosites', 'glycancomposition')), ('byologic', ('xicareasummed', 'mod.summary')),
                   ('byonic', ('proteinname', 'glycansnhfagna')), ('byonic', ('proteinname', 'composition', 'position')), ('glycresoft', ('glycopeptide', 'peptide_start')),
                   ('metamorpheus', ('plausibleglycancomposition', 'fullsequence')), ('decipher', ('glycosite', 'glycancomposition')), ('strucgp', ('glycosite_position', 'glycancomposition')),
-                  ('glycanfinder', ('proteinaccession', 'glycantype')), ('decipher_site', ('site', 'glycan'))]  # columns (whitespace removed, lowercased) that identify each glycoproteomics engine
+                  ('glycanfinder', ('proteinaccession', 'glycantype')), ('decipher_site', ('site', 'glycan')), ('decipher_site', ('glycosite', 'glycan', 'area'))]  # columns (whitespace removed, lowercased) that identify each glycoproteomics engine
 _SUMMARY_HEAD = re.compile(r'Absolute Intensity|Analyte Area(?: - Background Area)?\tCalibrated|(?:Background Subtracted )?Intensities \(Area\)\t')  # an abundance block of a LaCyTools Summary.txt, or of a MassyTools 1 or 2 summary.txt
 _LACY_QC = re.compile(r'(Mass Accuracy \[ppm\]|Isotopic Pattern Quality|S/N) \((\d+)\+\)')  # the quality blocks of a LaCyTools Summary.txt, one per charge state
 _TAG_MASSES = (140.095, 144.1021, 148.1092, 224.1525, 225.1558, 229.1629, 304.2054,
@@ -72,7 +72,7 @@ def _gp_engine(df: pd.DataFrame # a table as read from file
                ) -> tuple[str | None, dict]: # (engine, or None if none matches; header map with whitespace removed and lowercased)
     "Recognizes the output of a glycoproteomics search engine by its columns"
     c = {re.sub(r'\s+', '', str(k)).lower(): k for k in df.columns}
-    ok = {'decipher_site': lambda: df[c['site']].astype(str).str.contains('@').any(), 'byonic': lambda: any(k.startswith('peptide') for k in c)}  # a Glyco-Decipher site is 'P00738@211' and Byonic always reports the peptide, whereas a table of one's own may well have 'Site' and 'Glycan', or 'Protein Name', 'Position', and 'Composition' columns
+    ok = {'decipher_site': lambda: df[c['site' if 'site' in c else 'glycosite']].astype(str).str.contains('@').any(), 'byonic': lambda: any(k.startswith('peptide') for k in c)}  # a Glyco-Decipher site is 'P00738@211' and Byonic always reports the peptide, whereas a table of one's own may well have 'Site' and 'Glycan', or 'Protein Name', 'Position', and 'Composition' columns
     return next((s for s, ks in _GP_SIGNATURES if all(k in c for k in ks) and ok.get(s, lambda: True)()), None), c
 
 
@@ -244,11 +244,11 @@ def read_glycoproteomics(files: str | Path | pd.DataFrame | list[str | Path | pd
                 scans, charges = list(col('scan')), list(col('z'))
                 runs = [f'{stem}:{m[1]}' if level == 'psm' and (m := re.match(r'(F\d+):', str(s))) else stem for s in scans]
                 peptides = [re.sub(r'[^A-Z]', '', re.sub(r'\([^)]*\)', '', str(s))) for s in col('peptide')]
-        else:  # Glyco-Decipher site table: 'P00738@211;P00739@153' maps to the first protein, 'O43866@226;O43866@229' to the ambiguous site '226/229'
-            sites = [str(s).split(';') for s in col('site')]
+        else:  # Glyco-Decipher site table, or its per-run GlycoPeptideQuantificationArea.txt: 'P00738@211;P00739@153' maps to the first protein, 'O43866@226;O43866@229' to the ambiguous site '226/229'
+            sites = [str(s).split(';') for s in col('site' if 'site' in c else 'glycosite')]
             prots = [s[0].split('@')[0] if '@' in s[0] else None for s in sites]
             pairs = [[('/'.join(x.split('@')[-1] for x in s if x.split('@')[0] == p), g)] if isinstance(g, str) else None for s, p, g in zip(sites, prots, col('glycan'))]
-            ions, wide = list(range(len(df))), {k: k for k in df.columns[2:]}
+            ions, wide = ([f'{p}/{g}' for p, g in zip(col('peptide'), col('glycan'))], {c['area']: stem}) if 'area' in c else (list(range(len(df))), {k: k for k in df.columns[2:]})  # the quantification file is one run, with one area per peptide and glycan
         if level == 'psm' and scans is None:
             raise ValueError(f"'{stem}' ({sig}) names no spectra; level = 'psm' reads FragPipe or O-Pair, pGlyco3, Byonic (with its 'Scan #' column), MetaMorpheus, and GlycanFinder output")
         wide = wide or {k: m[1] for k in df.columns if (m := re.fullmatch(r'Intensity\((.+)\)', str(k)))}  # pGlycoQuant appends one column per run to pGlyco3 or Byonic results

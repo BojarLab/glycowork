@@ -9970,6 +9970,13 @@ def test_read_glycoproteomics_other_engines():
         out = read_glycoproteomics(decipher)
     assert out.set_index('ID').to_dict('index') == {'O43866_226/229_H4N5': {'H_1': 3.8e6, 'H_2': 0.0}, 'P00738_211_H5N4A2': {'H_1': 2e6, 'H_2': 1e6}}
     assert sorted(read_glycoproteomics(decipher.iloc[1:].assign(Glycan = ['Hex(5)HexNAc(4)NeuAc(2)+Na', 'Hex(5)HexNAc(4)NeuAc(2)Na(1)']))['ID']) == ['O75882_1073_H5N4A2', 'P00738_211_H5N4A2']  # an adduct is dropped, not read as a mass delta
+    quant = pd.DataFrame({'Peptide': ['AALAAFNAQNNGSNFQLEEISR', 'AALAAFNAQNNGSNFQLEEISRK', 'AALAAFNAQNNGSNFQLEEISR'], 'Glycan': ['Hex(5)HexNAc(4)NeuAc(2)'] * 2 + ['Hex(4)HexNAc(4)NeuAc(1)+214.99'],
+                          'GlycoSite': ['P02765@176;'] * 3, 'Area': ['3e6', '1e6', '5e5']})
+    with pytest.warns(UserWarning, match = 'unparseable'):
+        out = read_glycoproteomics([quant, quant.assign(Area = ['2e6', '0', '1e6'])], sample_map = {'sample1': 'HC_1', 'sample2': 'GC_1'})
+    assert out.to_dict('list') == {'ID': ['P02765_176_H5N4A2'], 'HC_1': [4e6], 'GC_1': [2e6]}  # Glyco-Decipher's GlycoPeptideQuantificationArea.txt is one run, in which the peptides of a site add up
+    with pytest.raises(ValueError, match = 'not a recognized'):  # 'GlycoSite', 'Glycan', and 'Area' without a Glyco-Decipher site such as 'P02765@176'
+        read_glycoproteomics(pd.DataFrame({'Peptide': ['EEQYNSTYR'], 'Glycan': ['H5N4F1'], 'GlycoSite': ['180'], 'Area': ['1.0']}))
     glycanfinder = pd.DataFrame({'Protein Accession': ['P02749|APOH_HUMAN'], 'Peptide': ['LGN(+2786.96)WSAMPS(+755.30)C(+57.02)K'], 'Glycan': ['(HexNAc)4(Hex)5(NeuAc)4;(HexNAc)3(Fuc)1'],
                                  'Glycan Type': ['N-Link;O-Link'], 'Area C_3': ['10'], 'Area H_1': ['20'], 'Sample Profile (Ratio)': ['1.00:2.00'], 'Area C': ['10'], 'Start': ['251']})
     assert read_glycoproteomics(glycanfinder).set_index('ID').to_dict('index') == {'P02749_253_H5N4A4': {'C_3': 10.0, 'H_1': 20.0}, 'P02749_259_N3F1': {'C_3': 10.0, 'H_1': 20.0}}
