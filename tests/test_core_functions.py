@@ -9886,6 +9886,12 @@ def test_read_glycoproteomics_fragpipe(tmp_path):
                                                                                       'case_1': ['1', '2', '3', '4'], 'Apex Retention Time': ['30.1'] * 4})  # TMT: one column per channel after 'Quan Usage', named by the annotation file or by the channel
     tmt.to_csv(tmp_path / 'ctrl' / 'psm.tsv', sep = '\t', index = False)
     assert read_glycoproteomics(tmp_path / 'ctrl' / 'psm.tsv').to_dict('list') == {'ID': ['P19652_103_H5N4A2'], 'ctrl_126': [30.0], 'case_1': [3.0]}  # every PSM of a glycoform adds up, a bare channel gets its plex
+    old = tmt.drop(columns = 'Total Glycan Composition')
+    old.insert(0, 'Observed Modifications', ['HexNAc(4)Hex(5)NeuAc(2) % 2204.7724'] * 2 + ['HexNAc(4)Hex(5)Fuc(1)NeuAc(2) % 2350.8303', 'Mod1: Deamidation (PeakApex: 0.9838)'])  # older FragPipe wrote the glycan here, where other matches carry PTM-Shepherd's mass shifts
+    old.insert(1, 'Glycan Score', ['4.6', '4.6', '1.2', ''])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')  # the mass shift of the unglycosylated match is no glycan without a site
+        assert read_glycoproteomics(old).to_dict('list') == {'ID': ['P19652_103_H5N4A2'], 'ctrl_126': [30.0], 'case_1': [3.0]}
 
 
 def test_read_glycoproteomics_pglyco_quant():

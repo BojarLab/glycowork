@@ -235,3 +235,15 @@ glycoproteomics_human_serum_liverdisease_N_PMID38561745,healthy,"HC_1,HC_2,HC_3,
 glycoproteomics_human_serum_liverdisease_N_PMID38561745,CHB,"CHB_1,CHB_2,CHB_3,CHB_4,CHB_5,CHB_6,CHB_7,CHB_8,CHB_9,CHB_10,CHB_11,CHB_12,CHB_13,CHB_14,CHB_15,CHB_16,CHB_17,CHB_18,CHB_19,CHB_20,CHB_21,CHB_22",FALSE
 glycoproteomics_human_serum_liverdisease_N_PMID38561745,cirrhosis,"LC_1,LC_2,LC_3,LC_4,LC_5,LC_6,LC_7,LC_8,LC_9,LC_10,LC_11,LC_12,LC_13,LC_14,LC_15,LC_16,LC_17,LC_18,LC_19,LC_20,LC_21",FALSE
 glycoproteomics_human_serum_liverdisease_N_PMID38561745,HCC,"HCC_1,HCC_2,HCC_3,HCC_4,HCC_5,HCC_6,HCC_7,HCC_8,HCC_9,HCC_10,HCC_11,HCC_12,HCC_13,HCC_14,HCC_15,HCC_16,HCC_17",FALSE
+glycoproteomics_human_hek293_2ff_N_PMID39930009,DMSO_0h,"DMSO_0h_1,DMSO_0h_2",FALSE
+glycoproteomics_human_hek293_2ff_N_PMID39930009,DMSO_8h,"DMSO_8h_1,DMSO_8h_2",FALSE
+glycoproteomics_human_hek293_2ff_N_PMID39930009,2FF_8h,"2FF_8h_1,2FF_8h_2",FALSE
+glycoproteomics_human_hek293_2ff_N_PMID39930009,DMSO_24h,"DMSO_24h_1,DMSO_24h_2",FALSE
+glycoproteomics_human_hek293_2ff_N_PMID39930009,2FF_24h,"2FF_24h_1,2FF_24h_2",FALSE
+glycoproteomics_human_hek293_2ff_N_PMID39930009,DMSO_48h,"DMSO_48h_1,DMSO_48h_2",FALSE
+glycoproteomics_human_hek293_2ff_N_PMID39930009,2FF_48h,"2FF_48h_1,2FF_48h_2",FALSE
+glycoproteomics_human_hek293_2ff_N_PMID39930009,DMSO_72h,"DMSO_72h_1,DMSO_72h_2",FALSE
+glycoproteomics_human_hek293_2ff_N_PMID39930009,2FF_72h,"2FF_72h_1,2FF_72h_2",FALSE
+glycoproteomics_mouse_brain_microbiome_N_PMID39930009,germfree,"germfree_male_1,germfree_female_2,germfree_female_3,germfree_male_4,germfree_male_5,germfree_female_6",FALSE
+glycoproteomics_mouse_brain_microbiome_N_PMID39930009,monocolonized,"monocolonized_male_1,monocolonized_male_2,monocolonized_male_3,monocolonized_female_4,monocolonized_female_5,monocolonized_female_6",FALSE
+glycoproteomics_mouse_brain_microbiome_N_PMID39930009,community,"community_male_1,community_male_2,community_male_3,community_female_4,community_female_5,community_female_6",FALSE

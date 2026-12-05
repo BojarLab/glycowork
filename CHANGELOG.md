@@ -44,10 +44,11 @@
 #### data_entry
 ##### Added ✨
 - `read_glycoproteomics` now reads Glyco-Decipher's per-run `GlycoPeptideQuantificationArea.txt`, as deposited with its raw files, one sample per file ()
+- `read_glycoproteomics` now reads the psm.tsv of older FragPipe glyco searches, which carry the glycan in `Observed Modifications` ()
 
 ##### Fixed 🐛
 - `read_glycoproteomics(level = 'psm')` keeps GlycanFinder's fraction in the run (`<file>:F1`), so the same scan number in two fractions stays two spectra (e78b66e)
 
 #### loader
 ##### Added ✨
-- Added new curated N-glycoproteomics datasets: `mouse_thymus_aging_N_PMID40704636`, `human_serum_gastriccancer_N_PMID38084450`, and `human_serum_liverdisease_N_PMID38561745` ()
+- Added new curated N-glycoproteomics datasets: `mouse_thymus_aging_N_PMID40704636`, `human_serum_gastriccancer_N_PMID38084450`, `human_hek293_2ff_N_PMID39930009`, `mouse_brain_microbiome_N_PMID39930009`, and `human_serum_liverdisease_N_PMID38561745` (2ef5353, )

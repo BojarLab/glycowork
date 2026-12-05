@@ -15,7 +15,7 @@ from glycowork.motif.tokenization import glycan_to_composition
 from glycowork.motif.graph import glycan_to_nxGraph, compare_glycans
 
 
-_GP_SIGNATURES = [('fragpipe', ('totalglycancomposition', 'proteinstart')), ('pglyco', ('prosites', 'glycancomposition')), ('byologic', ('xicareasummed', 'mod.summary')),
+_GP_SIGNATURES = [('fragpipe', ('totalglycancomposition', 'proteinstart')), ('fragpipe', ('observedmodifications', 'glycanscore', 'proteinstart')), ('pglyco', ('prosites', 'glycancomposition')), ('byologic', ('xicareasummed', 'mod.summary')),
                   ('byonic', ('proteinname', 'glycansnhfagna')), ('byonic', ('proteinname', 'composition', 'position')), ('glycresoft', ('glycopeptide', 'peptide_start')),
                   ('metamorpheus', ('plausibleglycancomposition', 'fullsequence')), ('decipher', ('glycosite', 'glycancomposition')), ('strucgp', ('glycosite_position', 'glycancomposition')),
                   ('glycanfinder', ('proteinaccession', 'glycantype')), ('decipher_site', ('site', 'glycan')), ('decipher_site', ('glycosite', 'glycan', 'area'))]  # columns (whitespace removed, lowercased) that identify each glycoproteomics engine
@@ -176,9 +176,10 @@ def read_glycoproteomics(files: str | Path | pd.DataFrame | list[str | Path | pd
             prots = col('proteinid') if 'proteinid' in c else col('protein')
             scans, charges = [str(s).rsplit('.', 3)[1] if str(s).count('.') >= 3 else None for s in col('spectrum')], list(col('charge'))  # 'run.00001.00001.3'
             peptides = list(col('peptide')) if 'peptide' in c else [re.sub(r'[^A-Z]', '', re.sub(r'\[[^\]]*\]', '', str(p))) for p in col('modifiedpeptide')]
-            ions = [f'{r}/{p}/{z}/{g}' for (_, r), p, z, g in zip(runs, col('modifiedpeptide'), col('charge'), col('totalglycancomposition'))]  # an experiment's raw files are fractions, so an ion is collapsed per raw file and only then summed into its experiment
+            gly = col('totalglycancomposition') if 'totalglycancomposition' in c else col('observedmodifications').where(col('observedmodifications').astype(str).str.contains('%'))  # older FragPipe wrote the glycan ('HexNAc(2)Hex(8) % 1702.5814') into Observed Modifications, where other matches carry PTM-Shepherd's mass shifts ('Mod1: Deamidation ...')
+            ions = [f'{r}/{p}/{z}/{g}' for (_, r), p, z, g in zip(runs, col('modifiedpeptide'), col('charge'), gly)]  # an experiment's raw files are fractions, so an ion is collapsed per raw file and only then summed into its experiment
             pairs = []
-            for g, am, sp, start in zip(col('totalglycancomposition'), col('assignedmodifications'), col('siteprobabilities'), col('proteinstart')):
+            for g, am, sp, start in zip(gly, col('assignedmodifications'), col('siteprobabilities'), col('proteinstart')):
                 if not isinstance(g, str) or g.startswith('Decoy'):
                     pairs.append(None)
                     continue
