@@ -29,8 +29,13 @@
 - Fixed layout-ing of extended bisecting GlcNAc structures in `GlycoDraw` (811dd27)
 
 #### analysis
+##### Added ✨
+- `get_time_series` now takes `covariates` (e.g., disease status, sex, batch, or sequencing depth), so a linear trend against time or any continuous variable, such as age or dose, is the one given them, with its OLS p-value on the residual degrees of freedom of the full model ()
+
 ##### Fixed 🐛
 - `get_pca` plots every sample when the metadata has a `sample` column, which left the plot empty (e78b66e)
+- `get_time_series` now reads bare-number timepoints whole (`K1_63_1` as 63), which it read without their first digit ()
+- `get_differential_expression` with `covariates` now leaves a motif's redistribution untested when too few samples measured all of its parts, which stopped the whole run ()
 
 #### annotate
 ##### Fixed 🐛
@@ -38,17 +43,17 @@
 
 #### graph
 ##### Changed 🔄
-- `subgraph_isomorphism` matches motifs with floating parts (several unconnected parts) in glycans without networkx's VF2 when `return_matches` is off, as it did for one-part motifs: same answers, 4-13x faster on such motifs ()
+- `subgraph_isomorphism` matches motifs with floating parts (several unconnected parts) in glycans without networkx's VF2 when `return_matches` is off, as it did for one-part motifs: same answers, 4-13x faster on such motifs (2ef5353)
 
 ### glycan_data
 #### data_entry
 ##### Added ✨
-- `read_glycoproteomics` now reads Glyco-Decipher's per-run `GlycoPeptideQuantificationArea.txt`, as deposited with its raw files, one sample per file ()
-- `read_glycoproteomics` now reads the psm.tsv of older FragPipe glyco searches, which carry the glycan in `Observed Modifications` ()
+- `read_glycoproteomics` now reads Glyco-Decipher's per-run `GlycoPeptideQuantificationArea.txt`, as deposited with its raw files, one sample per file (0008ba3)
+- `read_glycoproteomics` now reads the psm.tsv of older FragPipe glyco searches, which carry the glycan in `Observed Modifications` (4aa8819)
 
 ##### Fixed 🐛
 - `read_glycoproteomics(level = 'psm')` keeps GlycanFinder's fraction in the run (`<file>:F1`), so the same scan number in two fractions stays two spectra (e78b66e)
 
 #### loader
 ##### Added ✨
-- Added new curated N-glycoproteomics datasets: `mouse_thymus_aging_N_PMID40704636`, `human_serum_gastriccancer_N_PMID38084450`, `human_hek293_2ff_N_PMID39930009`, `mouse_brain_microbiome_N_PMID39930009`, and `human_serum_liverdisease_N_PMID38561745` (2ef5353, )
+- Added new curated N-glycoproteomics datasets: `mouse_thymus_aging_N_PMID40704636`, `human_serum_gastriccancer_N_PMID38084450`, `human_hek293_2ff_N_PMID39930009`, `mouse_brain_microbiome_N_PMID39930009`, and `human_serum_liverdisease_N_PMID38561745` (0008ba3, 4aa8819)

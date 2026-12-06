@@ -12490,6 +12490,51 @@ def test_get_time_series_motifs_transforms(sample_time_series_data):
         get_time_series(sample_time_series_data, impute = False, motifs = True, transform = "wrong")
 
 
+def test_get_time_series_covariates(sample_time_series_data):
+    from scipy.stats import t as t_dist
+    df = sample_time_series_data
+    cols = df.columns[1:].tolist()
+    rng = np.random.default_rng(0)
+    cov = pd.DataFrame({'sex': rng.choice(['F', 'M'], len(cols)), 'batch': rng.normal(size = len(cols))}, index = cols)
+    res = get_time_series(df, impute = False, transform = "Nothing", covariates = cov).set_index('Glycan')
+    assert res.attrs['test'] == 'OLS trend given covariates'
+    # The trend given the covariates is the time coefficient of one least-squares fit of each feature on time and the covariates
+    pre = impute_and_normalize(replace_outliers_winsorization(df.copy()), [cols], impute = False).set_index('glycan')
+    time = np.array([float(c.split('_')[1][1:]) for c in cols])
+    design = np.column_stack([np.ones(len(cols)), time, (cov['sex'] == 'M').astype(float), cov['batch']])
+    for glycan in pre.index:
+        y = pre.loc[glycan, cols].to_numpy(dtype = float)
+        beta, ssr = np.linalg.lstsq(design, y, rcond = None)[:2]
+        dfr = len(cols) - design.shape[1]
+        se = np.sqrt(ssr[0] / dfr * np.linalg.inv(design.T @ design)[1, 1])
+        assert res.loc[glycan, 'Change'] == pytest.approx(beta[1])
+        assert res.loc[glycan, 'p-val'] == pytest.approx(2 * t_dist.sf(abs(beta[1] / se), dfr))
+    # Without covariates nothing changes, and a bare number is read as the timepoint, not with its first digit dropped
+    plain = get_time_series(df, impute = False, transform = "Nothing")
+    bare = df.rename(columns = {c: c.replace('_h', '_') for c in cols})
+    assert get_time_series(bare, impute = False, transform = "Nothing").equals(plain)
+    with pytest.raises(ValueError, match = "linear trend"):
+        get_time_series(df, impute = False, degree = 2, covariates = cov)
+    with pytest.raises(ValueError, match = "explain the timepoints"):
+        get_time_series(df, impute = False, covariates = pd.Series(2 * time + 1, index = cols))
+
+
+def test_get_differential_expression_covariates_sparse_motif_parts():
+    # H type 2 without its Lewis Y fucose in one sample of each group: the redistribution between it and Lewis Y is left untested, the rest is not stopped
+    rng = np.random.default_rng(0)
+    glycans = ['Gal(b1-3)GalNAc', 'Neu5Ac(a2-3)Gal(b1-3)GalNAc', 'GlcNAc(b1-3)GalNAc', 'Gal(b1-4)GlcNAc(b1-3)GalNAc',
+               'Fuc(a1-2)Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-3)GalNAc', 'Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)GalNAc']
+    X = rng.uniform(5, 30, (len(glycans), 14))
+    X[5, :] = 0
+    X[5, [0, 6]] = 3
+    cols = [f's{i}' for i in range(14)]
+    df = pd.DataFrame(X, columns = cols)
+    df.insert(0, 'glycan', glycans)
+    res = get_differential_expression(df, group1 = cols[:6], group2 = cols[6:], motifs = True, impute = False,
+                                      covariates = pd.DataFrame({'depth': rng.normal(size = 14)}, index = cols))
+    assert 'H_antigen_type2' in set(res['Glycan'])
+
+
 def test_get_jtk_motifs_transforms(sample_jtk_df):
     for transform in ("ALR", "Nothing"):
         assert not get_jtk(sample_jtk_df, timepoints = 8, interval = 3, periods = [12, 24], motifs = True,
