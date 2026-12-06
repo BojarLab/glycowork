@@ -30,12 +30,12 @@
 
 #### analysis
 ##### Added ✨
-- `get_time_series` now takes `covariates` (e.g., disease status, sex, batch, or sequencing depth), so a linear trend against time or any continuous variable, such as age or dose, is the one given them, with its OLS p-value on the residual degrees of freedom of the full model ()
+- `get_time_series` now takes `covariates` (e.g., disease status, sex, batch, or sequencing depth), so a linear trend against time or any continuous variable, such as age or dose, is the one given them, with its OLS p-value on the residual degrees of freedom of the full model (f849705)
 
 ##### Fixed 🐛
 - `get_pca` plots every sample when the metadata has a `sample` column, which left the plot empty (e78b66e)
-- `get_time_series` now reads bare-number timepoints whole (`K1_63_1` as 63), which it read without their first digit ()
-- `get_differential_expression` with `covariates` now leaves a motif's redistribution untested when too few samples measured all of its parts, which stopped the whole run ()
+- `get_time_series` now reads bare-number timepoints whole (`K1_63_1` as 63), which it read without their first digit (f849705)
+- `get_differential_expression` with `covariates` now leaves a motif's redistribution untested when too few samples measured all of its parts, which stopped the whole run (f849705)
 
 #### annotate
 ##### Fixed 🐛

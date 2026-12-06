@@ -2096,6 +2096,8 @@ def test_composition_to_mass():
     assert round(composition_to_mass('H5N4', peptide = 'NGTK[Diethyl:13C(4)]') - composition_to_mass('H5N4', peptide = 'NGTK[Diethyl]'), 6) == 4.013421
     # an N-terminal carbamidomethyl Cys cyclized (Unimod 26, a delta from Cys): carbamidomethyl less NH3
     assert get_formula('H5N4', peptide = 'C[Pyro-carbamidomethyl]GLVPVLAENYNK') == get_formula('H5N4', peptide = 'C[Carbamidomethyl]GLVPVLAENYNK[-NH3]')
+    assert round(composition_to_mass('H5N4', peptide = 'EEQY[AEBS]NSTYR') - composition_to_mass('H5N4', peptide = 'EEQYNSTYR'), 4) == 183.0354
+    assert get_formula('H5N4', peptide = 'EEQY[AEBS]NSTYR') == get_formula('H5N4', peptide = 'EEQYNSTYR[+C8H9NO2S]')
     assert round(composition_to_mass('H5N4', peptide = 'C[Carbamidomethyl]GLVPVLAENYNK') - composition_to_mass('H5N4', peptide = 'C[Pyro-carbamidomethyl]GLVPVLAENYNK'), 6) == 17.026549
     with pytest.raises(ValueError, match = 'no elemental formula'):
         get_formula('H5N4', peptide = 'NGTK[Diethyl:13C(4)]')
