@@ -2024,6 +2024,15 @@ def test_composition_to_mass():
     assert get_formula('H3N2', modification = 'reduced_D') == get_formula('C34H59DN2O26') == 'C34H59DN2O26'  # a formula with deuterium reads back as one
     azido = {'Hex': 2, 'Neu5Ac': 1, '+N3': 1, '-H': 1}  # formula keys are added as written
     assert get_formula(azido) == 'C23H38N4O19' and abs(calculate_adduct_mass(get_formula(azido)) - composition_to_mass(azido)) < 1e-9
+    # metabolic chemical reporter residues: an azidoacetyl swaps one H of the acetyl for N3, an aminoacetyl adds NH
+    for res, base, change in [('HexNAz', 'HexNAc', 'N3-H'), ('HexNGly', 'HexNAc', 'NH'), ('Neu5Az', 'Neu5Ac', 'N3-H'), ('Neu5Gly', 'Neu5Ac', 'NH')]:
+        comp = {'Hex': 5, 'HexNAc': 4, res: 1}
+        assert abs(composition_to_mass(comp) - composition_to_mass({'Hex': 5, 'HexNAc': 4} | {base: 1 + 4 * (base == 'HexNAc')}) - calculate_adduct_mass(change)) < 1e-6
+        for prep in ['underivatized', 'permethylated', 'peracetylated']:
+            assert abs(calculate_adduct_mass(get_formula(comp, sample_prep = prep)) - composition_to_mass(comp, sample_prep = prep)) < 1e-6
+    assert canonicalize_composition('H5N4NeuGly2') == {'Hex': 5, 'HexNAc': 4, 'Neu5Gly': 2} and canonicalize_composition('Hex(1)HexNAz(1)Neu5Az(1)') == {'Hex': 1, 'HexNAz': 1, 'Neu5Az': 1}
+    assert abs(glycan_to_mass('Neu5Az(a2-3)Gal(b1-3)GalNAz', sample_prep = 'permethylated') - composition_to_mass({'Hex': 1, 'HexNAz': 1, 'Neu5Az': 1}, sample_prep = 'permethylated')) < 1e-6
+    assert abs(glycan_to_mass('Neu5Gly(a2-3)Gal(b1-3)GalNAc') - composition_to_mass({'Hex': 1, 'HexNAc': 1, 'Neu5Gly': 1})) < 1e-6
     with pytest.raises(ValueError, match = 'its linkage, which is unknown'):  # a linkage-specific derivatization needs every sialic linkage
         get_formula('Neu5Ac(a2-3/6)Gal(b1-4)Glc', sialic_derivatization = 'EE')
     with pytest.raises(ValueError, match = 'remove atoms the molecule does not have'):

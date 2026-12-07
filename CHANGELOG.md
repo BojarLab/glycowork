@@ -18,6 +18,10 @@
 
 ##### Deprecated ⚠️
 
+#### tokenization
+##### Added ✨
+- Added the metabolic chemical reporter residues `HexNAz`, `HexNGly`, `Neu5Az`, and `Neu5Gly` (`REPORTER_RESIDUES`) as composition keys with masses and formulas in every sample preparation, and the azidoacetyl and aminoacetyl substituents, so that compositions and sequences of cells fed Ac4GalNAz, Ac4GlcNAz, or Ac4ManNAz weigh, convert, and draw, as azides or as the amines DTT or TCEP reduce them to ()
+
 #### draw
 ##### Added ✨
 - Added `draw_glycans_in_sheet`, which draws glycans as SNFG pictures into any openpyxl worksheet, one per row at one scale (compositions too), so a workbook of several sheets can hold them, and `add_svg_twins`, which gives the pictures of a saved workbook their vector twins on every sheet; `plot_glycans_excel` is built on them, its output unchanged (811dd27)

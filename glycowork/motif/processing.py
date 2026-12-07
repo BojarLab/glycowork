@@ -52,14 +52,14 @@ _CODE_TO_NAME = {m: base for base, pool in (('Hex', Hex), ('HexNAc', HexNAc), ('
                  'H': 'Hex', 'N': 'HexNAc', 'F': 'dHex', 'A': 'Neu5Ac', 'G': 'Neu5Gc', 'NeuGc': 'Neu5Gc', 'Gc': 'Neu5Gc', 'HexAc': 'HexNAc', 'deHex': 'dHex',
                  'Neu5Ac': 'Neu5Ac', 'NeuAc': 'Neu5Ac', 'NeuNAc': 'Neu5Ac', 'HexNac': 'HexNAc', 'HexNc': 'HexNAc', 'hex': 'Hex', 'KDN': 'Kdn', 'OAc': 'Ac',
                  'Su': 'S', 's': 'S', 'Sul': 'S', 'Sulfo': 'Sulf', 'Sulph': 'Sulf', 'p': 'P', 'Phospho': 'P', 'Phos': 'P', 'Pent': 'Pen', 'Deoxyhexose': 'dHex',
-                 'X': 'Pen', 'HN': 'HexN', 'UA': 'HexA', 'Acetyl': 'Ac'} | {
+                 'X': 'Pen', 'HN': 'HexN', 'UA': 'HexA', 'Acetyl': 'Ac', 'NeuAz': 'Neu5Az', 'NeuNAz': 'Neu5Az', 'NeuGly': 'Neu5Gly'} | {
                  # Linkage-specific sialic acid derivatives of LaCyTools, MassyTools, GlycoGenius, and GlyCombo name the linkage: an ethyl or methyl ester or a dimethylamide is
                  # a2-6, a lactone or (lactone-derived) amide a2-3 (or a2-8/9), as written in the field's E and L codes and as glycowork's composition keys keep them
                  code: sia for sia, codes in (('Neu5Ac_a2-6', ('E', 'M', 'eNeuAc', 'dNeuAc')), ('Neu5Ac_a2-3', ('L', 'Am', 'lNeuAc', 'amNeuAc')), ('Neu5Gc_a2-6', ('Ge', 'EG', 'eNeuGc', 'dNeuGc')),
                                               ('Neu5Gc_a2-3', ('Gl', 'AmG', 'lNeuGc', 'amNeuGc')), ('Kdn_a2-6', ('KdnE',)), ('Kdn_a2-3', ('KdnL',))) for code in codes}
 _SULFATE_CODES = frozenset({'Su', 's', 'Sul'})
 _COMP_TABLE_FORM = re.compile(r'(?:\s*(?:Neu5[AG]c|NH4|[A-Za-z]+)(?:\[[+-]?[\d.]+\])?\(\d+\))+|(?:\s*\((?:NH4|[A-Za-z]+)\)\d+)+\s*|\{[^{}]*:\s*\d+[^{}]*\}(?:\$\S*)?')  # HexNAc(4)Hex(5) (Byonic), H(5)N(4)A(2)F(1) (pGlyco), NeuAc[+13.0316](2) (GlyHunter), (Hex)5 (HexNAc)2 (GlyCombo; GlycoMod's '+ (Man)3(GlcNAc)2' stays a sequence), {Hex:5; HexNAc:4} (GlycReSoft)
-_NAME_TO_CODE = {'Hex': 'H', 'HexNAc': 'N', 'dHex': 'F', 'Neu5Ac': 'A', 'Neu5Ac_a2-6': 'E', 'Neu5Ac_a2-3': 'L', 'Neu5Gc': 'G', 'Neu5Gc_a2-6': 'Ge', 'Neu5Gc_a2-3': 'Gl',
+_NAME_TO_CODE = {'Hex': 'H', 'HexNAc': 'N', 'dHex': 'F', 'Neu5Ac': 'A', 'Neu5Ac_a2-6': 'E', 'Neu5Ac_a2-3': 'L', 'Neu5Gc': 'G', 'Neu5Gc_a2-6': 'Ge', 'Neu5Gc_a2-3': 'Gl', 'HexNAz': 'HexNAz', 'HexNGly': 'HexNGly', 'Neu5Az': 'NeuAz', 'Neu5Gly': 'NeuGly',
                  'Kdn_a2-6': 'KdnE', 'Kdn_a2-3': 'KdnL', 'HexA': 'HexA', 'Pen': 'Pen', 'S': 'S', 'P': 'P'}
 _COMP_ORDER = {k: i for i, k in enumerate(_NAME_TO_CODE)}
 _COMP_ENGINE_NAMES = {'byonic': {'HexNAc': 'HexNAc', 'Hex': 'Hex', 'dHex': 'Fuc', 'Neu5Ac': 'NeuAc', 'Neu5Gc': 'NeuGc', 'Kdn': 'KDN', 'HexA': 'HexA', 'HexN': 'HexN', 'Pen': 'Pent', 'S': 'Sulfo', 'P': 'Phospho'},
@@ -463,7 +463,7 @@ def canonicalize_composition(comp: str | dict[str, int], # Composition in Hex5He
             formulas = [(f, int(num) if num else 1) for f, num in re.findall(r'\(([+-](?:[A-Z][a-z]?\d*)+)\)(\d*)', comp)]
             comp = re.sub(r'\([+-](?:[A-Z][a-z]?\d*)+\)\d*', '', comp)
             comp = multireplace(re.sub(r'(?<=[A-Za-z)])-(?=\d)', '', re.sub(r'NH4(?!\d)', 'Ammonium', comp)),  # NH4(1), (NH4)1, NH4:1, whose 4 is no count
-                                {"Neu5Ac": "NeuAc", "Neu5Gc": "NeuGc", "SO3": "Sulf", "PO3": "Phos", "@sulfate": "Sulf",
+                                {"Neu5Ac": "NeuAc", "Neu5Gc": "NeuGc", "Neu5Az": "NeuAz", "Neu5Gly": "NeuGly", "SO3": "Sulf", "PO3": "Phos", "@sulfate": "Sulf",
                                  "@phosphate": "Phos", "@acetyl": "Ac", "@methyl": "Me",
                                  '(': '', ')': '', ' ': '', '+': '', '{': '', '}': '', ':': '', ';': '', ',': '',
                                  '_': ''})
