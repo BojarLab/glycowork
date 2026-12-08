@@ -98,6 +98,37 @@ def plot_glycans_excel(
 
 ------------------------------------------------------------------------
 
+### draw_glycans_in_sheet
+
+``` python
+def draw_glycans_in_sheet(
+    sheet:Any, # openpyxl worksheet to draw into
+    glycans:list, # One glycan per row: IUPAC-condensed, a composition, a motif name, or a list or tuple holding one first; anything else leaves its row empty
+    column:int, # Column (1-based) the pictures go into
+    first_row:int=2, # Row of the first glycan
+    scaling_factor:float=0.2, # Image scaling, one for every glycan, so that a monosaccharide is the same size in every row
+    compact:bool=False, # Use compact style
+    **kwargs
+)->dict[bytes, bytes]: # Each picture's PNG bytes : its SVG twin, for add_svg_twins once the workbook is saved
+```
+
+*Draws glycans as SNFG pictures into an openpyxl worksheet, one per row, and sizes each row and the column to fit*
+
+------------------------------------------------------------------------
+
+### add_svg_twins
+
+``` python
+def add_svg_twins(
+    filepath:str | Path, # Saved .xlsx workbook
+    svgs:dict[bytes, bytes], # What draw_glycans_in_sheet returned, for one or more of its sheets
+)->None:
+```
+
+*Gives every glycan picture of a saved workbook its vector twin, which Excel 2016+ draws; openpyxl cannot write Office’s SVG picture extension*
+
+------------------------------------------------------------------------
+
 ### plot_glycans_grid
 
 ``` python
@@ -117,9 +148,9 @@ def plot_glycans_grid(
 plot_glycans_grid(['Gal(b1-4)GlcNAc', 'Fuc(a1-2)Gal(b1-4)GlcNAc', 'Neu5Ac(a2-6)Gal(b1-4)GlcNAc', 'H5N4F1A2'], labels = ['LacNAc', 'H type 2', 'a2-6 sialyl LacNAc', 'composition'], ncols = 2)
 ```
 
-![](03_motif_files/figure-html/cell-7-output-1.png)
+![](03_motif_files/figure-html/cell-9-output-1.png)
 
-![](03_motif_files/figure-html/cell-7-output-2.png)
+![](03_motif_files/figure-html/cell-9-output-2.png)
 
 ## analysis
 
@@ -284,7 +315,7 @@ def characterize_monosaccharide(
 characterize_monosaccharide('Rha', rank = 'Kingdom', focus = 'Fungi', modifications = True)
 ```
 
-![](03_motif_files/figure-html/cell-17-output-1.png)
+![](03_motif_files/figure-html/cell-19-output-1.png)
 
 ------------------------------------------------------------------------
 
@@ -396,7 +427,7 @@ test_df = test_df.astype({c: float for c in test_df.columns[1:]})
 get_coverage(test_df)
 ```
 
-![](03_motif_files/figure-html/cell-23-output-1.png)
+![](03_motif_files/figure-html/cell-25-output-1.png)
 
 ------------------------------------------------------------------------
 
@@ -474,7 +505,7 @@ def get_pval_distribution(
 get_pval_distribution(res)
 ```
 
-![](03_motif_files/figure-html/cell-28-output-1.png)
+![](03_motif_files/figure-html/cell-30-output-1.png)
 
 ------------------------------------------------------------------------
 
@@ -591,10 +622,11 @@ def get_time_series(
     custom_scale:float | dict=0, # Ratio of total signal in group2/group1 for an informed scale model (or group_idx: mean(group)/min(mean(groups)) signal dict for multivariate)
     glycoproteomics:bool | None=None, # Whether rows are glycoforms, ordered by composition containment instead of substructure containment; default: whenever every row label is protein_site_glycan
     random_state:int | np.random.Generator | None=None, # optional random state for reproducibility
+    covariates:pd.DataFrame | pd.Series | dict | None=None, # per-sample nuisance variables indexed by sample column name (e.g., disease status, sex, batch), fit beside the timepoint, so a trend is the one given them; linear trends (degree = 1) only
 )->GlycoDataFrame: # DataFrame with regression coefficients and FDR-corrected p-values
 ```
 
-*Analyzes time series glycomics data using polynomial regression*
+*Analyzes time series glycomics data, or abundance against any continuous variable such as age or dose, using polynomial regression, optionally adjusted for covariates*
 
 ``` python
 t_dic = {}
@@ -954,7 +986,7 @@ import viscose
 viscose.clustermap(corr, palette = 'aura', figsize = (10, 10))[0].show()
 ```
 
-![](03_motif_files/figure-html/cell-45-output-1.png)
+![](03_motif_files/figure-html/cell-47-output-1.png)
 
 ------------------------------------------------------------------------
 
@@ -987,7 +1019,7 @@ def get_roc(
 get_roc(test_df, motifs = True)
 ```
 
-![](03_motif_files/figure-html/cell-47-output-1.png)
+![](03_motif_files/figure-html/cell-49-output-1.png)
 
     [('Neu5Ac(a2-3)Gal', 0.8075),
      ('Neu5Ac', 0.805),
@@ -1633,7 +1665,7 @@ def get_possible_topologies(
     glycan:str | GlycanGraph | nx.DiGraph, # Glycan with floating substituent
     exhaustive:bool=False, # Whether to allow additions at internal positions
     allowed_disaccharides:set[str] | None=None, # Permitted disaccharides when creating possible glycans
-    modification_map:dict[str, set[str]]={'6S': {'Gal', 'GlcNAc'}, '3S': {'Gal'}, '4S': {'GalNAc'}, 'OS': {'Gal', 'GlcNAc', 'GalNAc'}}, # Maps modifications to valid attachments
+    modification_map:dict[str, set[str]]={'6S': {'GlcNAc', 'Gal'}, '3S': {'Gal'}, '4S': {'GalNAc'}, 'OS': {'GlcNAc', 'Gal', 'GalNAc'}}, # Maps modifications to valid attachments
     return_graphs:bool=False, # Whether to return glycan graphs (otherwise return converted strings)
 )->list[str | nx.DiGraph]: # List of possible topology strings or graphs
 ```
@@ -2037,12 +2069,48 @@ print(glycan_to_kcf("Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc"))
 
 ------------------------------------------------------------------------
 
+### glycan_to_csdb
+
+``` python
+def glycan_to_csdb(
+    glycan:str, # Glycan in IUPAC-condensed format
+)->str: # Glycan in CSDB Linear, e.g., bDGalp(1-4)[Ac(1-2)]?DGlcpN
+```
+
+*Convert glycan from IUPAC-condensed to CSDB Linear, the notation of the Carbohydrate Structure Database (csdb.glycoscience.ru)*
+
+``` python
+glycan_to_csdb("Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc")
+```
+
+    'aLFucp(1-3)[Ac(1-5)aXNeup(2-3)bDGalp(1-4),Ac(1-2)]?DGlcpN'
+
+------------------------------------------------------------------------
+
+### csdb_to_iupac
+
+``` python
+def csdb_to_iupac(
+    csdb:str, # Glycan in CSDB Linear
+)->str: # Basic IUPAC-condensed format
+```
+
+*Convert glycan from CSDB Linear (Carbohydrate Structure Database), such as bDGalp(1-4)\[Ac(1-2)\]bDGlcpN, to barebones IUPAC-condensed format*
+
+``` python
+csdb_to_iupac("aLFucp(1-3)[Ac(1-5)aXNeup(2-3)bDGalp(1-4),Ac(1-2)]?DGlcpN")
+```
+
+    'Fuc(a1-3)[Neu5Ac(a2-3)Gal(b1-4)]GlcNAc'
+
+------------------------------------------------------------------------
+
 ### get_possible_linkages
 
 ``` python
 def get_possible_linkages(
     wildcard:str, # Pattern to match, ? can be wildcard
-    linkage_list:list[str]={'1-6', '?1-2', 'a1-5', 'a1-3', 'a2-6', 'a1-11', 'a1-7', 'a1-?', '?2-6', '?1-4', 'b2-2', '?1-?', 'b1-9', 'b2-8', 'a2-?', 'a1-9', 'a1-8', 'b2-7', 'b1-3', 'b2-1', 'b1-6', 'b2-4', 'a1-2', 'a1-1', 'b1-2', 'b2-6', '?2-?', 'a1-6', '1-4', 'a2-2', '?2-3', 'a1-4', 'a2-1', 'a2-7', 'b1-?', 'b2-5', '?2-8', '?1-6', 'a2-9', 'a2-5', 'a2-8', 'b1-1', 'b1-7', 'a2-4', '?1-3', 'a2-3', 'b1-4', 'b1-5', 'a2-11', 'b1-8', 'b2-3'}, # List of linkages to search
+    linkage_list:list[str]={'b2-4', 'b2-3', 'a2-7', 'b2-6', '1-4', 'a2-3', 'a1-4', '?2-6', 'b1-4', 'a1-?', '1-6', 'b1-3', 'b1-7', '?1-6', 'a2-5', 'a1-2', 'a1-5', 'a2-11', 'b1-5', 'b1-9', 'a2-1', 'a2-9', 'b1-6', '?2-8', '?1-4', 'a2-8', 'a1-7', 'a1-6', 'a1-9', 'a2-?', 'b2-2', '?2-?', 'b2-1', '?1-?', '?1-2', '?1-3', 'b1-?', 'b2-8', 'a1-8', 'a2-6', 'b1-2', 'b1-8', 'b2-7', 'a1-3', 'b1-1', 'b2-5', 'a2-4', 'a1-11', 'a2-2', 'a1-1', '?2-3'}, # List of linkages to search
 )->frozenset[str]: # Matching linkages
 ```
 
