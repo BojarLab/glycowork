@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 # Project metadata
 [project]
 name = "glycowork"
-version = "1.12.0"
+version = "1.12.1"
 description = "The Python package for glycan data science: reads any glycan notation, motif search, SNFG drawing, glycomics statistics, curated glycan data"
 readme = "README.md"
 license = "MIT"
@@ -31,8 +31,8 @@ dependencies = [
     "scipy>=1.16",
     "pandas>=2.2.2",
     "openpyxl",
-    "glycorender~=0.5.8",
-    "viscose~=0.3.1"
+    "glycorender~=0.6.1",
+    "viscose~=0.4.1"
 ]
 
 [project.urls]
@@ -46,7 +46,8 @@ Issues = "https://github.com/BojarLab/glycowork/issues"
 ml = ["torch_geometric", "torch", "xgboost", "huggingface_hub>=0.16.0", "scikit-learn"]
 chem = ["rdkit>=2021.9.2", "py3Dmol"]
 all = ["glycowork[ml,chem]"]
-dev = ["glycowork[all]", "nbdev", "pytest"]
+# nbdev's notebook runner (execnb) is its 'exec' extra since nbdev 3.3.32; the network tests display through IPython, which execnb brought
+dev = ["glycowork[all]", "nbdev[exec]", "ipython", "pytest"]
 
 [tool.setuptools]
 include-package-data = true

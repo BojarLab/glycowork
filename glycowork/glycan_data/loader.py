@@ -15,7 +15,7 @@ from typing import Any
 
 
 class LazyModule:
-    "A module imported on its first attribute access: glycowork reaches pandas and networkx through one, since importing glycowork or drawing a glycan needs neither, and pandas adds 0.6 s and 31 MB, networkx 0.6 s and 15 MB"
+    "A module imported on its first attribute access: glycowork reaches pandas, networkx, and numpy through one, since importing glycowork or drawing a glycan needs neither pandas (0.6 s, 31 MB) nor networkx (0.6 s, 15 MB), and parsing, canonicalizing, or weighing a glycan needs no numpy either"
     def __init__(self, name: str # module to import when first used, e.g., 'pandas'
                  ):
         self.__name = name
@@ -28,6 +28,7 @@ class LazyModule:
 
 pd = LazyModule('pandas')
 nx = LazyModule('networkx')
+np = LazyModule('numpy')
 _MOTIF_IDX, _MOTIF_NORM_IDX, _MOTIFS = {}, {}, []
 # Get the directory and filename of the current script
 this_dir = Path(__file__).parent

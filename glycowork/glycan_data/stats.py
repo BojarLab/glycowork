@@ -1484,7 +1484,7 @@ def _covariate_fit(X: np.ndarray, # features x samples, NaN where a cell was nev
     G = (codes[:, None] == np.arange(len(levels))).astype(float)
     full, reduced = np.hstack([G, Z]), np.hstack([np.ones((len(codes), 1)), Z])
     if np.linalg.matrix_rank(full) < full.shape[1]:
-        raise ValueError("The covariates are confounded with the groups (a covariate is constant within each group, or repeats the grouping), so no group effect can be told apart from them.")
+        raise ValueError("The covariates are confounded with the groups or with each other (a covariate is constant within each group, repeats the grouping, or repeats another covariate), so their effects cannot be told apart.")
     n, p = X.shape[0], Z.shape[1]
     adj, ssr, dfr, ssb, cvar = np.full(X.shape, np.nan), np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan)
     ok = np.isfinite(X)

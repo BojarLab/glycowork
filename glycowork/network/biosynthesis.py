@@ -12,7 +12,6 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 from glycowork.glycan_data.loader import unwrap, linkages, lib, GlycoList, GlycoDataFrame
-from glycowork.glycan_data.stats import cohen_d, get_alphaN, correct_multiple_testing, moderated_variance, dag_neighbors, TST_grouped_benjamini_hochberg, _covariate_fit
 from glycowork.motif.graph import GlycanGraph, compare_glycans, graph_to_string, graph_to_string_int, subgraph_isomorphism, get_possible_topologies, _as_graph, _components, _glycan_graph, _graph
 from glycowork.motif.processing import get_lib, rescue_glycans, in_lib, get_class, canonicalize_iupac, canonicalize_composition, is_composition
 from glycowork.motif.tokenization import get_stem_lib, get_core, glycan_to_composition, map_to_basic
@@ -608,6 +607,7 @@ def plot_network(network: nx.DiGraph, # Biosynthetic network
         edge_data['label'].append(attr)
         edge_data['color'].append(edge_color)
         edge_data['width'].append(width)
+    from glycowork.motif.draw import is_jupyter, DARK_PAGES
     if filepath or draw_glycans:
         # Static rendering, with the node labels drawn as SNFGs where draw_glycans
         # the SNFGs have a fixed size on the canvas, so the canvas has to grow with the layout instead of the other way around
@@ -636,7 +636,6 @@ def plot_network(network: nx.DiGraph, # Biosynthetic network
         if filepath:
             Path(filepath).parent.mkdir(parents = True, exist_ok = True)
             fig.save(filepath)
-        from glycowork.motif.draw import is_jupyter, DARK_PAGES
         if not draw_glycans or not is_jupyter():
             if draw_glycans and not filepath:
                 fig.show()
@@ -653,7 +652,6 @@ def plot_network(network: nx.DiGraph, # Biosynthetic network
         return GlycanNetworkPlot(svg)
     import html
     from uuid import uuid4
-    from glycowork.motif.draw import is_jupyter
     uid = f'gwnet{uuid4().hex[:12]}'
     W = H = 900
     # Interactive plot as self-contained SVG + HTML; <title> elements are the hover text where scripts can't run
@@ -1284,6 +1282,7 @@ def get_differential_biosynthesis(df: pd.DataFrame | str | Path, # Glycan abunda
     "Compare biosynthetic patterns between conditions/timepoints: reaction fluxes, flow to sinks, branch-point splits, or biosynthetic step yields (each motif as the log2 ratio to its tightest containing motif, i.e., how much of the available substrate a step converts)"
     from scipy.stats import t as tdist
     from scipy.stats import f as f_dist
+    from glycowork.glycan_data.stats import get_alphaN, correct_multiple_testing, moderated_variance, dag_neighbors, TST_grouped_benjamini_hochberg, _covariate_fit  # imported here, as scipy.special behind it takes 0.8 s that building and pruning networks never need
     # Handle input data; read before anything looks at the frame, since a shipped dataset name brings its contrasts, pairing, and name
     if isinstance(df, (str, Path)):
         from glycowork.glycan_data.data_entry import read_abundances
@@ -1683,6 +1682,7 @@ def get_biosynthetic_coherence(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:  # (Group-level results under both models, per-glycan coherence and its group difference)
     "Quantify how strongly each condition's glycome follows its own biosynthetic network, and which glycans decouple from it"
     from scipy.stats import ttest_ind, ttest_rel, t as tdist
+    from glycowork.glycan_data.stats import cohen_d, get_alphaN, correct_multiple_testing, moderated_variance, dag_neighbors  # imported here, as scipy.special behind it takes 0.8 s that building and pruning networks never need
     # read before anything looks at the frame, since a shipped dataset name brings its contrasts and pairing, as in every other analysis function
     if isinstance(df, (str, Path)):
         from glycowork.glycan_data.data_entry import read_abundances

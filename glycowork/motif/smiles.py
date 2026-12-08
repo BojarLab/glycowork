@@ -169,6 +169,9 @@ SUBSTITUENTS = {  # modification: (form replacing a hydroxyl, form replacing an 
     'NMe': ('NC', 'NC'), 'NFo': ('NC=O', 'NC=O'), 'NAm': ('NC(C)=N', 'NC(C)=N'), 'NP': ('NP(=O)(O)O', 'NP(=O)(O)O'),
     'NBut': ('NC(=O)CCC', 'NC(=O)CCC'), 'NSuc': ('NC(=O)CCC(=O)O', 'NC(=O)CCC(=O)O'), 'NCm': ('NCC(=O)O', 'NCC(=O)O'),
     'NAla': ('NC(=O)[C@H](C)N', 'NC(=O)[C@H](C)N'), 'NGly': ('NC(=O)CN', 'NC(=O)CN'),
+    # azidoacetyl, the bioorthogonal handle of metabolic chemical reporters (GalNAz, GlcNAz, ManNAz and the Neu5Az cells make of it), and aminoacetyl (glycyl), the amine
+    # a thiol (DTT) or a phosphine (TCEP) reduces it to during sample preparation (Neu5Gly, GlcNGly)
+    'Az': ('OC(=O)CN=[N+]=[N-]', 'NC(=O)CN=[N+]=[N-]'), 'NAz': ('NC(=O)CN=[N+]=[N-]', 'NC(=O)CN=[N+]=[N-]'), 'Gly': ('OC(=O)CN', 'NC(=O)CN'),
     'NSer': ('NC(=O)[C@H](CO)N', 'NC(=O)[C@H](CO)N'), 'NThr': ('NC(=O)[C@H]([C@@H](C)O)N', 'NC(=O)[C@H]([C@@H](C)O)N'),
 }
 SUBSTITUENTS |= {  # acyl chains as in lipid A or Glc1Ole6Ac, and halogens that replace a hydroxyl outright as in Fuc2F

@@ -25,7 +25,7 @@ from glycowork.glycan_data.stats import (LogisticModel, _logistic_fit, _roc_curv
                                          get_glycoform_diff, process_glm_results, partial_corr,
                                          estimate_technical_variance,
                                          perform_tests_monte_carlo, cosinor_fit, detection_test, _covariate_fit)
-from glycowork.motif.processing import enforce_class, process_for_glycoshift, split_glycoform_id, GLYCOFORM_ID
+from glycowork.motif.processing import enforce_class, process_for_glycoshift, split_glycoform_id, is_composition, GLYCOFORM_ID
 from glycowork.glycan_data.data_entry import read_abundances
 from glycowork.motif.annotate import (annotate_dataset, quantify_motifs, create_correlation_network,
                                       group_glycans_core, group_glycans_sia_fuc, group_glycans_N_glycan_type,
@@ -876,8 +876,8 @@ def get_pca(
     percent_var = np.round(shares * 100)
     percent_var_labels = [f'PC{x}' for x in range(1, len(percent_var) + 1)]
     df_pca = pd.DataFrame(X_pca)
-    # The samples X holds, by name, which each point carries
-    df_pca['sample'] = [str(c) for c in (df.columns[1:len(groups) + 1] if isinstance(groups, list) and groups else df.columns[1:])]
+    # The samples X holds, by name, which each point carries; outside df_pca, whose merge below joins on every column it shares with the metadata
+    names = [str(c) for c in (df.columns[1:len(groups) + 1] if isinstance(groups, list) and groups else df.columns[1:])]
     # merge with metadata
     if isinstance(groups, pd.DataFrame):
         df_pca['id'] = groups.id.values.tolist()
@@ -891,7 +891,7 @@ def get_pca(
     # A metadata column by name, or one label per sample
     hue, style, sizes = (df_pca[v].values if isinstance(v, str) else v or None for v in (color, shape, size))
     ax.scatter(df_pca[pc_x - 1], df_pca[pc_y - 1], hue = hue, style = style, size = sizes, hue_label = color if isinstance(color, str) else 'Group',
-               style_label = shape, size_label = size, names = df_pca['sample'].values)
+               style_label = shape, size_label = size, names = names)
     ax.set(xlabel = f'PC{pc_x}: {percent_var[pc_x - 1]}% variance',
            ylabel = f'PC{pc_y}: {percent_var[pc_y - 1]}% variance')
     if title is not None:
@@ -1292,8 +1292,12 @@ def get_differential_expression(
                 else:
                     from scipy.spatial.distance import pdist, squareform
                     bal_p = permanova_with_permutation(squareform(pdist(lr.T, metric = 'euclidean')), group_labels = [0 if k in b1 else 1 for k in range(len(cols_b))], permutations = 999, random_state = random_state)[1]
-            if covariates is not None:  # the group coefficient of the multivariate linear model, which is Hotelling's T2 without covariate columns
-                bal_p = manova_wilks(bal, [0 if k in b1 else 1 for k in range(len(cols_b))], covariates = covariates, samples = full.columns[cols_b].tolist())[1] if len(bal) else np.nan
+            if covariates is not None and len(bal):  # the group coefficient of the multivariate linear model, which is Hotelling's T2 without covariate columns
+                # The model already fit every sample, so a refusal here comes from the few samples that measured every part, which then leave the redistribution untested
+                try:
+                    bal_p = manova_wilks(bal, [0 if k in b1 else 1 for k in range(len(cols_b))], covariates = covariates, samples = full.columns[cols_b].tolist())[1]
+                except ValueError:
+                    bal_p = np.nan
             stats = (*stats, context_terms(parts[:, g1i + g2i], [0] * len(g1i) + [1] * len(g2i), paired = paired, covariates = covariates, samples = group1 + group2))
             explained = _explained_by((names + ['own'])[:len(shift)], shift, top = top_explained)
             ok1, ok2 = usable[g1i], usable[g2i]
@@ -1418,8 +1422,8 @@ def get_volcano(
     ax.scatter(x[~sig], y[~sig], color = 'a3', names = labels[~sig], **kwargs)
     ax.scatter(x[sig & (x <= 0)], y[sig & (x <= 0)], color = 'b1', names = labels[sig & (x <= 0)], **kwargs)
     ax.scatter(x[sig & (x > 0)], y[sig & (x > 0)], color = 'a1', names = labels[sig & (x > 0)], **kwargs)
-    ax.set(xlabel = x_metric, ylabel = '-log10(corr p-val)',
-           title = df_res.attrs.get('dataset', '') if title is None else title)
+    heading = df_res.attrs.get('dataset', '') if title is None else title
+    ax.set(xlabel = x_metric, ylabel = '-log10(corr p-val)', title = heading)
     ax.axhline(-np.log10(y_thresh))
     ax.axvline(x_thresh)
     ax.axvline(-x_thresh)
@@ -1431,6 +1435,19 @@ def get_volcano(
                                                     {'size': 8, 'va': 'baseline'}))
     if highlight is not None:
         ax.highlight(highlight)
+    # The plot in its own terms, which every file of it carries as alt text: how many rise and fall past the thresholds,
+    # and the largest changes each way
+    noun = ('glycosites' if 'Glycosite' in df_res.columns else 'glycoforms' if all(GLYCOFORM_ID.fullmatch(str(v)) for v in labels) else
+            'glycans' if all('(' in str(v) or is_composition(str(v)) for v in labels) else 'features')
+    named = lambda idx: ', '.join(f'{labels[i]} ({x[i]:+.2f})' for i in idx)
+    ups, downs = np.where(sig & (x > 0))[0], np.where(sig & (x <= 0))[0]
+    fig.alt_text = (f"{heading + ': v' if heading else 'V'}olcano plot of {len(x):,} {noun}, {x_metric} against "
+                    f"-log10 corrected p. {f'{len(ups):,} up and {len(downs):,} down' if sig.any() else 'None'} past "
+                    f"corrected p < {y_thresh:.3g}"
+                    + (f" and |{x_metric}| > {x_thresh:g}" if x_thresh else '') + '.'
+                    + (f" Largest increases: {named(ups[np.argsort(-x[ups])][:3])}." if len(ups) else '')
+                    + (f" Largest decreases: {named(downs[np.argsort(x[downs])][:3])}." if len(downs) else '')
+                    + (f" Highlighted: {', '.join(map(str, highlight))}." if highlight else ''))
     finish(fig, filepath = filepath, interactive = interactive)
 
 
@@ -1665,14 +1682,15 @@ def get_meta_analysis(
 def get_glycan_change_over_time(
         data: np.ndarray,  # 2D array with columns [timepoint, abundance]
         degree: int = 1,  # Polynomial degree for regression
-        scale_var: float = 0  # Scale uncertainty of a sample's log-ratio, added to the residual variance
+        scale_var: float = 0,  # Scale uncertainty of a sample's log-ratio, added to the residual variance
+        n_covariates: int = 0  # Residual degrees of freedom already taken by covariates removed from both columns (get_time_series' covariates)
 ) -> tuple[float | np.ndarray, float]:  # (regression coefficients, t-test/F-test p-value)
     "Fits polynomial regression (default: linear) to glycan abundance time series data using OLS, testing significance of temporal changes"
     # Extract arrays for time and glycan abundance from the 2D input array
     time, glycan_abundance = data[:, 0], data[:, 1]
     if degree == 1:
         ssx, ssxy, _, ssy = np.cov(time, glycan_abundance, bias = 1).flat
-        coefficients, dfr = ssxy / ssx, len(time) - 2
+        coefficients, dfr = ssxy / ssx, len(time) - 2 - n_covariates
         r = np.clip(ssxy / np.sqrt(ssx * ssy), -1, 1) if ssx * ssy else 0.0
         p_value = 1.0
         if dfr > 0:
@@ -1685,7 +1703,7 @@ def get_glycan_change_over_time(
         residuals = glycan_abundance - np.polyval(coefficients, time)
         n = len(time)
         ss_res, ss_tot = float(np.sum(residuals ** 2)), float(np.sum((glycan_abundance - glycan_abundance.mean()) ** 2))
-        df_resid = n - degree - 1
+        df_resid = n - degree - 1 - n_covariates
         p_value = 1.0 if (df_resid < 1 or ss_res <= 0 or ss_tot <= ss_res) else float(
             fdtrc(degree, df_resid, ((ss_tot - ss_res) / degree) / (ss_res / df_resid + scale_var)))
     return coefficients, p_value
@@ -1704,9 +1722,10 @@ def get_time_series(
         gamma: float = 0.07,  # Scale uncertainty of a sample's log-ratio, added to the variance of the test
         custom_scale: float | dict = 0,  # Ratio of total signal in group2/group1 for an informed scale model (or group_idx: mean(group)/min(mean(groups)) signal dict for multivariate)
         glycoproteomics: bool | None = None, # Whether rows are glycoforms, ordered by composition containment instead of substructure containment; default: whenever every row label is protein_site_glycan
-        random_state: int | np.random.Generator | None = None  # optional random state for reproducibility
+        random_state: int | np.random.Generator | None = None,  # optional random state for reproducibility
+        covariates: pd.DataFrame | pd.Series | dict | None = None  # per-sample nuisance variables indexed by sample column name (e.g., disease status, sex, batch), fit beside the timepoint, so a trend is the one given them; linear trends (degree = 1) only
 ) -> GlycoDataFrame:  # DataFrame with regression coefficients and FDR-corrected p-values
-    "Analyzes time series glycomics data using polynomial regression"
+    "Analyzes time series glycomics data, or abundance against any continuous variable such as age or dose, using polynomial regression, optionally adjusted for covariates"
     if isinstance(df, (str, Path)):
         df = read_abundances(df)
     if glycoproteomics is None:  # decided on the labels, which survive pd.DataFrame(), to_csv, and a reader; attrs did not, and outlived a collapse to compositions
@@ -1761,15 +1780,27 @@ def get_time_series(
         df = df.drop([df.columns[0]], axis = 1)
         df = df.groupby(df.index).mean()
     df = df.T.reset_index()
+    samples = df.iloc[:, 0].tolist()
     try:
-        df[df.columns[0]] = df.iloc[:, 0].apply(lambda x: float(x.split('_')[1][1:]))
+        # A unit letter before the timepoint (h5) is dropped, a bare number (63) is read whole
+        df[df.columns[0]] = df.iloc[:, 0].apply(lambda x: float(t[1:] if (t := x.split('_')[1])[:1].isalpha() else t))
     except (IndexError, ValueError) as e:
         raise ValueError(
             f"Sample columns have to be named 'sampleID_timepoint_replicate' (e.g., 'T1_h5_r1'); could not read a timepoint from {df.iloc[:, 0].tolist()[:3]}") from e
     df = df.sort_values(by = df.columns[0])
     time = df.iloc[:, 0].to_numpy()  # Time points
-    df_out = [(c, *get_glycan_change_over_time(np.column_stack((time, df[c].to_numpy())), degree = degree, scale_var = gamma ** 2 if transform != "Nothing" else 0)) for c in
-              df.columns[1:]]
+    n_cov = 0
+    if covariates is not None:
+        if degree != 1:
+            raise ValueError("covariates take a linear trend (degree = 1): a polynomial would need each of its terms adjusted.")
+        # Frisch-Waugh-Lovell: every feature and the timepoints themselves (one more row of the same fit) with their covariate part removed give the
+        # trend given the covariates, whose columns the residual degrees of freedom then lose
+        adj, *_, n_cov = _covariate_fit(np.vstack([df.iloc[:, 1:].to_numpy(dtype = float).T, time]), np.zeros(len(time)), covariates, [samples[k] for k in df.index])
+        if np.ptp(adj[-1]) <= 1e-9 * max(np.ptp(time), 1.0):
+            raise ValueError("The covariates explain the timepoints completely, so no trend can be told apart from them.")
+        df.iloc[:, 1:], time = adj[:-1].T, adj[-1]
+    df_out = [(c, *get_glycan_change_over_time(np.column_stack((time, df[c].to_numpy())), degree = degree, scale_var = gamma ** 2 if transform != "Nothing" else 0,
+                                               n_covariates = n_cov)) for c in df.columns[1:]]
     df_out = GlycoDataFrame(df_out, columns = ['Glycan', 'Change', 'p-val'])
     if grouped_BH and dag is not None:
         corrpvals, significance = _family_corrected(df_out['Glycan'].tolist(), df_out['p-val'].tolist(), alpha, dag)
@@ -1778,7 +1809,7 @@ def get_time_series(
     df_out['corr p-val'] = corrpvals
     df_out['significant'] = significance
     df_out.attrs.update(
-        {'alpha': alpha, 'n': df.shape[0], 'test': 'OLS trend', 'transform': transform, 'paired': False})
+        {'alpha': alpha, 'n': df.shape[0], 'test': 'OLS trend given covariates' if n_cov else 'OLS trend', 'transform': transform, 'paired': False})
     return df_out.sort_values(by = 'corr p-val')
 
 

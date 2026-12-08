@@ -43,7 +43,7 @@ from glycowork.motif.processing import (
     in_lib, get_class, enforce_class, equal_repeats, get_matching_indices, is_composition,
     bracket_removal, check_nomenclature, IUPAC_to_SMILES, get_mono, iupac_to_smiles,
     max_specify_glycan, parse_floating_bit, rescue_compositions, rescue_glycans, split_glycoform_id, glycan_to_oxford,
-    glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf
+    glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf, glycan_to_csdb, csdb_to_iupac
 )
 from glycowork.motif.smiles import (SKELETONS, ALDITOLS, SUBSTITUENTS, ENANTIOMER, CERAMIDE, GlycanSMILESError,
                                     glycan_to_smiles, glycan_to_molecule, smiles_to_iupac, looks_like_smiles,
@@ -91,7 +91,7 @@ from glycowork.motif.regex import (preprocess_pattern, specify_linkages,
 from glycowork.motif.draw import (process_bonds, draw_hex, process_per_residue, process_per_linkage, col_dict_base,
                  add_colors_to_map, is_jupyter, draw_bracket,
                  display_svg_with_matplotlib, get_coordinates_and_labels, get_highlight_attribute, add_sugar, add_bond, draw_shape,
-                 draw_chem2d, draw_chem3d, GlycoDraw, plot_glycans_excel, annotate_figure, resolve_motif_name,
+                 draw_chem2d, draw_chem3d, GlycoDraw, plot_glycans_excel, draw_glycans_in_sheet, add_svg_twins, annotate_figure, resolve_motif_name,
                  _spread_glycans, _figure_ink, subplots, plot_glycans_grid, _drawn_extent
 )
 from glycowork.motif.analysis import (preprocess_data, get_pvals_motifs, select_grouping, get_glycanova,
@@ -301,6 +301,15 @@ def test_module_imports():
     with patch('importlib.metadata.version', side_effect = PackageNotFoundError('glycowork')):  # a source checkout on sys.path has no installed metadata
         assert importlib.reload(glycowork).__version__ == 'unknown'
     assert importlib.reload(glycowork).__version__ != 'unknown'
+    assert glycowork.GlycoDraw is draw.GlycoDraw and glycowork.motif.draw is draw
+    # Each module loads only what it uses: importing glycowork loads nothing, parsing, canonicalizing, weighing, and writing SMILES load neither numpy nor pandas nor the drawing code, and building a network loads no scipy
+    code = ("import sys, glycowork; from glycowork.motif.processing import canonicalize_iupac, IUPAC_to_SMILES; from glycowork.motif.tokenization import glycan_to_mass; "
+            "canonicalize_iupac(['Neu5Aca2-3Galb1-4GlcNAc']); IUPAC_to_SMILES('Neu5Ac(a2-3)Gal(b1-4)GlcNAc'); glycan_to_mass('Neu5Ac(a2-3)Gal(b1-4)GlcNAc'); "
+            "print(sorted({'numpy', 'pandas', 'networkx', 'scipy', 'glycowork.motif.draw'} & set(sys.modules)))")
+    assert subprocess.run([sys.executable, '-c', code], capture_output = True, text = True, stdin = subprocess.DEVNULL).stdout.strip() == '[]'
+    code = ("import sys; from glycowork.network.biosynthesis import construct_network; "
+            "construct_network(['Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc', 'GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc']); print('scipy.special' in sys.modules)")
+    assert subprocess.run([sys.executable, '-c', code], capture_output = True, text = True, stdin = subprocess.DEVNULL).stdout.strip() == 'False'
 
 
 def test_graph_to_string():
@@ -1628,6 +1637,8 @@ def test_glycan_to_composition():
     assert glycan_to_composition("Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc", sialic_linkage = True) == {'Hex': 1, 'HexNAc': 1, 'Neu5Ac_a2-3': 1, 'Neu5Ac_a2-6': 1}
     assert glycan_to_composition("Neu5Ac(a2-8)Neu5Gc(a2-3/6)Gal(b1-4)Glc", sialic_linkage = True) == {'Hex': 2, 'Neu5Ac_a2-3': 1, 'Neu5Gc': 1}
     assert glycan_to_composition("Neu5Ac9Ac(a2-6)Gal(b1-4)Glc", sialic_linkage = True) == {'Hex': 2, 'Neu5Ac_a2-6': 1, 'Ac': 1}
+    # a sialic acid already lactonized (Neu1,7lactone5Ac) reacts no further, so it keeps its key beside its -H2O
+    assert glycan_to_composition("Neu1,7lactone5Ac(a2-8)Neu5Ac(a2-3)Gal(b1-4)Glc", sialic_linkage = True) == {'Hex': 2, 'Neu5Ac': 1, '-H2O': 1, 'Neu5Ac_a2-3': 1}
 
 
 def test_glycan_to_mass():
@@ -1657,7 +1668,10 @@ def test_glycan_to_mass():
     assert abs(glycan_to_mass("Neu5Az(a2-3)Gal(b1-4)Glc") - 674.2129516) < 0.1
     assert abs(glycan_to_mass("Neu5Ac(a2-3)Gal(b1-4)Glc") - 633.2115546) < 0.1
     assert abs(glycan_to_mass("Neu5Az9Ac(a2-3)Gal(b1-4)Glc") - 716.2235166) < 0.1
-    assert glycan_to_composition("GlcNAz(b1-4)GlcNAz") == {'HexNAc': 2, '+N3': 2, '-H': 2}
+    # metabolic chemical reporter residues are composition keys of their own, so a sequence's composition matches a composition from the instrument
+    assert glycan_to_composition("GlcNAz(b1-4)GlcNAz") == {'HexNAz': 2}
+    assert glycan_to_composition("Neu5Az9Ac(a2-6)Gal(b1-4)GlcNGly6S") == {'Hex': 1, 'S': 1, 'Ac': 1, 'Neu5Az': 1, 'HexNGly': 1}
+    assert glycan_to_composition("Neu5Gly(a2-3)Gal(b1-3)GalNAz1Ser", sialic_linkage = True) == {'Hex': 1, 'Neu5Gly': 1, 'HexNAz': 1}
     assert glycan_to_composition("Neu5Ac8Ac(a2-8)Neu5Ac") == {'Neu5Ac': 2, 'Ac': 1}
     assert abs(glycan_to_mass("Neu5Ac(a2-3)Gal(b1-4)Glc", adduct = "C2H4O2") - 693.2325546) < 0.1
     assert abs(glycan_to_mass("Neu5Ac(a2-3)Gal(b1-4)Glc", adduct = "-C2H4O2") - 573.1905546) < 0.1
@@ -2024,6 +2038,15 @@ def test_composition_to_mass():
     assert get_formula('H3N2', modification = 'reduced_D') == get_formula('C34H59DN2O26') == 'C34H59DN2O26'  # a formula with deuterium reads back as one
     azido = {'Hex': 2, 'Neu5Ac': 1, '+N3': 1, '-H': 1}  # formula keys are added as written
     assert get_formula(azido) == 'C23H38N4O19' and abs(calculate_adduct_mass(get_formula(azido)) - composition_to_mass(azido)) < 1e-9
+    # metabolic chemical reporter residues: an azidoacetyl swaps one H of the acetyl for N3, an aminoacetyl adds NH
+    for res, base, change in [('HexNAz', 'HexNAc', 'N3-H'), ('HexNGly', 'HexNAc', 'NH'), ('Neu5Az', 'Neu5Ac', 'N3-H'), ('Neu5Gly', 'Neu5Ac', 'NH')]:
+        comp = {'Hex': 5, 'HexNAc': 4, res: 1}
+        assert abs(composition_to_mass(comp) - composition_to_mass({'Hex': 5, 'HexNAc': 4} | {base: 1 + 4 * (base == 'HexNAc')}) - calculate_adduct_mass(change)) < 1e-6
+        for prep in ['underivatized', 'permethylated', 'peracetylated']:
+            assert abs(calculate_adduct_mass(get_formula(comp, sample_prep = prep)) - composition_to_mass(comp, sample_prep = prep)) < 1e-6
+    assert canonicalize_composition('H5N4NeuGly2') == {'Hex': 5, 'HexNAc': 4, 'Neu5Gly': 2} and canonicalize_composition('Hex(1)HexNAz(1)Neu5Az(1)') == {'Hex': 1, 'HexNAz': 1, 'Neu5Az': 1}
+    assert abs(glycan_to_mass('Neu5Az(a2-3)Gal(b1-3)GalNAz', sample_prep = 'permethylated') - composition_to_mass({'Hex': 1, 'HexNAz': 1, 'Neu5Az': 1}, sample_prep = 'permethylated')) < 1e-6
+    assert abs(glycan_to_mass('Neu5Gly(a2-3)Gal(b1-3)GalNAc') - composition_to_mass({'Hex': 1, 'HexNAc': 1, 'Neu5Gly': 1})) < 1e-6
     with pytest.raises(ValueError, match = 'its linkage, which is unknown'):  # a linkage-specific derivatization needs every sialic linkage
         get_formula('Neu5Ac(a2-3/6)Gal(b1-4)Glc', sialic_derivatization = 'EE')
     with pytest.raises(ValueError, match = 'remove atoms the molecule does not have'):
@@ -2086,6 +2109,21 @@ def test_composition_to_mass():
         composition_to_mass('H5N4', peptide = 'N[Foo]K')
     with pytest.raises(ValueError, match = 'no elemental formula'):
         get_formula('H5N4', peptide = 'K[TMT6plex]NGT')
+    # the heavy dimethyl labels weigh their isotopes over light dimethyl and, isotope-coded, have no formula either
+    assert [round(composition_to_mass('H5N4', peptide = f'NGTK[{label}]') - composition_to_mass('H5N4', peptide = 'NGTK[Dimethyl]'), 6)
+            for label in ('Dimethyl:2H(4)', 'Dimethyl:2H(4)13C(2)', 'Dimethyl:2H(6)13C(2)')] == [4.025107, 6.031817, 8.04437]
+    with pytest.raises(ValueError, match = 'no elemental formula'):
+        get_formula('H5N4', peptide = 'NGTK[Dimethyl:2H(4)]')
+    # diethyl labeling (Unimod 518, light) has a formula; its 13C4 form weighs four 13C more and, isotope-coded, has none
+    assert get_formula('H5N4', peptide = 'NGTK[Diethyl]') == get_formula('H5N4', peptide = 'NGTK[+C4H8]')
+    assert round(composition_to_mass('H5N4', peptide = 'NGTK[Diethyl:13C(4)]') - composition_to_mass('H5N4', peptide = 'NGTK[Diethyl]'), 6) == 4.013421
+    # an N-terminal carbamidomethyl Cys cyclized (Unimod 26, a delta from Cys): carbamidomethyl less NH3
+    assert get_formula('H5N4', peptide = 'C[Pyro-carbamidomethyl]GLVPVLAENYNK') == get_formula('H5N4', peptide = 'C[Carbamidomethyl]GLVPVLAENYNK[-NH3]')
+    assert round(composition_to_mass('H5N4', peptide = 'EEQY[AEBS]NSTYR') - composition_to_mass('H5N4', peptide = 'EEQYNSTYR'), 4) == 183.0354
+    assert get_formula('H5N4', peptide = 'EEQY[AEBS]NSTYR') == get_formula('H5N4', peptide = 'EEQYNSTYR[+C8H9NO2S]')
+    assert round(composition_to_mass('H5N4', peptide = 'C[Carbamidomethyl]GLVPVLAENYNK') - composition_to_mass('H5N4', peptide = 'C[Pyro-carbamidomethyl]GLVPVLAENYNK'), 6) == 17.026549
+    with pytest.raises(ValueError, match = 'no elemental formula'):
+        get_formula('H5N4', peptide = 'NGTK[Diethyl:13C(4)]')
     # Permethylated reduced should add extra methyl (ring-opening creates methylatable OH at C5)
     comp = {'Hex': 5, 'HexNAc': 2}
     base_perm = composition_to_mass(comp, sample_prep = 'permethylated')
@@ -2325,12 +2363,12 @@ def test_get_lib():
 
 
 def test_composition_database():
-    comps, masses = composition_database({'Class': 'Mammalia'})
+    comps, masses = composition_database(taxonomy = {'Class': 'Mammalia'})
     assert len(comps) == len(masses) > 100 and {'Hex': 5, 'HexNAc': 4} in comps
     assert all(c.get('HexNAc', 0) >= 2 for c in comps) and all(set(c) <= {'Hex', 'HexNAc', 'dHex', 'Neu5Ac', 'Neu5Gc'} for c in comps)
     assert np.isclose(masses[comps.index({'Hex': 5, 'HexNAc': 4})], 1622.5816, atol = 0.001)
     # What a search adds, once, as the core remnants that a glycopeptide search looks for
-    more, _ = composition_database({'Class': 'Mammalia'}, extra = [{'HexNAc': 1}, {'Hex': 5, 'HexNAc': 4}])
+    more, _ = composition_database(taxonomy = {'Class': 'Mammalia'}, extra = [{'HexNAc': 1}, {'Hex': 5, 'HexNAc': 4}])
     assert {'HexNAc': 1} in more and len(more) == len(comps) + 1 and more.count({'Hex': 5, 'HexNAc': 4}) == 1
     assert len(composition_database()[0]) >= len(comps)
 
@@ -2739,6 +2777,47 @@ def test_linearcode_to_iupac():
         assert canonicalize_iupac(linearcode) == glycan
 
 
+def test_csdb_linear():
+    # csdb_to_iupac reads CSDB Linear as a tree: substituents are residues of their own (Ac(1-2) on an amino sugar is its N-acetyl), phosphates and sulfates sit in the linkage, side chains share one bracket
+    for csdb, glycan in [("Ac(1-5)aXNeup(2-3)bDGalp(1-4)[aLFucp(1-3),Ac(1-2)]?DGlcpN", "Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc"),
+                         ("Ac(1-2)[Ac(1-3)]bLRhapN3N(1-3)[Ac(1-2)]bDGlcpN", "RhaNAc3NAc(b1-3)GlcNAc"), ("Ac(1-2)[Ac(1-3)]bDManpN3NA(1-4)?DGlcp", "ManNAcA3NAc(b1-4)Glc"),  # diamino sugars, in lib's spelling
+                         ("Ac(1-2)[Ac(1-4)]bDQuipN4N(1-3)?DGalp", "QuiNAc4NAc(b1-3)Gal"), ("NH2(1-6)aDGalpA(1-3)?DGlcp", "GalA6N(a1-3)Glc"),  # an amide of the carboxyl group
+                         ("xXEtN(1-P-7)aXKdop(2-4)?XKdop", "Kdo7PEtN(a2-4)Kdo"), ("Ac(1-2)aDGlcpN(1-P-6)?DManp", "GlcNAc1P(a1-6)Man"),  # phosphates in the linkage
+                         ("Ac(1-2)[xRLac(2-3)]bDGlcpN(1-4)?DGlcp", "GlcNAc3Lac(b1-4)Glc"), ("x?Pyr(2-6:2-4)bDGalp(1-3)?DGlcp", "Gal4Pyr6Pyr(b1-3)Glc"),
+                         ("Ac(1-2)aDGlcpN(1-3)[lR3HOBut(1-4)]bDQuip4N(1-2)?DManp", "GlcNAc(a1-3)Qui4NHb(b1-2)Man"),
+                         ("bDGalp(1-4)?DGlcp(1-1)CER", "Gal(b1-4)Glc1Cer"), ("aLRhap(1-3)aLRhap(1-2)x?Gro", "Rha(a1-3)Rha1Gro"), ("Ac(1-2)aDGalpN(1-P-P-1)Und", "GalNAc1PP"),  # aglycones and carriers
+                         ("aDGalp(1-3)aDGlcp(1-3)aLRhap(1-4)xDRib-ol(5-P", "Gal(a1-3)Glc(a1-3)Rha(a1-4)Rib5P-ol"), ("<<bDGalp(1-3)|bDGalp(1-4)>>[Ac(1-2)]?DGlcpN", "Gal(b1-3/4)GlcNAc"),
+                         ("[25%Ac(1-4),35%Ac(1-3)]aLRhap(1-2)?DGlcp // O-acetylation varies", "Rha3Ac4Ac(a1-2)Glc"),
+                         ("?DGlcp(1-3)?XLDmanHepp(1-3)[?DGlcp(1-4)<<?DGlcpN(1-6)|?DGlcpN(1-7)>>]?XLDmanHepp(1-5)?XKdo?", "Glc(?1-3)LDManHep(?1-3)[Glc(?1-4)GlcN(?1-6/7)]LDManHep(?1-5)Kdo"),
+                         ("-1)bDFruf(2-3)bDFruf(2-", "Fruf(b2-3)Fruf(b2-1)Fruf")]:  # a repeating unit stays with the generic reading
+        assert canonicalize_iupac(csdb) == glycan
+    # glycan_to_csdb writes CSDB's own order: a sugar chain before a substituent, then the lower acceptor position; side chains in one bracket, the higher position first
+    for glycan, csdb in [("Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc", "aLFucp(1-3)[Ac(1-5)aXNeup(2-3)bDGalp(1-4),Ac(1-2)]?DGlcpN"),
+                         ("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc", "aDManp(1-3)[aDManp(1-6)]bDManp(1-4)[Ac(1-2)]bDGlcpN(1-4)[aLFucp(1-6),Ac(1-2)]?DGlcpN"),
+                         ("Kdo(a2-4)[LDManHep(a1-5)]Kdo7PEtN", "aXKdop(2-4)[xXEtN(1-P-7),aXLDmanHepp(1-5)]?XKdop"), ("Neu5Ac(a2-8)Neu5Ac9Ac(a2-3)Gal", "Ac(1-5)aXNeup(2-8)[Ac(1-9),Ac(1-5)]aXNeup(2-3)?DGalp"),
+                         ("GlcNAc(b1-6)Man6P", "Ac(1-2)bDGlcpN(1-P-6)?DManp"), ("Gal(b1-3/4)GlcNAc", "<<bDGalp(1-3)|bDGalp(1-4)>>[Ac(1-2)]?DGlcpN"), ("Gal(b1-4)Glc1Cer", "bDGalp(1-4)?DGlcp(1-1)CER"),
+                         ("QuiNAc4NAc(b1-3)Gal", "Ac(1-2)[Ac(1-4)]bDQuipN4N(1-3)?DGalp"), ("Rha(a1-4)Rib5P-ol", "aLRhap(1-4)xDRib-ol(5-P"), ("L-4dThrHexA4en(a1-4)GlcNAc6S", "aL4dthrHexp4enA(1-4)[S-6),Ac(1-2)]?DGlcpN"),
+                         ("Gal4Pyr6Pyr(b1-3)Glc", "x?Pyr(2-6:2-4)bDGalp(1-3)?DGlcp")]:
+        assert glycan_to_csdb(glycan) == csdb
+        assert canonicalize_iupac(csdb) == canonicalize_iupac(glycan) if glycan != "GlcNAc(b1-6)Man6P" else canonicalize_iupac(csdb) == "GlcNAc1P(b1-6)Man"  # a phosphodiester reads back on its donor
+    for glycan in ["IdoA2S(a1-4)GlcN2S6S", "MurNAc(b1-4)GlcNAc", "GalNAcAOAcN(a1-4)GalNFoA(a1-3)QuiNAc", "GalOMeNAla(a1-3)LDManHep", "D-Rha4NFo(a1-2)Gal", "Pse5Ac7Ac(a2-4)Gal",
+                   "3,6-Anhydro-L-Gal(a1-3)Gal", "2,5-Anhydro-Man-ol", "Neu1N5Ac", "GalOS(b1-4)GlcNAc", "HexNAc(?1-4)Hex", "Manf1Me", "GlcN1P", "Gal6F(b1-4)Glc", "Man3PMe(a1-2)Man", "8eLeg5Ac7Ac(a2-4)Gal"]:
+        assert canonicalize_iupac(glycan_to_csdb(glycan)) == canonicalize_iupac(glycan)
+    assert canonicalize_iupac(glycan_to_csdb("Bac2Ac4Ac(b1-3)GalNAc")) == "QuiNAc4NAc(b1-3)GalNAc"  # bacillosamine is CSDB's DQuipN4N, which lib also spells QuiNAc4NAc
+    assert canonicalize_iupac(glycan_to_csdb("GalAAla(a1-4)Glc")) == "GalA6Ala(a1-4)Glc"  # the alanine amide, x?Ala(1-6) in CSDB, which lib also spells positionally
+    for glycan, message in [("{Fuc(a1-?)}Gal(b1-4)GlcNAc", "floating parts"), ("Man(a1-P-6)Man", "not a linkage CSDB Linear can write"), ("GlcNAcN(b1-4)GlcNAc", "where its amino groups sit"),
+                            ("Ins", "not a residue CSDB Linear can write")]:
+        with pytest.raises(ValueError, match = message):
+            glycan_to_csdb(glycan)
+    with pytest.raises(ValueError, match = "glycowork cannot hold"):
+        csdb_to_iupac("Ac(1-2)[Fo(1-3)]bLRhapN3N(1-3)bDManp(1-3)aDGalp(1-2)xL4dEry-ol")
+    # a reducing end right after an alternative, a sulfated or N-acylated alditol, a bare amine in lib's spelling, and a lipid carrier on a non-sugar
+    for glycan in ["Man(a1-3/6)Man", "Neu5Ac(a2-3/6)Gal1Cer", "Gal(b1-3)GalN2Suc-ol", "Man(a1-3)[Man(a1-6)]Man(a1-4)GlcOEtNN", "GlcN2Me2Ole3Cm(b1-4)Glc"]:
+        assert canonicalize_iupac(glycan_to_csdb(glycan)) == canonicalize_iupac(glycan)
+    with pytest.raises(ValueError):
+        csdb_to_iupac("xXEtN(1-P-P-1)Und")
+
+
 def test_iupac_extended_to_condensed():
     assert iupac_extended_to_condensed("β-D-Galp-(1→4)-β-D-GlcpNAc-(1→") == 'D-Gal(β1→4)D-GlcNAc'
     assert iupac_extended_to_condensed("α-D-Neup5Ac-(2→3)-β-D-Galp-(1→4)-β-D-GlcpNAc-(1→") == 'D-Neu5Ac(α2→3)D-Gal(β1→4)D-GlcNAc'
@@ -2767,15 +2846,20 @@ def test_get_class():
     assert get_class("Glc-ol") == "free"
     assert get_class("Glc1Cer") == "lipid"
     assert get_class("Gal(b1-4)Glc") == "lipid/free"
+    assert get_class("Fuc(a1-3)[Gal(b1-4)]Glc") == "lipid/free"  # 3-FL as canonicalize_iupac writes it
     assert get_class("UnknownGlycan") == ""
     assert get_class("[Glc(b1-3)]Glc(b1-6)Glc") == "repeat"
     assert get_class("Gal(b1-3)GalNAc1Ser") == "O"  # amino-acid aglycones, as canonicalize_iupac keeps them
     assert get_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc1Asn") == "N"
+    assert get_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc") == "N"  # Endo H product / cytosolic free N-glycan, one GlcNAc left
 
 
 def test_enforce_class():
     # Test N-glycan
     assert enforce_class("GlcNAc(b1-4)GlcNAc", "N") == True
+    assert enforce_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc", "N") == True
+    assert enforce_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc", "O") == False
+    assert enforce_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc-ol", "free") == False
     assert enforce_class("GalNAc(b1-3)GalNAc", "N") == False
     # Test O-glycan
     assert enforce_class("GalNAc(b1-3)GalNAc", "O") == True
@@ -4579,6 +4663,10 @@ def test_get_k_saccharides():
     # a sialic acid of known linkage in a composition counts by its linkage and as its residue
     comp = get_k_saccharides(['H5N4F1E1L1', 'H5N4E2'], up_to = True, size = 1)
     assert comp[['Neu5Ac_a2-6', 'Neu5Ac_a2-3', 'Neu5Ac']].values.tolist() == [[1, 1, 2], [2, 0, 2]]
+    # a composition's dHex is Fuc and its sialic acids Sia, as a structure's are, unless the dataset's structures carry another deoxyhexose
+    k = get_k_saccharides(['Fuc(a1-2)Gal(b1-3)GalNAc', 'Neu5Ac(a2-6)GalNAc', 'Neu5Gc(a2-6)GalNAc', 'H1N2F1A1'], up_to = True, size = 1)
+    assert k.loc[3, ['dHex', 'Fuc', 'Neu5Ac', 'Sia']].tolist() == [1, 1, 1, 1] and (k['dHex'] == k['Fuc']).all() and (k['Sia'] >= k['Neu5Ac']).all()
+    assert get_k_saccharides(['Rha(a1-2)Gal', 'H2F1'], up_to = True, size = 1).loc[1, ['dHex', 'Rha']].tolist() == [1, 0]
     # Test basic functionality
     result = get_k_saccharides(glycans, size=2)
     assert isinstance(result, pd.DataFrame)
@@ -4790,7 +4878,8 @@ def test_quantify_motifs():
     # compositions have no structural motifs, so their monosaccharides are quantified whatever the feature set
     with pytest.warns(UserWarning, match = "Compositions carry no structural motifs"):
         comp = quantify_motifs(df, glycans = ['H5N4', 'H5N4F1'], feature_set = ['known'])
-    assert comp.to_dict('index') == {'Hex': {'sample1': 15, 'sample2': 25}, 'HexNAc': {'sample1': 12, 'sample2': 20}, 'dHex': {'sample1': 2, 'sample2': 3}}
+    # (a composition's dHex is Fuc, and the identical dHex row is merged into it)
+    assert comp.to_dict('index') == {'Hex': {'sample1': 15, 'sample2': 25}, 'HexNAc': {'sample1': 12, 'sample2': 20}, 'Fuc': {'sample1': 2, 'sample2': 3}}
 
 
 def test_quantify_motifs_auto_glycans():
@@ -5522,12 +5611,14 @@ def test_glycodraw_vertical_free_text_stays_upright():
     # ...and still starts right below the chain, so that it grows away from it instead of into it
     (tx0, ty0, tx1, ty1), = _drawn_extent(turned, [])
     assert ty0 == pytest.approx(by0) and ty1 - ty0 == pytest.approx(bx1 - bx0)
-    # A reducing-end label just turns about its middle
-    flat, turned = (GlycoDraw("Gal(b1-4)GlcNAc", reducing_end_label = "Mucin", vertical = v, suppress = True)
-                    .drawing_obj.elements[0].children for v in (False, True))
-    i = next(i for i, el in enumerate(flat) if isinstance(el, draw.Text) and el.escaped_text == 'Mucin')
-    (bx0, by0, bx1, by1), (tx0, ty0, tx1, ty1) = _drawn_extent(flat[i], []) + _drawn_extent(turned[i], [])
-    assert (tx0 + tx1, ty0 + ty1) == pytest.approx((bx0 + bx1, by0 + by1)) and ty1 - ty0 == pytest.approx(bx1 - bx0)
+    # A reducing-end label starts just past the end of its bond, however wide its letters, also in compact mode, and in vertical mode it turns about its middle to start there too
+    for kwargs in ({}, {'compact': True}, {'vertical': True}, {'vertical': True, 'compact': True}):
+        bond, label = GlycoDraw("Gal(b1-4)GlcNAc", reducing_end_label = "OMe", suppress = True, **kwargs).drawing_obj.elements[0].children[:2]
+        (_x0, _y0, end, _y1), (lx0, ly0, _lx1, ly1) = _drawn_extent(bond, []) + _drawn_extent(label, [])
+        assert end < lx0 < end + 6 and ly0 < 0 < ly1
+    turned = GlycoDraw("Gal(b1-4)GlcNAc", reducing_end_label = "Mucin", vertical = True, suppress = True).drawing_obj.elements[0].children[1]
+    (bx0, by0, bx1, by1), = _drawn_extent(turned.children[0], [])
+    assert turned.args['transform'] == f'rotate(-90 {(bx0 + bx1) / 2} {(by0 + by1) / 2})'
 
 
 def test_glycodraw_repeat_range_brackets_clear_the_linkage_labels():
@@ -5627,6 +5718,31 @@ def test_plot_glycans_excel(tmp_path):
     assert [c.value for c in load_workbook(tmp_path / "list.xlsx").active[1]] == ['glycan', 'SNFG']
     # Clean up the test folder after the test
     shutil.rmtree(test_dir)
+
+
+def test_draw_glycans_in_sheet(tmp_path):
+    # Glycans drawn into a sheet that is not the workbook's first, among other sheets: one scale for every glycan, compositions drawn too, an empty cell left
+    # empty, and add_svg_twins gives each picture its SVG on whichever drawing part it sits
+    import struct
+    import zipfile
+    from openpyxl import Workbook
+    wb = Workbook()
+    wb.active.title = 'About'
+    sheet = wb.create_sheet('Glycans')
+    glycans = ['Gal(b1-3)GalNAc', None, {'Hex': 5, 'HexNAc': 4}, 'Neu5Ac(a2-3)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc']
+    svgs = draw_glycans_in_sheet(sheet, glycans, 2)
+    assert len(sheet._images) == 3 and len(svgs) == 3
+    # (shown at a quarter of the PNG, to the nearest pixel)
+    scales = {round(img.width / struct.unpack('>II', img._data()[16:24])[0], 2) for img in sheet._images}
+    assert scales == {0.25}
+    path = tmp_path / 'two_sheets.xlsx'
+    wb.save(path)
+    add_svg_twins(path, svgs)
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        assert sum(n.endswith('.svg') for n in names) == 3 and b'svgBlip' in z.read('xl/drawings/drawing1.xml')
+    with pytest.raises(ValueError):
+        draw_glycans_in_sheet(Workbook().active, ['NotAGlycan(b1-4)Glc'], 1)
 
 
 def test_plot_glycans_excel_column_name_and_kwargs(tmp_path):
@@ -5759,6 +5875,11 @@ def test_annotate_figure(mock_svg_file):
     })
     result = annotate_figure(mock_svg_file, scale_by_DE_res=de_results)
     assert isinstance(result, str)
+    # an SVG from elsewhere grows to hold the glycans by its right edge, as a viscose page does
+    out = annotate_figure(mock_svg_file)
+    width = float(re.search(r'<svg[^>]*?width="([\d.]+)"', out).group(1))
+    assert width > 500 and all(float(x) + float(s) * float(w) <= width for x, s, w in re.findall(
+        r'<g transform="translate\(([-\d.]+) [-\d.]+\) scale\(([\d.]+) [\d.]+\)">\s*<svg[^>]*?width="([\d.]+)"', out))
     annotate_figure(mock_svg_file, filepath="test.pdf")
     assert Path("test.pdf").exists()
     annotate_figure(mock_svg_file, filepath="test.svg")
@@ -6165,6 +6286,14 @@ def test_get_coordinates_and_labels():
     # Test with highlight motif
     result = get_coordinates_and_labels(glycan, "Fuc(a1-3)GlcA")
     assert 'show' in result[0][-2]  # Check highlight attributes
+    # An extended bisecting GlcNAc stays in line with the core Man, the a1-6 arm above it and the a1-3 arm below
+    main, lv1 = get_coordinates_and_labels("GlcNAc(b1-2)Man(a1-3)[Gal(b1-3/4)GlcNAc(b1-4)][Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc", None)[:2]
+    assert main[0] == ['GlcNAc', 'GlcNAc', 'Man', 'Man', 'GlcNAc'] and lv1[0][:2] == [['GlcNAc', 'Gal'], ['Man']]
+    core_y = main[2][2]
+    assert lv1[2][0] == [core_y, core_y] and lv1[2][1][0] < core_y < main[2][3]
+    # A β6 GlcNAc branch on Man(b1-4) is no bisect and stays above the chain
+    main, lv1 = get_coordinates_and_labels("Gal(b1-4)GlcNAc(b1-3)[Gal(b1-4)GlcNAc(b1-6)]Man(b1-4)GlcNAc", None)[:2]
+    assert all(y < main[2][1] for y in lv1[2][0])
 
 
 def test_add_bond():
@@ -6941,7 +7070,7 @@ def test_get_glycanova():
     results_motifs, _ = get_glycanova(df, groups, motifs=True, impute=False)
     # grouped_BH corrects within families, of glycans and of the motif DAG, never below the raw p-value
     for motifs in (False, True):
-        grouped = get_glycanova(df, groups, motifs = motifs, impute = False, grouped_BH = True)[0]
+        grouped = get_glycanova(df, groups = groups, motifs = motifs, impute = False, grouped_BH = True)[0]
         assert len(grouped) and (grouped['corr p-val'] >= grouped['p-val'] - 1e-12).all()
     assert isinstance(results_motifs, pd.DataFrame)
     assert len(results_motifs) > 0  # Should find some motifs
@@ -7255,32 +7384,24 @@ def test_get_SparCC_uncertain_topology():
     assert np.isfinite(corr.values).all()
 
 
-def test_get_SparCC_ec_csv():
+def test_get_SparCC_ec_csv(tmp_path):
     df1 = sample_comp_glycomics_data()
     df2 = sample_comp_glycomics_data_corr()
-    tmp_dir = Path("test_tmp")
-    tmp_dir.mkdir(exist_ok=True)
-    df1.to_csv(tmp_dir / "df1.csv", index=False)
-    df2.to_csv(tmp_dir / "df2.csv", index=False)
-    corr, pvals = get_SparCC(str(tmp_dir / "df1.csv"), str(tmp_dir / "df2.csv"))
+    df1.to_csv(tmp_path / "df1.csv", index = False)
+    df2.to_csv(tmp_path / "df2.csv", index = False)
+    corr, pvals = get_SparCC(str(tmp_path / "df1.csv"), str(tmp_path / "df2.csv"))
     assert isinstance(corr, pd.DataFrame)
     assert isinstance(pvals, pd.DataFrame)
-    shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-def test_get_SparCC_ec_xlsx():
+def test_get_SparCC_ec_xlsx(tmp_path):
     df1 = sample_comp_glycomics_data()
     df2 = sample_comp_glycomics_data_corr()
-
-    tmp_dir = Path("test_tmp")
-    tmp_dir.mkdir(exist_ok=True)
-    df1.to_excel(tmp_dir / "df1.xlsx", index=False)
-    df2.to_excel(tmp_dir / "df2.xlsx", index=False)
-
-    corr, pvals = get_SparCC(str(tmp_dir / "df1.xlsx"), str(tmp_dir / "df2.xlsx"))
+    df1.to_excel(tmp_path / "df1.xlsx", index = False)
+    df2.to_excel(tmp_path / "df2.xlsx", index = False)
+    corr, pvals = get_SparCC(str(tmp_path / "df1.xlsx"), str(tmp_path / "df2.xlsx"))
     assert isinstance(corr, pd.DataFrame)
     assert isinstance(pvals, pd.DataFrame)
-    shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 def test_get_SparCC_ec_col_mismatch():
@@ -7470,7 +7591,7 @@ def test_get_lectin_array():
 
 
 @pytest.mark.parametrize("extension", ["csv", "xlsx"])
-def test_get_lectin_array_ec_file_extension(extension):
+def test_get_lectin_array_ec_file_extension(extension, tmp_path):
     df = pd.DataFrame({
         'sample_id': ['sample1', 'sample2', 'sample3', 'sample4', 'sample5', 'sample6'],
         'ConA': [100, 110, 120, 500, 480, 520],
@@ -7479,18 +7600,14 @@ def test_get_lectin_array_ec_file_extension(extension):
     })
     group1 = ['sample1', 'sample2', 'sample3']
     group2 = ['sample4', 'sample5', 'sample6']
-
-    tmp_dir = Path("test_tmp")
-    tmp_dir.mkdir(exist_ok=True)
-    filepath = tmp_dir / f"df.{extension}"
+    filepath = tmp_path / f"df.{extension}"
     if extension == "csv":
-        df.to_csv(filepath, index=False)
+        df.to_csv(filepath, index = False)
     else:
-        df.to_excel(filepath, index=False)
+        df.to_excel(filepath, index = False)
     results = get_lectin_array(str(filepath), group1, group2)
     assert isinstance(results, pd.DataFrame)
     assert 'score' in results.columns
-    shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 def test_get_lectin_array_ec_duplicate():
@@ -7650,6 +7767,11 @@ def test_get_volcano_basic(sample_diff_expr_results, mock_show):
     # highlight keeps the named glycans in full shade
     get_volcano(sample_diff_expr_results, annotate_volcano = False, highlight = ['Man5GlcNAc2'])
     assert 'Man5GlcNAc2' in mock_show.call_args[0][0].axes[0]._focus
+    # the alt text names what the points are: compositions are glycans, protein_site_glycan IDs glycoforms
+    get_volcano(sample_diff_expr_results.assign(Glycan = ['H3N2', 'H5N2', 'H9N2']), annotate_volcano = False)
+    assert mock_show.call_args[0][0].alt_text.startswith('Volcano plot of 3 glycans, Log2FC against -log10 corrected p. 2 up and 0 down')
+    get_volcano(sample_diff_expr_results.assign(Glycan = ['P01857_297_H3N4', 'P01857_297_H4N4', 'P01857_297_H5N4']), annotate_volcano = False)
+    assert mock_show.call_args[0][0].alt_text.startswith('Volcano plot of 3 glycoforms')
 
 
 def test_get_volcano_with_filepath(sample_diff_expr_results):
@@ -8039,6 +8161,10 @@ def test_get_pca_with_metadata(sample_df):
     with patch('viscose.Figure.save') as mock_savefig:
         get_pca(sample_df, metadata)
         mock_savefig.assert_not_called()
+    # a metadata column 'sample' must not join against the sample names the points carry, which left no point to plot
+    with patch('viscose.axes.Axes.scatter', autospec = True) as mock_scatter:
+        get_pca(sample_df, metadata.assign(sample = ['p1', 'p2', 'p3']), color = 'group')
+    assert len(mock_scatter.call_args[0][1]) == 3
 
 
 def test_get_pca_with_motifs(sample_df):
@@ -8374,13 +8500,13 @@ def test_get_glycoshift_per_site_measured_only():
     sparse = pd.DataFrame(np.nan, columns = g1 + g2, index = ['P2_20_H1N2', 'P2_20_H1N2A1', 'P3_30_H2N2F2', 'P3_30_H3N3'])
     sparse.loc['P2_20_H1N2', 'ctrl_0'], sparse.loc['P2_20_H1N2A1', 'ctrl_0'] = 5e6, 5e8
     sparse.loc['P3_30_H2N2F2', 'sia_3'], sparse.loc['P3_30_H3N3', 'sia_1'] = 1e7, 1e7
-    out = get_glycoshift_per_site(pd.concat([dense, sparse]).rename_axis('glycoform_id').reset_index(), g1, g2, random_state = 0)
+    out = get_glycoshift_per_site(pd.concat([dense, sparse]).rename_axis('glycoform_id').reset_index(), group1 = g1, group2 = g2, random_state = 0)
     assert out.index.tolist() == ['P1_10']  # sites without two measured samples per group have no variance to test against
     assert not out.filter(like = '_significant').any(axis = None)  # one noisy site with no change
     # a site whose glycoforms each appear in one group only shares no measured log-ratio between the groups, only floors
     split = pd.DataFrame({'P4_40_H5N4': [np.nan] * 4 + [2e7] * 4, 'P4_40_H5N4A2': [8e6] * 4 + [np.nan] * 4}, index = g1 + g2).T
     with pytest.raises(ValueError, match = 'detection'):
-        get_glycoshift_per_site(split.rename_axis('glycoform_id').reset_index(), g1, g2)
+        get_glycoshift_per_site(split.rename_axis('glycoform_id').reset_index(), group1 = g1, group2 = g2)
 
 
 @pytest.fixture
@@ -9790,6 +9916,12 @@ def test_read_glycoproteomics_fragpipe(tmp_path):
                                                                                       'case_1': ['1', '2', '3', '4'], 'Apex Retention Time': ['30.1'] * 4})  # TMT: one column per channel after 'Quan Usage', named by the annotation file or by the channel
     tmt.to_csv(tmp_path / 'ctrl' / 'psm.tsv', sep = '\t', index = False)
     assert read_glycoproteomics(tmp_path / 'ctrl' / 'psm.tsv').to_dict('list') == {'ID': ['P19652_103_H5N4A2'], 'ctrl_126': [30.0], 'case_1': [3.0]}  # every PSM of a glycoform adds up, a bare channel gets its plex
+    old = tmt.drop(columns = 'Total Glycan Composition')
+    old.insert(0, 'Observed Modifications', ['HexNAc(4)Hex(5)NeuAc(2) % 2204.7724'] * 2 + ['HexNAc(4)Hex(5)Fuc(1)NeuAc(2) % 2350.8303', 'Mod1: Deamidation (PeakApex: 0.9838)'])  # older FragPipe wrote the glycan here, where other matches carry PTM-Shepherd's mass shifts
+    old.insert(1, 'Glycan Score', ['4.6', '4.6', '1.2', ''])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')  # the mass shift of the unglycosylated match is no glycan without a site
+        assert read_glycoproteomics(old).to_dict('list') == {'ID': ['P19652_103_H5N4A2'], 'ctrl_126': [30.0], 'case_1': [3.0]}
 
 
 def test_read_glycoproteomics_pglyco_quant():
@@ -9839,6 +9971,8 @@ def test_read_glycoproteomics_psm_level(tmp_path):
     glycanfinder = pd.DataFrame({'Protein Accession': ['P02749|APOH_HUMAN'], 'Peptide': ['LGN(+2786.96)WSAMPSC(+57.02)K'], 'Glycan': ['(HexNAc)4(Hex)5(NeuAc)4'], 'Glycan Type': ['N-Link'],
                                  'Scan': ['F1:2210'], 'z': ['3'], 'Area C_3': ['10'], 'Sample Profile (Ratio)': ['1.00'], 'Start': ['251']})
     assert read_glycoproteomics(glycanfinder, level = 'psm')[['scan', 'peptide', 'composition', 'sites']].iloc[0].tolist() == [2210, 'LGNWSAMPSCK', 'H5N4A4', '253']
+    fractions = pd.concat([glycanfinder, glycanfinder.assign(Scan = ['F2:2210'])])
+    assert read_glycoproteomics(fractions, level = 'psm')[['run', 'scan']].values.tolist() == [['sample1:F1', 2210], ['sample1:F2', 2210]]  # one scan number in two fractions is two spectra
     glycresoft = pd.DataFrame({'glycopeptide': ['NEEYN(N-Glycosylation)K{Fuc:1; Hex:5; HexNAc:4; NeuAc:2}'], 'analysis': ['A'], 'q_value': ['0.001'], 'total_signal': ['1e6'],
                                'peptide_start': ['86'], 'protein_name': ['sp|P01857|IGHG1_HUMAN']})
     with pytest.raises(ValueError, match = 'names no spectra'):  # a table of glycopeptides has no spectra to compare
@@ -9872,6 +10006,13 @@ def test_read_glycoproteomics_other_engines():
         out = read_glycoproteomics(decipher)
     assert out.set_index('ID').to_dict('index') == {'O43866_226/229_H4N5': {'H_1': 3.8e6, 'H_2': 0.0}, 'P00738_211_H5N4A2': {'H_1': 2e6, 'H_2': 1e6}}
     assert sorted(read_glycoproteomics(decipher.iloc[1:].assign(Glycan = ['Hex(5)HexNAc(4)NeuAc(2)+Na', 'Hex(5)HexNAc(4)NeuAc(2)Na(1)']))['ID']) == ['O75882_1073_H5N4A2', 'P00738_211_H5N4A2']  # an adduct is dropped, not read as a mass delta
+    quant = pd.DataFrame({'Peptide': ['AALAAFNAQNNGSNFQLEEISR', 'AALAAFNAQNNGSNFQLEEISRK', 'AALAAFNAQNNGSNFQLEEISR'], 'Glycan': ['Hex(5)HexNAc(4)NeuAc(2)'] * 2 + ['Hex(4)HexNAc(4)NeuAc(1)+214.99'],
+                          'GlycoSite': ['P02765@176;'] * 3, 'Area': ['3e6', '1e6', '5e5']})
+    with pytest.warns(UserWarning, match = 'unparseable'):
+        out = read_glycoproteomics([quant, quant.assign(Area = ['2e6', '0', '1e6'])], sample_map = {'sample1': 'HC_1', 'sample2': 'GC_1'})
+    assert out.to_dict('list') == {'ID': ['P02765_176_H5N4A2'], 'HC_1': [4e6], 'GC_1': [2e6]}  # Glyco-Decipher's GlycoPeptideQuantificationArea.txt is one run, in which the peptides of a site add up
+    with pytest.raises(ValueError, match = 'not a recognized'):  # 'GlycoSite', 'Glycan', and 'Area' without a Glyco-Decipher site such as 'P02765@176'
+        read_glycoproteomics(pd.DataFrame({'Peptide': ['EEQYNSTYR'], 'Glycan': ['H5N4F1'], 'GlycoSite': ['180'], 'Area': ['1.0']}))
     glycanfinder = pd.DataFrame({'Protein Accession': ['P02749|APOH_HUMAN'], 'Peptide': ['LGN(+2786.96)WSAMPS(+755.30)C(+57.02)K'], 'Glycan': ['(HexNAc)4(Hex)5(NeuAc)4;(HexNAc)3(Fuc)1'],
                                  'Glycan Type': ['N-Link;O-Link'], 'Area C_3': ['10'], 'Area H_1': ['20'], 'Sample Profile (Ratio)': ['1.00:2.00'], 'Area C': ['10'], 'Start': ['251']})
     assert read_glycoproteomics(glycanfinder).set_index('ID').to_dict('index') == {'P02749_253_H5N4A4': {'C_3': 10.0, 'H_1': 20.0}, 'P02749_259_N3F1': {'C_3': 10.0, 'H_1': 20.0}}
@@ -11657,7 +11798,7 @@ def test_glycoproteomics_motifs_per_glycosite():
     out = get_differential_expression(gp, motifs = True, random_state = 42)
     assert 'Glycosite' in out.columns and sorted(out['Glycosite']) == ['P01857_180', 'P01859_176', 'P01860_227', 'P01861_177']
     motifs = out.attrs['glycoforms']
-    assert set(motifs['Glycan']) >= {'P01857_180_Neu5Ac', 'P01857_180_dHex'} and motifs[['p-val', 'corr p-val']].notna().all().all()
+    assert set(motifs['Glycan']) >= {'P01857_180_Neu5Ac', 'P01857_180_Fuc'} and motifs[['p-val', 'corr p-val']].notna().all().all()  # (a composition's dHex is Fuc)
 
 
 def test_glycanova_glycoproteomics_decomposition():
@@ -12290,6 +12431,10 @@ def test_GlycanDrawing_save_and_png(tmp_path):
     # ALT text is escaped for the aria-label and describes the glycan as passed, not its internal rewrite
     GlycoDraw("Gal(b1-4)Glc", alt_text = 'Sialyl "LacNAc" & more', filepath = str(tmp_path / "alt.svg"))
     assert 'aria-label="Sialyl &quot;LacNAc&quot; &amp; more"' in (tmp_path / "alt.svg").read_text(encoding = "utf-8")
+    # labels keep glycorender's 0.05 em tracking, as in the PNG and the PDF, all but a furanose ring's f
+    flat = GlycoDraw("Gal4Pyr6Pyr(b1-3)Galf", suppress = True).as_standalone_svg()
+    assert re.search(r'letter-spacing="0.05em"[^>]*>4Pyr6Pyr<', flat) and re.search(r'letter-spacing="0.05em"[^>]*>β3<', flat)
+    assert not re.search(r'letter-spacing[^>]*><tspan font-style="italic">f', flat) and not re.search(r'letter-spacing[^>]*></text>', flat)
     GlycoDraw("GlcA(b1-3)GlcNAc(b1-4)", repeat = True, filepath = str(tmp_path / "rep.svg"))
     assert 'aria-label="SNFG diagram of GlcA(b1-3)GlcNAc(b1-4) drawn in horizontal standard style with linkage labels. Contains repeat unit."' in (
                 tmp_path / "rep.svg").read_text(encoding = "utf-8")
@@ -12373,6 +12518,53 @@ def test_get_time_series_motifs_transforms(sample_time_series_data):
     assert not get_time_series(sample_time_series_data, impute = False, motifs = True, transform = "ALR").empty
     with pytest.raises(ValueError):
         get_time_series(sample_time_series_data, impute = False, motifs = True, transform = "wrong")
+
+
+def test_get_time_series_covariates(sample_time_series_data):
+    from scipy.stats import t as t_dist
+    df = sample_time_series_data
+    cols = df.columns[1:].tolist()
+    rng = np.random.default_rng(0)
+    cov = pd.DataFrame({'sex': rng.choice(['F', 'M'], len(cols)), 'batch': rng.normal(size = len(cols))}, index = cols)
+    res = get_time_series(df, impute = False, transform = "Nothing", covariates = cov).set_index('Glycan')
+    assert res.attrs['test'] == 'OLS trend given covariates'
+    # The trend given the covariates is the time coefficient of one least-squares fit of each feature on time and the covariates
+    pre = impute_and_normalize(replace_outliers_winsorization(df.copy()), [cols], impute = False).set_index('glycan')
+    time = np.array([float(c.split('_')[1][1:]) for c in cols])
+    design = np.column_stack([np.ones(len(cols)), time, (cov['sex'] == 'M').astype(float), cov['batch']])
+    for glycan in pre.index:
+        y = pre.loc[glycan, cols].to_numpy(dtype = float)
+        beta, ssr = np.linalg.lstsq(design, y, rcond = None)[:2]
+        dfr = len(cols) - design.shape[1]
+        se = np.sqrt(ssr[0] / dfr * np.linalg.inv(design.T @ design)[1, 1])
+        assert res.loc[glycan, 'Change'] == pytest.approx(beta[1])
+        assert res.loc[glycan, 'p-val'] == pytest.approx(2 * t_dist.sf(abs(beta[1] / se), dfr))
+    # Without covariates nothing changes, and a bare number is read as the timepoint, not with its first digit dropped
+    plain = get_time_series(df, impute = False, transform = "Nothing")
+    bare = df.rename(columns = {c: c.replace('_h', '_') for c in cols})
+    assert get_time_series(bare, impute = False, transform = "Nothing").equals(plain)
+    with pytest.raises(ValueError, match = "linear trend"):
+        get_time_series(df, impute = False, degree = 2, covariates = cov)
+    with pytest.raises(ValueError, match = "explain the timepoints"):
+        get_time_series(df, impute = False, covariates = pd.Series(2 * time + 1, index = cols))
+    with pytest.raises(ValueError, match = "repeats another covariate"):
+        get_time_series(df, impute = False, covariates = cov.assign(dose = 2 * cov['batch']))
+
+
+def test_get_differential_expression_covariates_sparse_motif_parts():
+    # H type 2 without its Lewis Y fucose in one sample of each group: the redistribution between it and Lewis Y is left untested, the rest is not stopped
+    rng = np.random.default_rng(0)
+    glycans = ['Gal(b1-3)GalNAc', 'Neu5Ac(a2-3)Gal(b1-3)GalNAc', 'GlcNAc(b1-3)GalNAc', 'Gal(b1-4)GlcNAc(b1-3)GalNAc',
+               'Fuc(a1-2)Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-3)GalNAc', 'Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)GalNAc']
+    X = rng.uniform(5, 30, (len(glycans), 14))
+    X[5, :] = 0
+    X[5, [0, 6]] = 3
+    cols = [f's{i}' for i in range(14)]
+    df = pd.DataFrame(X, columns = cols)
+    df.insert(0, 'glycan', glycans)
+    res = get_differential_expression(df, group1 = cols[:6], group2 = cols[6:], motifs = True, impute = False,
+                                      covariates = pd.DataFrame({'depth': rng.normal(size = 14)}, index = cols))
+    assert 'H_antigen_type2' in set(res['Glycan'])
 
 
 def test_get_jtk_motifs_transforms(sample_jtk_df):
