@@ -1665,7 +1665,7 @@ def get_possible_topologies(
     glycan:str | GlycanGraph | nx.DiGraph, # Glycan with floating substituent
     exhaustive:bool=False, # Whether to allow additions at internal positions
     allowed_disaccharides:set[str] | None=None, # Permitted disaccharides when creating possible glycans
-    modification_map:dict[str, set[str]]={'6S': {'GlcNAc', 'Gal'}, '3S': {'Gal'}, '4S': {'GalNAc'}, 'OS': {'GlcNAc', 'Gal', 'GalNAc'}}, # Maps modifications to valid attachments
+    modification_map:dict[str, set[str]]={'6S': {'Gal', 'GlcNAc'}, '3S': {'Gal'}, '4S': {'GalNAc'}, 'OS': {'GlcNAc', 'Gal', 'GalNAc'}}, # Maps modifications to valid attachments
     return_graphs:bool=False, # Whether to return glycan graphs (otherwise return converted strings)
 )->list[str | nx.DiGraph]: # List of possible topology strings or graphs
 ```
@@ -2110,7 +2110,7 @@ csdb_to_iupac("aLFucp(1-3)[Ac(1-5)aXNeup(2-3)bDGalp(1-4),Ac(1-2)]?DGlcpN")
 ``` python
 def get_possible_linkages(
     wildcard:str, # Pattern to match, ? can be wildcard
-    linkage_list:list[str]={'b2-4', 'b2-3', 'a2-7', 'b2-6', '1-4', 'a2-3', 'a1-4', '?2-6', 'b1-4', 'a1-?', '1-6', 'b1-3', 'b1-7', '?1-6', 'a2-5', 'a1-2', 'a1-5', 'a2-11', 'b1-5', 'b1-9', 'a2-1', 'a2-9', 'b1-6', '?2-8', '?1-4', 'a2-8', 'a1-7', 'a1-6', 'a1-9', 'a2-?', 'b2-2', '?2-?', 'b2-1', '?1-?', '?1-2', '?1-3', 'b1-?', 'b2-8', 'a1-8', 'a2-6', 'b1-2', 'b1-8', 'b2-7', 'a1-3', 'b1-1', 'b2-5', 'a2-4', 'a1-11', 'a2-2', 'a1-1', '?2-3'}, # List of linkages to search
+    linkage_list:list[str]={'b1-2', 'b2-4', '?2-?', 'a1-8', 'a1-?', 'a1-5', 'b1-7', '?2-6', 'a2-7', 'b2-7', 'a2-9', '?1-3', 'a2-2', 'a2-11', 'b2-6', 'a1-4', '?2-3', 'a2-?', 'a1-11', '?1-?', 'b1-8', 'b2-1', 'b1-5', 'b1-1', 'a2-5', '?2-8', 'b1-?', 'a1-1', 'b2-2', '1-6', 'a1-2', 'b1-9', '1-4', '?1-6', 'a1-3', 'a1-6', 'b2-3', '?1-2', 'a2-1', 'a1-7', 'a2-8', 'b1-4', 'b1-3', 'b2-8', 'a2-4', '?1-4', 'a2-3', 'a2-6', 'a1-9', 'b2-5', 'b1-6'}, # List of linkages to search
 )->frozenset[str]: # Matching linkages
 ```
 
@@ -2582,7 +2582,7 @@ def mz_to_composition(
     glycan_class:str='all', # Glycan class: N/O/lipid/free/all
     df_use:pd.DataFrame | None=None, # Custom glycan database
     filter_out:str | set[str] | None=None, # Monosaccharide(s) to ignore during composition finding
-    deprioritized:str | set[str] | None={'HexA', 'Me', 'PCho'}, # Monosaccharide(s) to use only as fallback if no other composition matches
+    deprioritized:str | set[str] | None={'Me', 'HexA', 'PCho'}, # Monosaccharide(s) to use only as fallback if no other composition matches
     extras:str | list[str]=[], # Additional operation(s): 'adduct' also considers the adduct_ions
     adduct:str | None=None, # Chemical formula of a neutral adduct added to every candidate's mass, e.g., "C2H4O2"
     adduct_ions:str | list[str] | None=None, # Adduct ion(s) considered with extras = ['adduct'], as named in mz_to_composition.csv (e.g., 'Na+', 'K+', 'NH4+', 'Acetate', 'Formate'); default: Acetate (negative) or Na+ (positive)
@@ -2695,7 +2695,7 @@ def mz_to_structures(
     modification:str | None=None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/aminoxyTMT/GirardP/benzyl/glycolate/lactate
     df_use:pd.DataFrame | None=None, # Custom glycan database
     filter_out:str | set[str] | None=None, # Monosaccharide(s) to ignore
-    deprioritized:str | set[str] | None={'HexA', 'Me', 'PCho'}, # Monosaccharide(s) to use only as fallback if no other composition matches
+    deprioritized:str | set[str] | None={'Me', 'HexA', 'PCho'}, # Monosaccharide(s) to use only as fallback if no other composition matches
     verbose:bool=False, # Whether to print non-matching compositions
     mass_tag:float | None=None, # Mass in Da a reducing-end label adds to the free glycan, i.e., the label minus O (e.g., 121.0528 for 2AA), added to every candidate's neutral mass
     sialic_derivatization:str | tuple[str, str] | None=None, # Linkage-specific sialic acid derivatization ('EE', 'EEA', 'ME', 'DMA', 'SALSA', 'GQ', 'GQ-d5', or a pair of SIALIC_PRODUCTS); the mass then gives each sialic acid's linkage, and only structures with these linkages are returned, unknown ones filled in where the mass decides them

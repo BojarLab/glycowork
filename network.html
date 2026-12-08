@@ -447,13 +447,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <blockquote class="blockquote">
 <p>constructing and analyzing biosynthetic glycan networks</p>
 </blockquote>
-<div id="musical-jumping" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:29.512343+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:29.520369+00:00&quot;,&quot;total&quot;:0.008026568999980555}}" data-execution_count="3">
+<div id="musical-jumping" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:55.765199+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:55.774036+00:00&quot;,&quot;total&quot;:0.008838397999966219}}" data-execution_count="3">
 <hr>
 <section id="construct_network" class="level3">
 <h3 class="anchored" data-anchor-id="construct_network">construct_network</h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> construct_network(</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    glycans:<span class="bu">str</span> <span class="op">|</span> <span class="bu">list</span>[<span class="bu">str</span>] <span class="op">|</span> pandas.DataFrame, <span class="co"># Glycan(s), or an abundance frame (glycans as first column or index, samples as columns)</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    allowed_ptms:<span class="bu">str</span> <span class="op">|</span> <span class="bu">frozenset</span>[<span class="bu">str</span>]<span class="op">=</span><span class="bu">frozenset</span>({<span class="st">'OS'</span>, <span class="st">'3P'</span>, <span class="st">'3S'</span>, <span class="st">'9Ac'</span>, <span class="st">'6P'</span>, <span class="st">'1P'</span>, <span class="st">'OP'</span>, <span class="st">'OAc'</span>, <span class="st">'4Ac'</span>, <span class="st">'6S'</span>}), <span class="co"># Allowed PTM(s)</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    allowed_ptms:<span class="bu">str</span> <span class="op">|</span> <span class="bu">frozenset</span>[<span class="bu">str</span>]<span class="op">=</span><span class="bu">frozenset</span>({<span class="st">'3S'</span>, <span class="st">'1P'</span>, <span class="st">'4Ac'</span>, <span class="st">'OAc'</span>, <span class="st">'OS'</span>, <span class="st">'6S'</span>, <span class="st">'3P'</span>, <span class="st">'9Ac'</span>, <span class="st">'OP'</span>, <span class="st">'6P'</span>}), <span class="co"># Allowed PTM(s)</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    edge_type:<span class="bu">str</span><span class="op">=</span><span class="st">'monolink'</span>, <span class="co"># Edge label type: monolink/monosaccharide/enzyme</span></span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    permitted_roots:<span class="bu">str</span> <span class="op">|</span> <span class="bu">frozenset</span>[<span class="bu">str</span>] <span class="op">|</span> <span class="va">None</span><span class="op">=</span><span class="va">None</span>, <span class="co"># Allowed root node(s)</span></span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    abundances:<span class="bu">list</span>[<span class="bu">float</span>]<span class="op">=</span>[], <span class="co"># Glycan abundances in the same order as glycans; default:empty</span></span>
@@ -473,7 +473,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <pre><code>NodeView(('Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-3)[Gal(b1-3)GlcNAc(b1-6)]Gal(b1-4)Glc-ol', 'Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)Glc-ol', 'GlcNAc6S(b1-3)Gal(b1-4)Glc-ol', 'GlcNAc(b1-3)Gal(b1-4)Glc-ol', 'Fuc(a1-2)Gal(b1-4)Glc-ol', 'Gal(b1-4)Glc-ol', 'Gal(b1-4)GlcNAc(b1-3)[Gal(b1-3)GlcNAc(b1-6)]Gal(b1-4)Glc-ol', 'Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-3)[GlcNAc(b1-6)]Gal(b1-4)Glc-ol', 'Gal(b1-4)GlcNAc(b1-3)[GlcNAc(b1-6)]Gal(b1-4)Glc-ol', 'Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)Glc-ol', 'GlcNAc(b1-3)[GlcNAc(b1-6)]Gal(b1-4)Glc-ol', 'GlcNAc(b1-6)Gal(b1-4)Glc-ol', 'Gal(b1-3)GlcNAc(b1-6)[GlcNAc(b1-3)]Gal(b1-4)Glc-ol', 'Gal(b1-3)GlcNAc(b1-6)Gal(b1-4)Glc-ol'))</code></pre>
 </div>
 </div>
-<div id="distant-valley" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:29.520445+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:29.529410+00:00&quot;,&quot;total&quot;:0.008966597000011234}}" data-execution_count="4">
+<div id="distant-valley" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:55.774131+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:55.783940+00:00&quot;,&quot;total&quot;:0.009810133999963}}" data-execution_count="4">
 <hr>
 <section id="plot_network" class="level3">
 <h3 class="anchored" data-anchor-id="plot_network">plot_network</h3>
@@ -1891,7 +1891,7 @@ z
 </g></svg><div style="font-size:11px;color:#888">Hover for details</div><div data-tooltip="" style="position:absolute;display:none;pointer-events:none;background:#fff;border:1px solid #ccc;border-radius:4px;padding:4px 8px;font-size:12px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15)"></div><script>(()=>{const r=document.currentScript?.parentNode||document.getElementById('gwnet09b5507d5ea4'),s=r.querySelector('svg'),t=r.querySelector('div[data-tooltip]'),A={circle:['cx','cy'],line:['x1','y1','x2','y2'],text:['x','y']};s.querySelectorAll('title').forEach(e=>{e.parentNode.dataset.tip=e.textContent;e.remove()});const els=[...s.querySelectorAll('circle,line,text')].map(e=>[e,A[e.tagName].map(a=>+e.getAttribute(a))]);let k=1,tx=0,ty=0,drag=null;const draw=()=>els.forEach(([e,b])=>A[e.tagName].forEach((a,i)=>e.setAttribute(a,b[i]*k+(i%2?ty:tx))));const u=ev=>{const q=s.getBoundingClientRect(),f=900/q.width;return[(ev.clientX-q.left)*f,(ev.clientY-q.top)*f]};s.addEventListener('pointerleave',()=>{t.style.display='none'});s.addEventListener('pointermove',ev=>{if(drag){const[x,y]=u(ev);tx+=x-drag[0];ty+=y-drag[1];drag=[x,y];return draw()}const e=ev.target.closest('[data-tip]'),q=r.getBoundingClientRect();if(!e)return t.style.display='none';t.textContent=e.dataset.tip;t.style.display='block';t.style.left=ev.clientX-q.left+14+'px';t.style.top=ev.clientY-q.top+14+'px'})})()</script></div>
 </div>
 </div>
-<div id="sustained-competition" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:29.529460+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:29.532059+00:00&quot;,&quot;total&quot;:0.002600583999992523}}" data-execution_count="5">
+<div id="sustained-competition" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:55.783999+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:55.786814+00:00&quot;,&quot;total&quot;:0.0028169610000077228}}" data-execution_count="5">
 <hr>
 <section id="infer_network" class="level3">
 <h3 class="anchored" data-anchor-id="infer_network">infer_network</h3>
@@ -1904,7 +1904,7 @@ z
 <p><em>Replace virtual nodes observed in other species</em></p>
 </section>
 </div>
-<div id="piano-madness" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:29.532093+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:29.534429+00:00&quot;,&quot;total&quot;:0.002336866000007376}}" data-execution_count="6">
+<div id="piano-madness" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:55.786851+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:55.789389+00:00&quot;,&quot;total&quot;:0.0025388610000049994}}" data-execution_count="6">
 <hr>
 <section id="retrieve_inferred_nodes" class="level3">
 <h3 class="anchored" data-anchor-id="retrieve_inferred_nodes">retrieve_inferred_nodes</h3>
@@ -1915,7 +1915,7 @@ z
 <p><em>Get inferred virtual nodes from network</em></p>
 </section>
 </div>
-<div id="modular-absolute" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:29.534460+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:29.536995+00:00&quot;,&quot;total&quot;:0.0025357160000112344}}" data-execution_count="7">
+<div id="modular-absolute" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:55.789441+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:55.792058+00:00&quot;,&quot;total&quot;:0.00261736900000642}}" data-execution_count="7">
 <hr>
 <section id="update_network" class="level3">
 <h3 class="anchored" data-anchor-id="update_network">update_network</h3>
@@ -1928,7 +1928,7 @@ z
 <p><em>Update network with new edges and labels</em></p>
 </section>
 </div>
-<div id="minute-tiffany" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:29.537025+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:29.539913+00:00&quot;,&quot;total&quot;:0.002888617999985854}}" data-execution_count="8">
+<div id="minute-tiffany" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:55.792098+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:55.795084+00:00&quot;,&quot;total&quot;:0.002987447999998949}}" data-execution_count="8">
 <hr>
 <section id="trace_diamonds" class="level3">
 <h3 class="anchored" data-anchor-id="trace_diamonds">trace_diamonds</h3>
@@ -1943,7 +1943,7 @@ z
 <p><em>Analyze diamond motif (A-&gt;B,A-&gt;C,B-&gt;D,C-&gt;D) path preferences using evolutionary data</em></p>
 </section>
 </div>
-<div id="subtle-grace" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:29.539945+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:29.542600+00:00&quot;,&quot;total&quot;:0.0026566180000031636}}" data-execution_count="9">
+<div id="subtle-grace" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:55.795120+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:55.797787+00:00&quot;,&quot;total&quot;:0.002668667000023106}}" data-execution_count="9">
 <hr>
 <section id="evoprune_network" class="level3">
 <h3 class="anchored" data-anchor-id="evoprune_network">evoprune_network</h3>
@@ -3158,7 +3158,7 @@ z
 </g></svg><div style="font-size:11px;color:#888">Hover for details</div><div data-tooltip="" style="position:absolute;display:none;pointer-events:none;background:#fff;border:1px solid #ccc;border-radius:4px;padding:4px 8px;font-size:12px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.15)"></div><script>(()=>{const r=document.currentScript?.parentNode||document.getElementById('gwnet5134e5121820'),s=r.querySelector('svg'),t=r.querySelector('div[data-tooltip]'),A={circle:['cx','cy'],line:['x1','y1','x2','y2'],text:['x','y']};s.querySelectorAll('title').forEach(e=>{e.parentNode.dataset.tip=e.textContent;e.remove()});const els=[...s.querySelectorAll('circle,line,text')].map(e=>[e,A[e.tagName].map(a=>+e.getAttribute(a))]);let k=1,tx=0,ty=0,drag=null;const draw=()=>els.forEach(([e,b])=>A[e.tagName].forEach((a,i)=>e.setAttribute(a,b[i]*k+(i%2?ty:tx))));const u=ev=>{const q=s.getBoundingClientRect(),f=900/q.width;return[(ev.clientX-q.left)*f,(ev.clientY-q.top)*f]};s.addEventListener('pointerleave',()=>{t.style.display='none'});s.addEventListener('pointermove',ev=>{if(drag){const[x,y]=u(ev);tx+=x-drag[0];ty+=y-drag[1];drag=[x,y];return draw()}const e=ev.target.closest('[data-tip]'),q=r.getBoundingClientRect();if(!e)return t.style.display='none';t.textContent=e.dataset.tip;t.style.display='block';t.style.left=ev.clientX-q.left+14+'px';t.style.top=ev.clientY-q.top+14+'px'})})()</script></div>
 </div>
 </div>
-<div id="magnetic-feature" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:29.542643+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:29.546968+00:00&quot;,&quot;total&quot;:0.004325877000013634}}" data-execution_count="10">
+<div id="magnetic-feature" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:55.797835+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:55.802421+00:00&quot;,&quot;total&quot;:0.00458723200000577}}" data-execution_count="10">
 <hr>
 <section id="highlight_network" class="level3">
 <h3 class="anchored" data-anchor-id="highlight_network">highlight_network</h3>
@@ -3176,7 +3176,7 @@ z
 <p><em>Add visual highlighting to network nodes, to be used in plot_network</em></p>
 </section>
 </div>
-<div id="moral-planet" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:29.547000+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:29.549815+00:00&quot;,&quot;total&quot;:0.0028163389999917854}}" data-execution_count="11">
+<div id="moral-planet" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:55.802457+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:55.805357+00:00&quot;,&quot;total&quot;:0.002900267000029544}}" data-execution_count="11">
 <hr>
 <section id="export_network" class="level3">
 <h3 class="anchored" data-anchor-id="export_network">export_network</h3>
@@ -3188,7 +3188,7 @@ z
 <p><em>Export network to Cytoscape/Gephi compatible files</em></p>
 </section>
 </div>
-<div id="2e14c528-6051-4bcb-8401-53d30f96b9eb" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:29.549844+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:29.552653+00:00&quot;,&quot;total&quot;:0.002809778999989021}}" data-execution_count="12">
+<div id="2e14c528-6051-4bcb-8401-53d30f96b9eb" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:55.805389+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:55.808232+00:00&quot;,&quot;total&quot;:0.0028440020000175537}}" data-execution_count="12">
 <hr>
 <section id="network_alignment" class="level3">
 <h3 class="anchored" data-anchor-id="network_alignment">network_alignment</h3>
@@ -3199,7 +3199,7 @@ z
 <p><em>Combine two networks into one with color coding in the palette (a neutral: shared, main hue: only in a, second hue: only in b)</em></p>
 </section>
 </div>
-<div id="fa594200-81aa-4566-b754-cf0a8c27add5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:29.552685+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:31.176546+00:00&quot;,&quot;total&quot;:1.6238692400000048}}" data-execution_count="13">
+<div id="fa594200-81aa-4566-b754-cf0a8c27add5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:55.808268+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:57.586929+00:00&quot;,&quot;total&quot;:1.778667740000003}}" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> glycowork.network.biosynthesis <span class="im">import</span> net_dic</span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>blackbear_network, brownbear_network <span class="op">=</span> net_dic[<span class="st">'Ursus_americanus'</span>], net_dic[<span class="st">'Ursus_arctos'</span>]</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>plot_network(network_alignment(blackbear_network, brownbear_network))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -3211,7 +3211,7 @@ z
 </div>
 </div>
 </div>
-<div id="bded7c37-ff97-497f-b9df-6b19412d36c4" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:31.176697+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:31.180294+00:00&quot;,&quot;total&quot;:0.0035990099999878566}}" data-execution_count="14">
+<div id="bded7c37-ff97-497f-b9df-6b19412d36c4" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:57.587089+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:57.591144+00:00&quot;,&quot;total&quot;:0.004060617999982696}}" data-execution_count="14">
 <hr>
 <section id="get_maximum_flow" class="level3">
 <h3 class="anchored" data-anchor-id="get_maximum_flow">get_maximum_flow</h3>
@@ -3223,7 +3223,7 @@ z
 <p><em>Estimate maximum flow and flow paths between source and sinks</em></p>
 </section>
 </div>
-<div id="b8d66873-a764-4572-b63a-43084fbd11aa" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:31.180364+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:31.183442+00:00&quot;,&quot;total&quot;:0.003079394999986107}}" data-execution_count="15">
+<div id="b8d66873-a764-4572-b63a-43084fbd11aa" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:57.591252+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:57.594789+00:00&quot;,&quot;total&quot;:0.0035413940000239563}}" data-execution_count="15">
 <hr>
 <section id="get_max_flow_path" class="level3">
 <h3 class="anchored" data-anchor-id="get_max_flow_path">get_max_flow_path</h3>
@@ -3236,7 +3236,7 @@ z
 <p><em>Get path giving maximum flow value</em></p>
 </section>
 </div>
-<div id="5d3acc42-cfc2-4473-a51e-5dabbf6cb907" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:31.183486+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:31.186316+00:00&quot;,&quot;total&quot;:0.002830230000000711}}" data-execution_count="16">
+<div id="5d3acc42-cfc2-4473-a51e-5dabbf6cb907" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:57.594886+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:57.598215+00:00&quot;,&quot;total&quot;:0.0033343119999926785}}" data-execution_count="16">
 <hr>
 <section id="get_reaction_flow" class="level3">
 <h3 class="anchored" data-anchor-id="get_reaction_flow">get_reaction_flow</h3>
@@ -3248,7 +3248,7 @@ z
 <p><em>Get aggregated flows by reaction type</em></p>
 </section>
 </div>
-<div id="69572140-718f-4bb1-9814-f6afc6412bd8" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:31.186352+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:31.198009+00:00&quot;,&quot;total&quot;:0.011658017999991444}}" data-execution_count="17">
+<div id="69572140-718f-4bb1-9814-f6afc6412bd8" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:57.598304+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:57.611128+00:00&quot;,&quot;total&quot;:0.012829691999968418}}" data-execution_count="17">
 <hr>
 <section id="get_differential_biosynthesis" class="level3">
 <h3 class="anchored" data-anchor-id="get_differential_biosynthesis">get_differential_biosynthesis</h3>
@@ -3391,7 +3391,7 @@ z
 </div>
 </div>
 </div>
-<div id="04bd1f43-29ef-4cb8-bb97-1719d2306ed0" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:31.198060+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:31.206785+00:00&quot;,&quot;total&quot;:0.00872505399999568}}" data-execution_count="18">
+<div id="04bd1f43-29ef-4cb8-bb97-1719d2306ed0" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:57.611251+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:57.620923+00:00&quot;,&quot;total&quot;:0.009678806000010809}}" data-execution_count="18">
 <hr>
 <section id="get_biosynthetic_coherence" class="level3">
 <h3 class="anchored" data-anchor-id="get_biosynthetic_coherence">get_biosynthetic_coherence</h3>
@@ -3407,7 +3407,7 @@ z
 <p><em>Quantify how strongly each condition’s glycome follows its own biosynthetic network, and which glycans decouple from it</em></p>
 </section>
 </div>
-<div id="22a6eb5b-3b53-446a-8c34-5b81d7910876" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:31.206820+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:31.211702+00:00&quot;,&quot;total&quot;:0.004882857000012564}}" data-execution_count="19">
+<div id="22a6eb5b-3b53-446a-8c34-5b81d7910876" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:57.621028+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:57.626547+00:00&quot;,&quot;total&quot;:0.005524797000020953}}" data-execution_count="19">
 <hr>
 <section id="extend_network" class="level3">
 <h3 class="anchored" data-anchor-id="extend_network">extend_network</h3>
@@ -3436,7 +3436,7 @@ z
 <blockquote class="blockquote">
 <p>investigating evolutionary relationships of glycans</p>
 </blockquote>
-<div id="conceptual-checklist" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:31.211782+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:31.214803+00:00&quot;,&quot;total&quot;:0.0030225500000256034}}" data-execution_count="20">
+<div id="conceptual-checklist" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:57.626681+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:57.630217+00:00&quot;,&quot;total&quot;:0.003541444000006777}}" data-execution_count="20">
 <hr>
 <section id="distance_from_embeddings" class="level3">
 <h3 class="anchored" data-anchor-id="distance_from_embeddings">distance_from_embeddings</h3>
@@ -3450,7 +3450,7 @@ z
 <p><em>Calculate cosine distance matrix from learned embeddings</em></p>
 </section>
 </div>
-<div id="numerous-newport" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:31.214839+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:31.217581+00:00&quot;,&quot;total&quot;:0.0027423479999981737}}" data-execution_count="21">
+<div id="numerous-newport" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:57.630306+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:57.633475+00:00&quot;,&quot;total&quot;:0.003172898000002533}}" data-execution_count="21">
 <hr>
 <section id="distance_from_metric" class="level3">
 <h3 class="anchored" data-anchor-id="distance_from_metric">distance_from_metric</h3>
@@ -3464,7 +3464,7 @@ z
 <p><em>Calculate distance matrix between networks using provided metric</em></p>
 </section>
 </div>
-<div id="honest-minnesota" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:31.217614+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:31.220304+00:00&quot;,&quot;total&quot;:0.0026911200000085955}}" data-execution_count="22">
+<div id="honest-minnesota" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:57.633562+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:57.636569+00:00&quot;,&quot;total&quot;:0.0030117750000044907}}" data-execution_count="22">
 <hr>
 <section id="dendrogram_from_distance" class="level3">
 <h3 class="anchored" data-anchor-id="dendrogram_from_distance">dendrogram_from_distance</h3>
@@ -3476,7 +3476,7 @@ z
 <p><em>Plot dendrogram from distance matrix</em></p>
 </section>
 </div>
-<div id="exciting-lloyd" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:31.220336+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:31.223417+00:00&quot;,&quot;total&quot;:0.003082079999984444}}" data-execution_count="23">
+<div id="exciting-lloyd" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:57.636654+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:57.640157+00:00&quot;,&quot;total&quot;:0.0035076439999670583}}" data-execution_count="23">
 <hr>
 <section id="check_conservation" class="level3">
 <h3 class="anchored" data-anchor-id="check_conservation">check_conservation</h3>
@@ -3491,7 +3491,7 @@ z
 <p><em>Estimate evolutionary conservation of glycans via biosynthetic networks</em></p>
 </section>
 </div>
-<div id="canadian-consultancy" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:04:31.223447+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:04:31.225968+00:00&quot;,&quot;total&quot;:0.0025221250000129203}}" data-execution_count="24">
+<div id="canadian-consultancy" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-08T08:17:57.640242+00:00&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-08T08:17:57.643111+00:00&quot;,&quot;total&quot;:0.0028709030000300118}}" data-execution_count="24">
 <hr>
 <section id="get_communities" class="level3">
 <h3 class="anchored" data-anchor-id="get_communities">get_communities</h3>
