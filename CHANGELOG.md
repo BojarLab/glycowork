@@ -25,7 +25,7 @@
 - Added the peptide modifications `Pyro-carbamidomethyl`, `AEBS`, `Diethyl`, and the isotope-coded labels of stable-isotope dimethyl labeling (`Dimethyl:2H(4)`, `Dimethyl:2H(4)13C(2)`, `Dimethyl:2H(6)13C(2)`) and of diethyl labeling (`Diethyl:13C(4)`), so glycopeptides carrying them weigh (dc48dbb, ac3db2d, 811dd27, 0424688)
 
 ##### Fixed 🐛
-- `glycan_to_composition(sialic_linkage = True)` leaves a sialic acid that is already a lactone (`Neu1,7lactone5Ac`) as `Neu5Ac` beside its `-H2O`, which gave it a second lactone as `Neu5Ac_a2-3` ()
+- `glycan_to_composition(sialic_linkage = True)` leaves a sialic acid that is already a lactone (`Neu1,7lactone5Ac`) as `Neu5Ac` beside its `-H2O`, which gave it a second lactone as `Neu5Ac_a2-3` (cb652bd)
 
 #### draw
 ##### Added ✨
@@ -66,7 +66,7 @@
 
 #### stats
 ##### Fixed 🐛
-- Covariates that repeat one another now say so in the error of `get_differential_expression`, `get_glycanova`, and `get_time_series`, which blamed the groups ()
+- Covariates that repeat one another now say so in the error of `get_differential_expression`, `get_glycanova`, and `get_time_series`, which blamed the groups (cb652bd)
 
 #### loader
 ##### Added ✨
