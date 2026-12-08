@@ -33,6 +33,7 @@ _SPECIAL_MODS = {
 # Metabolic chemical reporter residues as composition keys: the azidoacetyl (Az) sugars cells make of fed Ac4GalNAz, Ac4GlcNAz, or Ac4ManNAz (HexNAz, and Neu5Az from ManNAz), and the
 # aminoacetyl (glycyl) residues a thiol (DTT) or a phosphine (TCEP) reduces their azides to in sample preparation (HexNGly, Neu5Gly), each as the natural residue it stands in for
 REPORTER_RESIDUES = {'HexNAz': 'HexNAc', 'HexNGly': 'HexNAc', 'Neu5Az': 'Neu5Ac', 'Neu5Gly': 'Neu5Ac'}
+_REPORTER = re.compile(r'(?<![\w-])((?:[DL]-)?(?:Glc|Gal|Man|Hex)N|Neu5)(Az|Gly)(?=[\dO(]|-ol|$)')  # a reporter residue in a sequence (GalNAz, Neu5Az9Ac, D-GlcNGly): its natural residue's stem and its N-acyl
 _VALID_COMPONENTS = {'Hex', 'dHex', 'HexNAc', 'HexN', 'HexA', 'Neu5Ac', 'Neu5Gc', 'Kdn', 'Pen', 'Me', 'S', 'P', 'PCho', 'PEtN', 'Ac', '-H2O', '+N3', '-H', *REPORTER_RESIDUES,
                      'Neu5Ac_a2-6', 'Neu5Ac_a2-3', 'Neu5Gc_a2-6', 'Neu5Gc_a2-3', 'Kdn_a2-6', 'Kdn_a2-3'}
 _COUNTED_MODS = re.compile(r'^(?:[DL]-)?f?|-ol$|1(?:Ser|Thr|Asn|Cer)|[\dO]*(?:/\d+)*(?:PCho|PEtN|Ac|Me|S|P)')  # what glycan_to_composition accounts for beyond a residue's core: enantiomer, furanose, alditol, the dropped aglycones, and the substituents it counts
@@ -588,6 +589,16 @@ def glycan_to_composition(glycan: str, # Glycan in IUPAC-condensed format
         glycan = re.sub(r'\{(?:[\dO?/]*(?:PCho|PEtN|Ac|Me|S|P))+\}', '', glycan).replace('{', '').replace('}', '')
     # the amino acid and ceramide aglycones canonicalize_iupac keeps (GalNAc1Ser, GlcNAc1Asn) are not part of the composition, as for the aglycone residues already in lib; it sorts them among the residue's modifications (GalNAc6S1Thr to GalNAc1Thr6S)
     glycan = re.sub(r'1(?:Ser|Thr|Asn|Cer)((?:\d+[A-Z][A-Za-z]*)*)$', lambda m: m[0] if m[1] and re.split(r'[)\]]', glycan)[-1] in stem_libr else m[1], glycan)
+    # the sialic acid carboxyls as written, before a lactone (Neu1,7lactone5Ac, which reacts no further) or a reporter (Neu5Az, which has its own key) loses its name below
+    sites = _carboxyl_sites(glycan) if sialic_linkage else []
+    # a metabolic chemical reporter residue is its natural residue under its own composition key (REPORTER_RESIDUES)
+    reporters = Counter()
+
+    def reporter(m):
+        reporters[('Neu5' if m[1] == 'Neu5' else 'HexN') + m[2]] += 1
+        return m[1] + 'Ac'
+
+    glycan = _REPORTER.sub(reporter, glycan)
     diff_moieties = Counter()
     for mod, info in _SPECIAL_MODS.items():
         if n := glycan.count(mod):  # every occurrence counts, as replace swaps them all at once
@@ -626,13 +637,15 @@ def glycan_to_composition(glycan: str, # Glycan in IUPAC-condensed format
     # every O-acetyl (OAc, 1Ac to 9Ac) and the N-acetyl of an N-acetylphosphoethanolamine (PEtNAc), except the N-acetyl that makes each Neu5Ac
     if n_ac := len(re.findall(r'(?:[\dO]|PEtN)Ac', glycan)) - composition.get('Neu5Ac', 0):
         composition['Ac'] = n_ac
+    for key, n in reporters.items():
+        composition[REPORTER_RESIDUES[key]] -= n
+        composition[key] += n
     composition.pop('?1-?', None)
-    if sialic_linkage:
-        for base, i, _, _ in _carboxyl_sites(glycan):
-            if base in SIALIC_KEYS and i is not None and composition[base]:
-                composition[base] -= 1
-                composition[SIALIC_KEYS[base][i]] += 1
-        composition = +composition
+    for base, i, _, _ in sites:
+        if base in SIALIC_KEYS and i is not None and composition[base]:
+            composition[base] -= 1
+            composition[SIALIC_KEYS[base][i]] += 1
+    composition = +composition
     return dict(composition) if all(k in _VALID_COMPONENTS for k in composition) else {}
 
 

@@ -3,7 +3,7 @@
 ## [1.12.1]
 - Raised required `viscose` version to `0.4.1` (1b93b15, 0424688)
 - Raised required `glycorender` version to `0.6.1`, with which PDFs from `GlycoDraw` are tagged PDFs that carry the drawing's description as alt text for screen readers (0424688)
-- Every glycowork module now loads only what it uses: `import glycowork` takes 2 ms instead of 0.9 s, scripts that parse, canonicalize, or weigh glycans start 4-5x faster (`canonicalize_iupac`, `glycan_to_mass`) and 14x faster for `IUPAC_to_SMILES`, as they load neither numpy, pandas, nor the drawing code, and building a network with `construct_network` no longer loads scipy, which saves 0.9 s ()
+- Every glycowork module now loads only what it uses: `import glycowork` takes 2 ms instead of 0.9 s, scripts that parse, canonicalize, or weigh glycans start 4-5x faster (`canonicalize_iupac`, `glycan_to_mass`) and 14x faster for `IUPAC_to_SMILES`, as they load neither numpy, pandas, nor the drawing code, and building a network with `construct_network` no longer loads scipy, which saves 0.9 s (390f8d1)
 
 ### motif
 #### processing
@@ -21,7 +21,11 @@
 
 #### tokenization
 ##### Added ✨
-- Added the metabolic chemical reporter residues `HexNAz`, `HexNGly`, `Neu5Az`, and `Neu5Gly` (`REPORTER_RESIDUES`) as composition keys with masses and formulas in every sample preparation, and the azidoacetyl and aminoacetyl substituents, so that compositions and sequences of cells fed Ac4GalNAz, Ac4GlcNAz, or Ac4ManNAz weigh, convert, and draw, as azides or as the amines DTT or TCEP reduce them to (3d8fd27)
+- Added the metabolic chemical reporter residues `HexNAz`, `HexNGly`, `Neu5Az`, and `Neu5Gly` (`REPORTER_RESIDUES`) as composition keys with masses and formulas in every sample preparation, and the azidoacetyl and aminoacetyl substituents, so that compositions and sequences of cells fed Ac4GalNAz, Ac4GlcNAz, or Ac4ManNAz weigh, convert, and draw, as azides or as the amines DTT or TCEP reduce them to; `glycan_to_composition` counts `GalNAz`, `Neu5Az9Ac`, or `GlcNGly` of a sequence under these keys, so its composition matches the instrument's (3d8fd27, )
+- Added the peptide modifications `Pyro-carbamidomethyl`, `AEBS`, `Diethyl`, and the isotope-coded labels of stable-isotope dimethyl labeling (`Dimethyl:2H(4)`, `Dimethyl:2H(4)13C(2)`, `Dimethyl:2H(6)13C(2)`) and of diethyl labeling (`Diethyl:13C(4)`), so glycopeptides carrying them weigh (dc48dbb, ac3db2d, 811dd27, 0424688)
+
+##### Fixed 🐛
+- `glycan_to_composition(sialic_linkage = True)` leaves a sialic acid that is already a lactone (`Neu1,7lactone5Ac`) as `Neu5Ac` beside its `-H2O`, which gave it a second lactone as `Neu5Ac_a2-3` ()
 
 #### draw
 ##### Added ✨
@@ -36,6 +40,7 @@
 #### analysis
 ##### Added ✨
 - `get_time_series` now takes `covariates` (e.g., disease status, sex, batch, or sequencing depth), so a linear trend against time or any continuous variable, such as age or dose, is the one given them, with its OLS p-value on the residual degrees of freedom of the full model (f849705)
+- `get_volcano` describes its plot for screen readers, as alt text that every file of it carries: how many features rise and fall past the thresholds, the largest changes each way, and the highlighted ones (0424688)
 
 ##### Fixed 🐛
 - `get_pca` plots every sample when the metadata has a `sample` column, which left the plot empty (e78b66e)
@@ -58,6 +63,10 @@
 
 ##### Fixed 🐛
 - `read_glycoproteomics(level = 'psm')` keeps GlycanFinder's fraction in the run (`<file>:F1`), so the same scan number in two fractions stays two spectra (e78b66e)
+
+#### stats
+##### Fixed 🐛
+- Covariates that repeat one another now say so in the error of `get_differential_expression`, `get_glycanova`, and `get_time_series`, which blamed the groups ()
 
 #### loader
 ##### Added ✨

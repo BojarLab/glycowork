@@ -25,7 +25,7 @@ from glycowork.glycan_data.stats import (LogisticModel, _logistic_fit, _roc_curv
                                          get_glycoform_diff, process_glm_results, partial_corr,
                                          estimate_technical_variance,
                                          perform_tests_monte_carlo, cosinor_fit, detection_test, _covariate_fit)
-from glycowork.motif.processing import enforce_class, process_for_glycoshift, split_glycoform_id, GLYCOFORM_ID
+from glycowork.motif.processing import enforce_class, process_for_glycoshift, split_glycoform_id, is_composition, GLYCOFORM_ID
 from glycowork.glycan_data.data_entry import read_abundances
 from glycowork.motif.annotate import (annotate_dataset, quantify_motifs, create_correlation_network,
                                       group_glycans_core, group_glycans_sia_fuc, group_glycans_N_glycan_type,
@@ -1437,8 +1437,8 @@ def get_volcano(
         ax.highlight(highlight)
     # The plot in its own terms, which every file of it carries as alt text: how many rise and fall past the thresholds,
     # and the largest changes each way
-    noun = ('glycosites' if 'Glycosite' in df_res.columns else 'glycans' if all('(' in str(v) for v in labels) else
-            'features')
+    noun = ('glycosites' if 'Glycosite' in df_res.columns else 'glycoforms' if all(GLYCOFORM_ID.fullmatch(str(v)) for v in labels) else
+            'glycans' if all('(' in str(v) or is_composition(str(v)) for v in labels) else 'features')
     named = lambda idx: ', '.join(f'{labels[i]} ({x[i]:+.2f})' for i in idx)
     ups, downs = np.where(sig & (x > 0))[0], np.where(sig & (x <= 0))[0]
     fig.alt_text = (f"{heading + ': v' if heading else 'V'}olcano plot of {len(x):,} {noun}, {x_metric} against "

@@ -1637,6 +1637,8 @@ def test_glycan_to_composition():
     assert glycan_to_composition("Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc", sialic_linkage = True) == {'Hex': 1, 'HexNAc': 1, 'Neu5Ac_a2-3': 1, 'Neu5Ac_a2-6': 1}
     assert glycan_to_composition("Neu5Ac(a2-8)Neu5Gc(a2-3/6)Gal(b1-4)Glc", sialic_linkage = True) == {'Hex': 2, 'Neu5Ac_a2-3': 1, 'Neu5Gc': 1}
     assert glycan_to_composition("Neu5Ac9Ac(a2-6)Gal(b1-4)Glc", sialic_linkage = True) == {'Hex': 2, 'Neu5Ac_a2-6': 1, 'Ac': 1}
+    # a sialic acid already lactonized (Neu1,7lactone5Ac) reacts no further, so it keeps its key beside its -H2O
+    assert glycan_to_composition("Neu1,7lactone5Ac(a2-8)Neu5Ac(a2-3)Gal(b1-4)Glc", sialic_linkage = True) == {'Hex': 2, 'Neu5Ac': 1, '-H2O': 1, 'Neu5Ac_a2-3': 1}
 
 
 def test_glycan_to_mass():
@@ -1666,7 +1668,10 @@ def test_glycan_to_mass():
     assert abs(glycan_to_mass("Neu5Az(a2-3)Gal(b1-4)Glc") - 674.2129516) < 0.1
     assert abs(glycan_to_mass("Neu5Ac(a2-3)Gal(b1-4)Glc") - 633.2115546) < 0.1
     assert abs(glycan_to_mass("Neu5Az9Ac(a2-3)Gal(b1-4)Glc") - 716.2235166) < 0.1
-    assert glycan_to_composition("GlcNAz(b1-4)GlcNAz") == {'HexNAc': 2, '+N3': 2, '-H': 2}
+    # metabolic chemical reporter residues are composition keys of their own, so a sequence's composition matches a composition from the instrument
+    assert glycan_to_composition("GlcNAz(b1-4)GlcNAz") == {'HexNAz': 2}
+    assert glycan_to_composition("Neu5Az9Ac(a2-6)Gal(b1-4)GlcNGly6S") == {'Hex': 1, 'S': 1, 'Ac': 1, 'Neu5Az': 1, 'HexNGly': 1}
+    assert glycan_to_composition("Neu5Gly(a2-3)Gal(b1-3)GalNAz1Ser", sialic_linkage = True) == {'Hex': 1, 'Neu5Gly': 1, 'HexNAz': 1}
     assert glycan_to_composition("Neu5Ac8Ac(a2-8)Neu5Ac") == {'Neu5Ac': 2, 'Ac': 1}
     assert abs(glycan_to_mass("Neu5Ac(a2-3)Gal(b1-4)Glc", adduct = "C2H4O2") - 693.2325546) < 0.1
     assert abs(glycan_to_mass("Neu5Ac(a2-3)Gal(b1-4)Glc", adduct = "-C2H4O2") - 573.1905546) < 0.1
@@ -7762,6 +7767,11 @@ def test_get_volcano_basic(sample_diff_expr_results, mock_show):
     # highlight keeps the named glycans in full shade
     get_volcano(sample_diff_expr_results, annotate_volcano = False, highlight = ['Man5GlcNAc2'])
     assert 'Man5GlcNAc2' in mock_show.call_args[0][0].axes[0]._focus
+    # the alt text names what the points are: compositions are glycans, protein_site_glycan IDs glycoforms
+    get_volcano(sample_diff_expr_results.assign(Glycan = ['H3N2', 'H5N2', 'H9N2']), annotate_volcano = False)
+    assert mock_show.call_args[0][0].alt_text.startswith('Volcano plot of 3 glycans, Log2FC against -log10 corrected p. 2 up and 0 down')
+    get_volcano(sample_diff_expr_results.assign(Glycan = ['P01857_297_H3N4', 'P01857_297_H4N4', 'P01857_297_H5N4']), annotate_volcano = False)
+    assert mock_show.call_args[0][0].alt_text.startswith('Volcano plot of 3 glycoforms')
 
 
 def test_get_volcano_with_filepath(sample_diff_expr_results):
@@ -12537,6 +12547,8 @@ def test_get_time_series_covariates(sample_time_series_data):
         get_time_series(df, impute = False, degree = 2, covariates = cov)
     with pytest.raises(ValueError, match = "explain the timepoints"):
         get_time_series(df, impute = False, covariates = pd.Series(2 * time + 1, index = cols))
+    with pytest.raises(ValueError, match = "repeats another covariate"):
+        get_time_series(df, impute = False, covariates = cov.assign(dose = 2 * cov['batch']))
 
 
 def test_get_differential_expression_covariates_sparse_motif_parts():
