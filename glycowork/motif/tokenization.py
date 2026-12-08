@@ -1,6 +1,5 @@
 from __future__ import annotations
 import csv
-import numpy as np
 import re
 from random import sample
 from importlib import resources
@@ -8,7 +7,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache, reduce
 
 from glycowork.glycan_data import loader
-from glycowork.glycan_data.loader import lib, unwrap, Hex, dHex, HexA, HexN, HexNAc, Pen, linkages, multireplace, pd
+from glycowork.glycan_data.loader import lib, unwrap, Hex, dHex, HexA, HexN, HexNAc, Pen, linkages, multireplace, pd, np
 from glycowork.motif.processing import min_process_glycans, rescue_glycans, rescue_compositions, parse_floating_bit, FLOATY_ALT, is_composition, canonicalize_composition
 from glycowork.motif.graph import compare_glycans, graph_to_string, IS_LINKAGE, _glycan_graph
 from glycowork.motif.smiles import glycan_to_molecule, _anomeric_position, GlycanSMILESError

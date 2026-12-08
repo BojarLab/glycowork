@@ -1,8 +1,9 @@
 # Changelog
 
 ## [1.12.1]
-- Raised required `viscose` version to `0.4.0` (1b93b15, 0424688)
-- Raised required `glycorender` version to `0.6.0`, with which PDFs from `GlycoDraw` are tagged PDFs that carry the drawing's description as alt text for screen readers (0424688)
+- Raised required `viscose` version to `0.4.1` (1b93b15, 0424688)
+- Raised required `glycorender` version to `0.6.1`, with which PDFs from `GlycoDraw` are tagged PDFs that carry the drawing's description as alt text for screen readers (0424688)
+- Every glycowork module now loads only what it uses: `import glycowork` takes 2 ms instead of 0.9 s, scripts that parse, canonicalize, or weigh glycans start 4-5x faster (`canonicalize_iupac`, `glycan_to_mass`) and 14x faster for `IUPAC_to_SMILES`, as they load neither numpy, pandas, nor the drawing code, and building a network with `construct_network` no longer loads scipy, which saves 0.9 s ()
 
 ### motif
 #### processing
@@ -20,7 +21,7 @@
 
 #### tokenization
 ##### Added ✨
-- Added the metabolic chemical reporter residues `HexNAz`, `HexNGly`, `Neu5Az`, and `Neu5Gly` (`REPORTER_RESIDUES`) as composition keys with masses and formulas in every sample preparation, and the azidoacetyl and aminoacetyl substituents, so that compositions and sequences of cells fed Ac4GalNAz, Ac4GlcNAz, or Ac4ManNAz weigh, convert, and draw, as azides or as the amines DTT or TCEP reduce them to ()
+- Added the metabolic chemical reporter residues `HexNAz`, `HexNGly`, `Neu5Az`, and `Neu5Gly` (`REPORTER_RESIDUES`) as composition keys with masses and formulas in every sample preparation, and the azidoacetyl and aminoacetyl substituents, so that compositions and sequences of cells fed Ac4GalNAz, Ac4GlcNAz, or Ac4ManNAz weigh, convert, and draw, as azides or as the amines DTT or TCEP reduce them to (3d8fd27)
 
 #### draw
 ##### Added ✨

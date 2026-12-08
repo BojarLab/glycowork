@@ -301,6 +301,15 @@ def test_module_imports():
     with patch('importlib.metadata.version', side_effect = PackageNotFoundError('glycowork')):  # a source checkout on sys.path has no installed metadata
         assert importlib.reload(glycowork).__version__ == 'unknown'
     assert importlib.reload(glycowork).__version__ != 'unknown'
+    assert glycowork.GlycoDraw is draw.GlycoDraw and glycowork.motif.draw is draw
+    # Each module loads only what it uses: importing glycowork loads nothing, parsing, canonicalizing, weighing, and writing SMILES load neither numpy nor pandas nor the drawing code, and building a network loads no scipy
+    code = ("import sys, glycowork; from glycowork.motif.processing import canonicalize_iupac, IUPAC_to_SMILES; from glycowork.motif.tokenization import glycan_to_mass; "
+            "canonicalize_iupac(['Neu5Aca2-3Galb1-4GlcNAc']); IUPAC_to_SMILES('Neu5Ac(a2-3)Gal(b1-4)GlcNAc'); glycan_to_mass('Neu5Ac(a2-3)Gal(b1-4)GlcNAc'); "
+            "print(sorted({'numpy', 'pandas', 'networkx', 'scipy', 'glycowork.motif.draw'} & set(sys.modules)))")
+    assert subprocess.run([sys.executable, '-c', code], capture_output = True, text = True, stdin = subprocess.DEVNULL).stdout.strip() == '[]'
+    code = ("import sys; from glycowork.network.biosynthesis import construct_network; "
+            "construct_network(['Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc', 'GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc']); print('scipy.special' in sys.modules)")
+    assert subprocess.run([sys.executable, '-c', code], capture_output = True, text = True, stdin = subprocess.DEVNULL).stdout.strip() == 'False'
 
 
 def test_graph_to_string():

@@ -1,7 +1,6 @@
 from __future__ import annotations
 import inspect
 import sys
-import numpy as np
 import json
 import lzma
 import re
@@ -15,7 +14,7 @@ from itertools import combinations, permutations
 from typing import Callable, Generator
 from glycowork.glycan_data import loader
 from glycowork.glycan_data.loader import (unwrap, multireplace, find_nth, lib, HexOS, HexNAcOS,
-                                          linkages, Hex, HexNAc, dHex, Sia, HexA, Pen, pd)
+                                          linkages, Hex, HexNAc, dHex, Sia, HexA, Pen, pd, np)
 
 _parent = Path(__file__).parent
 with open(_parent / "common_names.json", encoding = 'utf-8') as f:  # holds non-ASCII keys ('gd1α'), which Windows' default cp1252 decodes into mojibake
@@ -501,7 +500,7 @@ def IUPAC_to_SMILES(glycan_list: str | list[str] # List of IUPAC-condensed glyca
                     ) -> list[str]: # List of corresponding SMILES strings; empty for anything without a defined structure
     "Convert list of IUPAC-condensed glycans to isomeric SMILES"
     from glycowork.motif.smiles import glycan_to_smiles, GlycanSMILESError
-    if not isinstance(glycan_list, (list, tuple, pd.Series, pd.Index, np.ndarray)):
+    if not (isinstance(glycan_list, (list, tuple)) or ('pandas' in sys.modules and isinstance(glycan_list, (pd.Series, pd.Index))) or ('numpy' in sys.modules and isinstance(glycan_list, np.ndarray))):  # only a loaded pandas or numpy can have made a Series or an array, and checking for one would load it
         glycan_list = [glycan_list]
     res = []
     for g in glycan_list:
@@ -2247,8 +2246,8 @@ def canonicalize_iupac(glycan: str | int | list[str] | pd.Series  # Glycan seque
     "Convert glycan(s) from IUPAC-extended, LinearCode, GlycoCT, WURCS, Oxford, GLYCAM, GlycoWorkBench, pGlyco, StrucGP, CSDB-linear, KCF, SMILES, LINUCS, GlyConnect IDs, and GlyTouCanIDs to standardized IUPAC-condensed format"
     if 'pandas' in sys.modules and isinstance(glycan, (pd.Series, pd.Index)):
         return glycan.map(_canonicalize_iupac)
-    if isinstance(glycan, (list, tuple, np.ndarray)):
-        return [_canonicalize_iupac(g) for g in (glycan.tolist() if isinstance(glycan, np.ndarray) else glycan)]  # tolist gives Python ints, so GlyConnect IDs from an int array are recognized
+    if isinstance(glycan, (list, tuple)) or ('numpy' in sys.modules and isinstance(glycan, np.ndarray)):  # only a loaded numpy can have made an array, and checking for one would load it
+        return [_canonicalize_iupac(g) for g in (glycan if isinstance(glycan, (list, tuple)) else glycan.tolist())]  # tolist gives Python ints, so GlyConnect IDs from an int array are recognized
     return _canonicalize_iupac(glycan)
 
 
