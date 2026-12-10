@@ -5546,6 +5546,9 @@ def test_glycodraw():
     GlycoDraw("GlcNAc(b1-4)GlcA", filepath = "test.svg", sticker = True)
     cut_svg = Path("test.svg").read_text(encoding = "utf-8")
     assert 'feDropShadow' in cut_svg and 'aria-label=' in cut_svg  # glycorender route, alt text kept
+    from xml.dom.minidom import parseString
+    parseString(cut_svg.encode('utf-8'))  # well-formed: an attribute named twice on the root made every browser refuse it
+    parseString(GlycoDraw("GlcNAc(b1-4)GlcA", shadow = True, suppress = True).as_standalone_svg().encode('utf-8'))
     GlycoDraw("GlcNAc(b1-4)GlcA", filepath = "test.pdf", sticker = True)
     assert Path("test.pdf").exists()
     GlycoDraw("GlcNAc(b1-4)GlcA", filepath = "test.png", sticker = {'edge': 1.5})
@@ -10035,6 +10038,8 @@ def test_read_glycoproteomics_other_engines():
 
 def test_canonicalize_composition_glycomics_formats():
     assert canonicalize_composition('(dHex)1 (Hex)5 (NeuAc)2 (HexNAc)4 ', as_string = True) == 'H5N4F1A2'
+    assert canonicalize_composition('Hex5HexNAc2Phosphate1') == {'Hex': 5, 'HexNAc': 2, 'P': 1}
+    assert canonicalize_composition('Hex4HexNAc2Sulphate1') == canonicalize_composition('Hex4HexNAc2Sulfate1') == {'Hex': 4, 'HexNAc': 2, 'S': 1}
     assert canonicalize_composition('Hex(6)HexNAc(4)NeuAc[+13.0316](2)', as_string = True) == 'H6N4L2'  # a methylamide (SALSA) is a2-3
     assert canonicalize_composition('Hex(5)HexNAc(4)NeuAc[+80.0787](1)NeuAc[+75.0473](1)', as_string = True) == 'H5N4E1L1'  # glycoqueuing's d5-anilide is a2-6, its d0-anilide a2-3 (GQ, d0 on both, names no linkage)
     assert canonicalize_composition('Hex(5)HexNAc(4)NeuAc[+41.0629](1)NeuAc[-0.9840](1)NeuAc[+16.0500](1)', as_string = True) == 'H5N4A1E1L1'  # isopropylamide, amide, an unknown shift

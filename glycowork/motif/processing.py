@@ -50,7 +50,8 @@ COMMON_ENANTIOMER = {"L-Fuc": "Fuc", "D-Gal": "Gal", "D-Man": "Man", "D-Glc": "G
 _CODE_TO_NAME = {m: base for base, pool in (('Hex', Hex), ('HexNAc', HexNAc), ('dHex', dHex), ('HexA', HexA), ('HexN', loader.HexN), ('Pen', Pen)) for m in sorted(pool)} | {
                  'H': 'Hex', 'N': 'HexNAc', 'F': 'dHex', 'A': 'Neu5Ac', 'G': 'Neu5Gc', 'NeuGc': 'Neu5Gc', 'Gc': 'Neu5Gc', 'HexAc': 'HexNAc', 'deHex': 'dHex',
                  'Neu5Ac': 'Neu5Ac', 'NeuAc': 'Neu5Ac', 'NeuNAc': 'Neu5Ac', 'HexNac': 'HexNAc', 'HexNc': 'HexNAc', 'hex': 'Hex', 'KDN': 'Kdn', 'OAc': 'Ac',
-                 'Su': 'S', 's': 'S', 'Sul': 'S', 'Sulfo': 'Sulf', 'Sulph': 'Sulf', 'p': 'P', 'Phospho': 'P', 'Phos': 'P', 'Pent': 'Pen', 'Deoxyhexose': 'dHex',
+                 'Su': 'S', 's': 'S', 'Sul': 'S', 'Sulfo': 'Sulf', 'Sulph': 'Sulf', 'Sulfate': 'Sulf', 'Sulphate': 'Sulf', 'p': 'P', 'Phospho': 'P', 'Phos': 'P', 'Phosphate': 'P',
+                 'Pent': 'Pen', 'Deoxyhexose': 'dHex',
                  'X': 'Pen', 'HN': 'HexN', 'UA': 'HexA', 'Acetyl': 'Ac', 'NeuAz': 'Neu5Az', 'NeuNAz': 'Neu5Az', 'NeuGly': 'Neu5Gly'} | {
                  # Linkage-specific sialic acid derivatives of LaCyTools, MassyTools, GlycoGenius, and GlyCombo name the linkage: an ethyl or methyl ester or a dimethylamide is
                  # a2-6, a lactone or (lactone-derived) amide a2-3 (or a2-8/9), as written in the field's E and L codes and as glycowork's composition keys keep them

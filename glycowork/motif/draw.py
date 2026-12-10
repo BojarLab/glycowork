@@ -179,7 +179,7 @@ def _flatten_text_paths(
 
     # glycorender draws #000000 as charcoal, so nothing in a GlycoDraw figure is ever pure black; the SVG must match
     return _SVG_TEXT_PATH.sub(_place, data).replace('<text ',
-                                                    "<text font-family=\"'Century Gothic', Comfortaa, sans-serif\" ").replace(
+                                                    "<text font-family=\"'Century Gothic', Pyranova, sans-serif\" ").replace(
         '"#000000"', '"#1C1917"')
 
 
@@ -1504,7 +1504,11 @@ class GlycanDrawing:
         if self.shadow or self.sticker:
             from glycorender.render import pdf_to_svg_bytes
             data = pdf_to_svg_bytes(data, shadow = self.shadow, sticker = self.sticker)
-            data = data.replace('<svg ', f'<svg aria-label="{self.alt_text}" role="img" ', 1) if self.alt_text else data
+            if self.alt_text:
+                # glycorender gives the root its role itself, and an attribute named twice is invalid XML
+                root = data[data.find('<svg'):data.find('>', data.find('<svg'))]
+                role = '' if ' role=' in root else ' role="img"'
+                data = data.replace('<svg ', f'<svg aria-label="{self.alt_text}"{role} ', 1)
         return _flatten_text_paths(data, turn = 90 if self.vertical else 0)
 
     def save_svg(self, filepath):

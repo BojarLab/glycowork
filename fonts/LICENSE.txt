@@ -1,0 +1,38 @@
+Pyranova
+
+Copyright 2026 The Pyranova Authors. Derived from TeX Gyre Adventor, copyright 2007-2018 B. Jackowski, J.M. Nowacki, et al. (on behalf of TeX Users Groups), which is based on URW Gothic L by URW++.
+
+Pyranova is a modified version of TeX Gyre Adventor, metric-compatible with Century Gothic, with its fonts renamed as the license requests. It is licensed under the GUST Font License, which is the LaTeX Project Public License version 1.3c or later, copied below.
+
+Manifest, as the license requests: Pyranova-Regular.woff2, Pyranova-Bold.woff2, Pyranova-Italic.woff2, and Pyranova-BoldItalic.woff2 (fonts Pyranova, Pyranova Bold, Pyranova Italic, and Pyranova Bold Italic, their Latin, Greek, punctuation, scripts, arrows, and math) derive from texgyreadventor-regular.otf, -bold.otf, -italic.otf, and -bolditalic.otf (TeX Gyre Adventor 2.501). Their outlines were rescaled, refitted, and respaced to Century Gothic's metrics, and characters Century Gothic has and Adventor lacks were built from Adventor's own parts. PyranovaSNFG-Regular.woff2 (font Pyranova SNFG) is Pyranova's Latin, Greek, punctuation, scripts, arrows, and math, with the symbols of the Symbol Nomenclature for Glycans added in color, drawn as glycowork's GlycoDraw draws them.
+
+% This is a preliminary version (2006-09-30), barring acceptance from
+% the LaTeX Project Team and other feedback, of the GUST Font License.
+% (GUST is the Polish TeX Users Group, http://www.gust.org.pl)
+%
+% For the most recent version of this license see
+% http://www.gust.org.pl/fonts/licenses/GUST-FONT-LICENSE.txt
+% or
+% http://tug.org/fonts/licenses/GUST-FONT-LICENSE.txt
+%
+% This work may be distributed and/or modified under the conditions
+% of the LaTeX Project Public License, either version 1.3c of this
+% license or (at your option) any later version.
+% 
+% Please also observe the following clause:
+% 1) it is requested, but not legally required, that derived works be
+%    distributed only after changing the names of the fonts comprising this
+%    work and given in an accompanying "manifest", and that the
+%    files comprising the Work, as listed in the manifest, also be given
+%    new names. Any exceptions to this request are also given in the
+%    manifest.
+%    
+%    We recommend the manifest be given in a separate file named
+%    MANIFEST-<fontid>.txt, where <fontid> is some unique identification
+%    of the font family. If a separate "readme" file accompanies the Work, 
+%    we recommend a name of the form README-<fontid>.txt.
+%
+% The latest version of the LaTeX Project Public License is in
+% http://www.latex-project.org/lppl.txt and version 1.3c or later
+% is part of all distributions of LaTeX version 2006/05/20 or later.
+
