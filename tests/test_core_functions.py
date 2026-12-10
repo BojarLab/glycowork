@@ -5576,18 +5576,19 @@ def test_glycodraw():
 
 def test_glycodraw_compositions_and_lists():
     # A composition dict, as glycan_to_composition returns it, goes through canonicalize_composition and draws exactly
-    # like its canonical string
-    comp = {'Hex': 5, 'HexNAc': 4, 'Sulfate': 1}
-    assert canonicalize_composition({**comp, 'dHex': 0}) == comp
+    # like its canonical string; a spelled-out Sulfate is the canonical S
+    assert canonicalize_composition({'Hex': 5, 'HexNAc': 4, 'Sulfate': 1, 'dHex': 0}) == {'Hex': 5, 'HexNAc': 4, 'S': 1}
     lacnac = glycan_to_composition("Neu5Ac(a2-3)Gal6S(b1-4)GlcNAc")
     assert canonicalize_composition(lacnac, as_string = True) == "H1N1A1S1"
     comp = GlycoDraw({'Hex': 5, 'HexNAc': 4, 'Sulfate': 1}, suppress = True)
-    assert comp.as_svg() == GlycoDraw("H5N4Sulfate1", suppress = True).as_svg()
-    assert comp.alt_text == "SNFG composition diagram of H5N4Sulfate1: 5 Hex, 4 HexNAc, 1 Sulfate."
-    # A substituent is spelled out, and its count follows it instead of running into the name
+    assert comp.as_svg() == GlycoDraw("H5N4S1", suppress = True).as_svg()
+    assert comp.alt_text == "SNFG composition diagram of H5N4S1: 5 Hex, 4 HexNAc, 1 S."
+    # A residue without an SNFG symbol is spelled out, and its count follows it instead of running into the name
+    comp = GlycoDraw({'Hex': 5, 'HexNAc': 4, 'HexNAz': 1}, suppress = True)
+    assert comp.as_svg() == GlycoDraw("H5N4HexNAz1", suppress = True).as_svg()
     boxes = {el.escaped_text: _drawn_extent(el, [])[0] for el in comp.drawing_obj.elements[0].children
              if isinstance(el, draw.Text) and el.escaped_text}
-    assert boxes['Sulfate'][2] < boxes['1'][0]
+    assert boxes['HexNAz'][2] < boxes['1'][0]
     # A list is drawn as one grid, compositions included
     grid = GlycoDraw(["Gal(b1-4)GlcNAc", {'Hex': 3, 'HexNAc': 2}], vertical = True, suppress = True)
     assert grid.vertical and grid.alt_text == "SNFG diagrams of 2 glycans: Gal(b1-4)GlcNAc; H3N2."
