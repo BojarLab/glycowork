@@ -8,13 +8,20 @@
 ### motif
 #### processing
 ##### Added ✨
+- `glycan_to_glycoworkbench` writes glycans in the sequence format of GlycoWorkbench and GlycanBuilder (GWS), with GlycoWorkbench's own residue and substituent names and the child order of its canonical writer ()
 
 ##### Changed 🔄
 
 ##### Fixed 🐛
+- `glycoworkbench_to_iupac`, and with it `canonicalize_iupac`, reads alternative positions (`--3/6a2D-NeuAc`), unknown anomeric carbons (`--4b?D-GalA`), GlycoWorkbench's residue names (KDO, KDN, dTal, Hept, Bac, BacNAc, 4uHexA, MeH), and its Me, Ac, NAc, Pyr, PC, PEtn, and PPEtn substituents into glycowork's names (`Neu5Ac9Ac`, `FucNAc`, `L-4dThrHexA4en2S`), where it crashed or kept them as residues of their own, and no longer leaves placeholder residues where a repeat closes ()
+- `canonicalize_iupac` raises a ValueError naming the cleavage marker for GlycoWorkbench fragments (`/#bcleavage`, `/#ycleavage`), instead of an IndexError or a residue called `/#ycleavage` ()
 - `canonicalize_composition` reads "Phosphate", "Sulfate", and "Sulphate" as P and S, which it kept as keys of their own (or rejected), so that such compositions in a glycan list matched no glycan (d564b34)
 
 ##### Deprecated ⚠️
+
+#### tokenization
+##### Fixed 🐛
+- `glycan_to_composition` now reads generic residues with counted substituents that `lib` lacks, such as `HexNAc6PCho`, `HexNAc6S`, and `Hex6P`, as their core plus the substituent, where it raised "Cannot map" ()
 
 #### draw
 ##### Fixed 🐛

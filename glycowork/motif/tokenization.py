@@ -615,6 +615,9 @@ def glycan_to_composition(glycan: str, # Glycan in IUPAC-condensed format
     glycan = _DEHYDRATED.sub(dehydrate, glycan)
     # an alditol of a lib residue (GalNAc-ol, the reduced end of most O-glycans, is not in lib) has the residue's composition
     letters = [k[:-3] if k.endswith('-ol') and k not in stem_libr and k[:-3] in stem_libr else k for k in min_process_glycans([glycan])[0]]
+    # a generic residue lib lacks whose substituents are all counted below (HexNAc6PCho, HexNAc6S, Hex6P: lib holds few modified generic residues) has its core's composition; other spellings (Neu5,9Ac2) go to the rescue of their decorator
+    if extra := {k: get_core(k) for k in letters if '/' not in k and k not in stem_libr and not IS_LINKAGE(k) and get_core(k) in ('Hex', 'HexNAc', 'HexN', 'HexA', 'dHex', 'Pen') and not _COUNTED_MODS.sub('', get_modification(k))}:
+        stem_libr = {**stem_libr, **extra}
     if unknown := [k for k in letters if '/' not in k and k not in stem_libr and not IS_LINKAGE(k)]:  # a linkage needs no core, and canonicalize_iupac writes ones lib may lack (Kdo(?2-4), Glc(?1-1))
         raise ValueError(f"Cannot map the glycoletter(s) {unknown} of glycan '{glycan}' onto a core monosaccharide; " + (
             f"'{glycan}' is a composition, which canonicalize_composition reads and composition_to_mass weighs." if is_composition(glycan) else

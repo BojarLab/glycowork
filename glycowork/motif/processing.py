@@ -134,7 +134,12 @@ _WURCS_SCORE = ({'m': 4, 'M': 10, 'h': 6, 'c': 8, 'C': 10, '1': 10, '2': 9, '3':
                  'F': 6, 'K': 4, 'T': 4, 'a': 17, 'U': 17})  # WURCSFramework's CarbonDescriptor scores (terminal, inner carbon), which order backbones
 _WURCS_BACKBONES = {}  # (SkeletonCode, ring, amine positions): glycowork name, for every skeleton in lib, filled on the first token wurcs_tokens.json lacks
 _WURCS_SKELETONS = {}  # (skeleton, D/L): (SkeletonCode, anomeric position, ring, C-branch MAPs) from wurcs_tokens.json, filled by the first glycan_to_wurcs call
-_GWB_RESIDUE = re.compile(r'^([\d?])(?:([ab?])(\d))?(?:([DLX])-)?([A-Za-z0-9]+?)(?:,([pfo]))?$')
+_GWB_RESIDUE = re.compile(r'([\dN?](?:/[\dN?])*)([abo?][\dN?])?(?:([DL])-)?([A-Za-z0-9]+?)(?:,([pfo?]))?(?:@-?\d+s?)?')  # --6/3a2D-NeuAc,p: acceptor position(s), anomer with anomeric carbon, configuration, name, and ring, as GWSParser's residue_pattern reads them; a preferred placement (@270) is dropped
+_GWB_STEMS = {s: s for s in ('Pen', 'Ara', 'Rib', 'Xyl', 'dHex', 'Fuc', 'Rha', 'Qui', 'Hex', 'Gal', 'Glc', 'Man', 'Tal', 'All', 'Fru', 'Ko', 'Neu', 'HexA', 'GalA', 'GlcA', 'IdoA', 'ManA')} | {'6dTal': 'dTal', 'Hep': 'Hept', 'Kdo': 'KDO', 'Kdn': 'KDN'}  # glycowork stems (uronic acids with their A) and GlycoWorkbench's names for them (src/conf/residue_types)
+_GWB_NAMES = {v: (k[:-1] if k.endswith('A') else k, '', 'A' if k.endswith('A') else '', ()) for k, v in _GWB_STEMS.items()} | {f"{s}{n}": (s, 'N', '', (('2', 'Ac'),) if n == 'NAc' else ()) for s in ('Glc', 'Gal', 'Man', 'Hex') for n in ('N', 'NAc')} | {
+    'NeuAc': ('Neu', '', '', (('5', 'Ac'),)), 'NeuGc': ('Neu', '', '', (('5', 'Gc'),)), 'MurNAc': ('Mur', '', '', (('2', 'Ac'),)), 'MeH': ('Hex', '', '', (('3', 'Me'),))}  # GlycoWorkbench's residues as (stem, amino group, uronic acid, built-in N-acyls), from which _csdb_label spells the glycowork name
+_GWB_WHOLE = {'Bac': 'Bac', 'BacNAc': 'Bac2Ac4Ac'} | dict.fromkeys(('4uHexA', '4uGlcA', '4uIdoA', '4uGalA', '4uManA'), 'L-4dThrHexA4en')  # residues glycowork names whole; each 4-unsaturated uronic acid is the 4-deoxy-L-threo-hex-4-enuronic acid of glycosaminoglycan disaccharides
+_GWB_GROUPS = {'S': 'S', 'P': 'P', 'Me': 'Me', 'Ac': 'Ac', 'Pyr': 'Pyr', 'PC': 'PCho', 'PEtn': 'PEtN', 'PPEtn': 'PPEtN'}  # GlycoWorkbench's substituents and their glycowork names; its NAc is an acetylated amino group
 _MONO_STEM = re.compile(rf'(?:[\d?/]+[A-Za-z]+|{_MOD_NAMES})+$')  # strips trailing modifications to expose the monosaccharide stem
 _KCF_NAMES = {'L4-en-thrHexA': 'L-4dThrHexA4en', 'Cym': 'Dig3Me', '2,6dribHex': 'Dig', '2,6daraHex': 'Oli', 'Formyl': 'Fo', 'Ino(acyl)-P': 'Ins', 'Ino-P': 'Ins', 'Ino': 'Ins'}  # KEGG's spellings of what glycowork calls otherwise; an inositol phospholipid counts as its inositol, as a ceramide counts as Cer
 _LINEARCODE_MAPPING = {'G': 'Glc', 'ME': 'me', 'M': 'Man', 'A': 'Gal', 'NN': 'Neu5Ac', 'GlcN': 'GlcNAc', 'GN': 'GlcNAc',
@@ -1794,55 +1799,150 @@ def glycan_to_iupac_extended(glycan: str # Glycan in IUPAC-condensed format
 def glycoworkbench_to_iupac(glycan: str # Glycan in GlycoWorkBench nomenclature
                             ) -> str: # Basic IUPAC-condensed format
     """Convert GlycoWorkBench nomenclature to IUPAC-condensed format."""
-    glycan = glycan.replace("--?[", '').split('$MONO')[0]
-    while re.search(r'--(\d+)\[(.*?)\]', glycan):
-        match = re.search(r'--(\d+)\[(.*?)\]', glycan)
+    glycan = glycan.replace("--?[", '').replace('/#lcleavage', '').split('$')[0]  # a labile loss counts for the whole glycan, as in read_glycomics
+    if '/#' in glycan:
+        raise ValueError(f"'{glycan}' is a GlycoWorkbench fragment (it carries a cleavage marker), not a glycan.")
+    while match := re.search(r'--(\d+)\[(.*?)\](?:_\d+)?(?:\^\d+)?', glycan):
         glycan = glycan[:match.start()] + match.group(2) * int(match.group(1)) + glycan[match.end():]
-    main, _, floaty = re.sub(r'@\d+', '', glycan.replace("--?]", '')).partition('}')
+    main, _, floaty = re.sub(r'--\?\](?:_\d+)?(?:\^\d+)?|--\?(?=--|\)|$)', '', glycan).partition('}')  # the end of a repeat, and the link onto it that each copy ends with
 
-    def parse(text):  # children are written as a left-nested paren chain, ((c1)c2)c3
-        tokens, idx = [t[2:] if t.startswith('--') else t for t in (m.group() for m in re.finditer(r'\(|\)|--(?:[^-(){}]|-(?!-))+', text)) if t in '()' or t[2:] != '?'], [0]
-
-        def children():
-            if idx[0] >= len(tokens) or tokens[idx[0]] == ')':
-                return []
-            if tokens[idx[0]] != '(':
-                token = tokens[idx[0]]
-                idx[0] += 1
-                return [(token, children())]
-            idx[0] += 1
-            kids = children()
-            idx[0] += 1
-            return kids + children()
-
-        return children()
-
-    def render(node):  # returns the subtree string and the linkage onto its parent
-        token, kids = node
-        hit = _GWB_RESIDUE.match(token)
-        pos, anomer, carbon, config, name, ring = hit.groups() if hit else ('?', '?', '1', None, token, None)
-        if ring == 'f':
-            name = re.sub('[A-Z][a-z]{2}', lambda m: m.group() + 'f', name, count = 1)
-        name, branches, mods = f"{config}-{name}" if config else name, [], []
-        for kid in kids:
-            sub = _GWB_RESIDUE.match(kid[0])
-            if kid[0] == 'NS' and not kid[1]:  # N-sulfate, as on heparan sulfate's GlcN
-                name += 'S' if name.endswith('N') else 'NS'
-            elif sub and sub.group(5) in ('S', 'P') and not kid[1]:
-                mods.append((sub.group(1) if sub.group(1).isdigit() else 'O') + sub.group(5))
+    def parse(text):  # a residue and its children, of which n are written as n - 1 opening parentheses and the children separated by closing ones, ((--c1)--c2)--c3, as GWSParser.readSubtree reads them
+        token = re.match(r'(?:[^-(),]|-(?!-)|,(?=[pfo?](?:[@(-]|$)))*', text).group()
+        rest = text[len(token):]
+        opening = len(rest) - len(rest.lstrip('('))
+        rest, kids, depth = rest[opening:], [], 0
+        while rest:
+            if opening:
+                end = next((i for i, c in enumerate(rest) if (depth := depth + (c == '(') - (c == ')')) < 0), len(rest))
+                child, rest, depth, opening = rest[:end], rest[end + 1:], 0, opening - 1
             else:
-                branches.append('{}({})'.format(*render(kid)))
-        branches.sort(key = lambda b: (-b.count('('), b))
-        name += ''.join(sorted(mods))
-        return (branches[0] if branches else '') + ''.join(f"[{b}]" for b in branches[1:]) + name, f"{anomer or '?'}{carbon or '1'}-{pos}"
+                child, rest = rest, ''
+            if child:
+                kids.append(parse(child[2:]))
+        return token, kids
 
-    roots = parse(main)
-    if not roots:
+    def label(node, root = False):  # glycowork name of a residue with its substituent children, its anomer and anomeric carbon, and its other children
+        if not (hit := _GWB_RESIDUE.fullmatch(node[0])):
+            return node[0], '?', '1', node[1]
+        _, anomer, config, name, ring = hit.groups()
+        anomer, carbon = (anomer or '??')[0].replace('o', '?'), (anomer or '??')[1]
+        carbon = carbon if carbon.isdigit() else '2' if name in ('Neu', 'NeuAc', 'NeuGc', 'KDN', 'KDO', 'Ko', 'Fru') else '1'  # an unknown anomeric carbon (b?D-GalA) is the residue's own
+        subs, kids = [], []
+        for kid in node[1]:
+            sub = _GWB_RESIDUE.fullmatch(kid[0])
+            if sub and not kid[1] and (sub.group(4) in _GWB_GROUPS or sub.group(4) == 'NAc' and sub.group(1).isdigit()):
+                subs.append(('?' if '/' in sub.group(1) else sub.group(1), sub.group(4)))  # a sulfate at 3 or 4 is one at an unknown position, GalNAcOS
+            else:
+                kids.append(kid)
+        suffix = '-ol' if root and ring == 'o' else ''
+        if name in _GWB_WHOLE:  # their own name, then the substituents by position
+            mods = sorted((('O' if p == '?' else p) + _GWB_GROUPS.get(g, g) for p, g in subs), key = lambda m: (not m[0].isdigit(), m.zfill(4)))
+            return _GWB_WHOLE[name] + ''.join(mods) + suffix, anomer, carbon, kids
+        if name not in _GWB_NAMES:  # a residue glycowork has no name for, as written
+            return f"{config + '-' if config else ''}{name}{''.join(('O' if p == '?' else p) + _GWB_GROUPS.get(g, g) for p, g in subs)}{suffix}", anomer, carbon, kids
+        stem, amines, uronic, acyls = _GWB_NAMES[name]
+        amines, acyls, own = {2} if amines else set(), list(acyls), {'Neu': 5, 'Mur': 2}.get(stem)
+        for p, g in subs:
+            if g == 'NAc':  # an acetylated amino group (Fuc,p--2?1NAc is FucNAc, Neu,p--5?1NAc Neu5Ac)
+                amines |= set() if int(p) == own else {int(p)}
+                acyls.append((p, 'Ac'))
+            elif p == 'N':  # on the amino group (GlcN,p--N?1S, All,p--N?1Ac)
+                amines |= set() if own else {2}
+                acyls.append((str(own or 2), _GWB_GROUPS[g]))
+            else:
+                acyls.append((p, _GWB_GROUPS[g]))
+        cfg = 'X' if stem in ('Neu', 'Kdn', 'Kdo', 'Ko') else config or '?'
+        token = f"?{cfg}{stem}{'f' if ring == 'f' else 'p'}{''.join('N' if a == 2 else f'{a}N' for a in sorted(amines, key = lambda a: (a != 2, a)))}{uronic}{suffix}"
+        name = _csdb_label(token, acyls)[0]
+        return name.replace('N2S', 'NS', 1) if ('N', 'S') in subs else name, anomer, carbon, kids  # an N-sulfate on the amino group is GlcNS, one at C2 GlcN2S, as glycowork keeps both
+
+    def render(node, root = False):  # the subtree and its linkage onto the parent
+        name, anomer, carbon, kids = label(node, root)
+        branches = sorted(('{}({})'.format(*render(k)) for k in kids), key = lambda b: (-b.count('('), b))
+        pos = hit.group(1).replace('N', '?') if (hit := _GWB_RESIDUE.fullmatch(node[0])) else '?'
+        return (branches[0] if branches else '') + ''.join(f"[{b}]" for b in branches[1:]) + name, f"{anomer}{carbon}-{pos}"
+
+    reducing_end = parse(main)
+    if not reducing_end[1]:
         return glycan
-    body, _ = render(roots[0])
-    floating = ''.join('{{{}}}'.format((sub.group(1) if sub.group(1).isdigit() else 'O') + sub.group(5)) if (sub := _GWB_RESIDUE.match(f[0])) and sub.group(5) in ('S', 'P') and not f[1] else '{{{}({})}}'.format(*render(f))
-                       for f in parse(floaty))  # a floating sulfate or phosphate is a substituent, {OS}, not a residue
-    return floating + body + ('-ol' if ',o' in roots[0][0] else '')
+    body, _ = render(reducing_end[1][0], root = True)
+    floating = ''
+    for kid in parse('}' + floaty)[1] if floaty else []:
+        hit = _GWB_RESIDUE.fullmatch(kid[0])
+        floating += '{{{}}}'.format(('O' if hit.group(1) == '?' else hit.group(1)) + _GWB_GROUPS[hit.group(4)]) if hit and not kid[1] and hit.group(4) in _GWB_GROUPS else '{{{}({})}}'.format(*render(kid))  # a floating sulfate or phosphate is a substituent, {OS}, not a residue
+    return floating + body
+
+
+def glycan_to_glycoworkbench(glycan: str # Glycan in IUPAC-condensed format
+                             ) -> str: # Glycan in GlycoWorkbench's sequence format (.gws), e.g., freeEnd--??1D-GlcNAc,p--4b1D-Gal,p$MONO,Und,0,0,freeEnd
+    "Convert glycan from IUPAC-condensed to the sequence format of GlycoWorkbench and GlycanBuilder, in the order of GlycoWorkbench's own canonical writer, e.g., to annotate spectra or build structure databases in GlycoWorkbench"
+    from glycowork.motif.graph import _glycan_graph
+    if glycan.startswith('[') or '^' in glycan or '|' in glycan:
+        raise ValueError(f"'{glycan}' is a repeating unit or has anchored floating parts, which GlycoWorkbench's format cannot write.")
+    _, _, pattern = _csdb_stems()
+    reduced = glycan.endswith('-ol')
+
+    def residue(label: str, linked: set[str], root: bool) -> tuple[str, list[tuple[str, str]], str]:
+        "GlycoWorkbench residue (configuration, name, ring), the substituents it writes as its children as (position, name), and its anomeric carbon"
+        label = re.sub(r'(?<=[a-z])((?:O(?:S|P|Me|Ac))+)N(?=$|\d|O|-)', r'N\1', label)  # lib's GlcOSN is GlcNOS
+        try:
+            name, subs, open_chain, stem, _ = _csdb_residue(label, glycan)
+        except ValueError:
+            raise ValueError(f"'{label}' in '{glycan}' is not a residue GlycoWorkbench can write.") from None
+        _, cfg, anh, stem, ring, en, amines, uronic, halo, suffix = pattern.fullmatch('?' + name).groups()
+        amines, own = {2 if a == 'N' else int(a[:-1]) for a in re.findall(r'\d*N', amines)}, {'Neu': 5, 'Mur': 2}.get(stem)
+        acyl = [(int(p), g) for p, g in subs if p.isdigit() and int(p) in amines | {own}]
+        subs, acyl_at = [s for s in subs if not (s[0].isdigit() and int(s[0]) in amines | {own})], dict(acyl)
+        if len(acyl_at) < len(acyl) or anh or halo or open_chain and not (root and suffix == '-ol'):  # N-acyl-N-methyl amines (GlcNMeOCm), anhydro and halogeno sugars, and open chains other than the reduced end
+            raise ValueError(f"'{label}' in '{glycan}' is not a residue GlycoWorkbench can write.")
+        if re.match(r'(?:D-)?Bac', label):  # bacillosamine (2,4-diamino-2,4,6-trideoxy-D-glucose), free or with both amino groups acetylated
+            base, done = {(): 'Bac', ('Ac', 'Ac'): 'BacNAc'}.get(tuple(g for _, g in sorted(acyl))), {2, 4}
+        elif en:
+            base, done = '4uHexA' if (stem, en, uronic, cfg) == ('4dthrHex', '4en', 'A', 'L') else None, set()
+        elif own:
+            base, done = {('Neu', None): 'Neu', ('Neu', 'Ac'): 'NeuAc', ('Neu', 'Gc'): 'NeuGc', ('Mur', 'Ac'): 'MurNAc'}.get((stem, acyl_at.get(own))), {own}
+        else:
+            base, done = _GWB_STEMS.get(stem + uronic), set()
+            if 2 in amines and not uronic and stem in ('Glc', 'Gal', 'Man', 'Hex'):  # GlcNAc, GalN, HexNAc, with any other group on the amino group (GlcNS) as a child
+                base, done = base + ('NAc' if acyl_at.get(2) == 'Ac' else 'N'), {2}
+                subs = subs if acyl_at.get(2) in (None, 'Ac') else [('2' if f"N2{acyl_at[2]}" in label else 'N', acyl_at[2])] + subs
+        if base is None:
+            raise ValueError(f"'{label}' in '{glycan}' is not a residue GlycoWorkbench can write.")
+        for a in sorted(amines - done):
+            if acyl_at.get(a) != 'Ac':  # GlycoWorkbench holds an amino group only acetylated, as its NAc substituent
+                raise ValueError(f"'{label}' in '{glycan}' has an amino group GlycoWorkbench cannot write.")
+            subs.append((str(a), 'NAc'))
+        groups, out = {v: k for k, v in _GWB_GROUPS.items()} | {'NAc': 'NAc'}, []
+        for p, g in subs:
+            if g not in groups or len(p) > 1 or p in linked:  # a position is one character; a phosphate on a linked position is a phosphodiester (GlcNAc1P(a1-6)Man), which GlycoWorkbench cannot write
+                raise ValueError(f"'{label}' in '{glycan}' has a substituent ('{p}{g}') GlycoWorkbench cannot write.")
+            out.append((p, groups[g]))
+        chirality = '' if cfg == '?' or base == '4uHexA' else 'D-' if cfg == 'X' else f"{cfg}-"  # Neu, Kdo, Kdn, and Ko are D; a superclass only as glycowork states it (D-HexA)
+        ring = 'o' if suffix else ring or ('' if base == 'Hept' else 'p')  # residue_types gives every residue a ring size but the heptoses
+        return f"{chirality}{base}{',' + ring if ring else ''}", out, '2' if stem in _CSDB_KETOSES else '1'
+
+    def subtree(graph, node: int, donor: str | None) -> tuple[str, str]:
+        "A residue with its children (GWSParser.writeSubtree, in the lexical order of its writeGlycanOrdered), and its anomeric carbon"
+        kids = []
+        for linkage in graph.succ[node]:
+            if not (link := re.fullmatch(r'([ab?]?)([\d?])-([\d?](?:/[\d?])*)', graph.nodes[linkage]['string_labels'])) or not graph.succ[linkage]:
+                raise ValueError(f"'{graph.nodes[linkage]['string_labels']}' in '{glycan}' is not a linkage GlycoWorkbench can write.")
+            kids.append((*link.groups(), graph.succ[linkage][0]))
+        linked = {acc for _, _, acc, _ in kids if acc.isdigit()} | ({donor} if donor else set())  # a substituent there would be a phosphodiester or a clash
+        name, subs, carbon = residue(graph.nodes[node]['string_labels'], linked, donor is None)
+        children = sorted([f"--{p}?1{g}" for p, g in subs] + [f"--{acc}{anomer or '?'}{d}{subtree(graph, child, d)[0]}" for anomer, d, acc, child in kids])
+        return name + '(' * (len(children) - 1) + ')'.join(children), carbon
+
+    graph = _glycan_graph(re.sub(r'\{[^{}]*\}', '', glycan))
+    body, carbon = subtree(graph, max(graph.nodes), None)
+    parts = []
+    for bit in re.findall(r'\{([^{}]*)\}', glycan):  # floating parts, under GlycoWorkbench's bracket
+        if not (m := re.fullmatch(r'(.*)\(([ab?]?)([\d?])-([\d?](?:/[\d?])*)\)', bit)):
+            raise ValueError(f"'{{{bit}}}' in '{glycan}' is a floating part GlycoWorkbench cannot write.")
+        part = _glycan_graph(m.group(1))
+        parts.append(f"--{m.group(4)}{m.group(2) or '?'}{m.group(3)}{subtree(part, max(part.nodes), m.group(3))[0]}")
+    end = 'redEnd' if reduced else 'freeEnd'
+    return f"{end}--??{carbon}{body}{'}' + '(' * (len(parts) - 1) + ')'.join(sorted(parts)) if parts else ''}$MONO,Und,0,0,{end}"
 
 
 def pglyco_to_iupac(glycan: str # Glycan in pGlyco nested-tree nomenclature
@@ -2315,8 +2415,8 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     elif (glycan.endswith(('-OH', '-OME')) and '(' not in glycan) or bool(re.search(r'\d[DL](?![DL][A-Z])[A-Z]',
                                                                                         glycan)):  # GLYCAM never parenthesizes, so Gal(b1-4)GlcNAc-OH is IUPAC with a free reducing end
         glycan = glycam_to_iupac(glycan)
-    elif 'End--' in glycan or 'u--' in glycan or re.match(r'[A-Za-z0-9]+--[\d?][ab?]\d',
-                                                              glycan):  # GlycoWorkbench starts with the reducing end: freeEnd, redEnd, or a label like 2AB, 2AA, PA
+    elif 'End--' in glycan or 'u--' in glycan or '$MONO,' in glycan or re.match(r'[A-Za-z0-9]+--[\d?][ab?]\d',
+                                                                                    glycan):  # GlycoWorkbench starts with the reducing end: freeEnd, redEnd, or a label like 2AB, 2AA, PA; a fragment (B and C ions) does not, but carries its mass options
         glycan = glycoworkbench_to_iupac(glycan)
     elif bool(re.fullmatch(r'^[UDGIg][02][AaSH](0|3|4|6|9|10)$', glycan)):
         glycan = GAG_disaccharide_to_iupac(glycan)

@@ -43,7 +43,7 @@ from glycowork.motif.processing import (
     in_lib, get_class, enforce_class, equal_repeats, get_matching_indices, is_composition,
     bracket_removal, check_nomenclature, IUPAC_to_SMILES, get_mono, iupac_to_smiles,
     max_specify_glycan, parse_floating_bit, rescue_compositions, rescue_glycans, split_glycoform_id, glycan_to_oxford,
-    glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf, glycan_to_csdb, csdb_to_iupac
+    glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf, glycan_to_csdb, csdb_to_iupac, glycan_to_glycoworkbench
 )
 from glycowork.motif.smiles import (SKELETONS, ALDITOLS, SUBSTITUENTS, ENANTIOMER, CERAMIDE, GlycanSMILESError,
                                     glycan_to_smiles, glycan_to_molecule, smiles_to_iupac, looks_like_smiles,
@@ -1633,6 +1633,12 @@ def test_glycan_to_composition():
               "Glc(b1-4)Glc1Pam"):
         assert glycan_to_composition(g) == {}
     assert glycan_to_composition("Rhaf(a1-3)Gal1Cer3S") == {'dHex': 1, 'Hex': 1, 'S': 1}
+    # a modified residue lib lacks has its core's composition where every substituent is counted (concatenated phosphorylcholine antennae of insect N-glycans); an uncounted one still raises
+    assert glycan_to_composition("HexNAc6PCho(?1-?)GlcA(?1-?)Fuc(a1-3)GlcNAc6PCho(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc") == {'Hex': 3, 'HexNAc': 4, 'dHex': 2, 'HexA': 1, 'PCho': 2}
+    assert glycan_to_composition("HexNAc6S(b1-4)GlcNAc") == {'HexNAc': 2, 'S': 1}
+    assert glycan_to_composition("Hex6P(a1-2)Man") == {'Hex': 2, 'P': 1}
+    with pytest.raises(ValueError, match = 'Cannot map'):
+        glycan_to_composition("HexNAc6Xyz(b1-4)GlcNAc")
     # counted by linkage, as a linkage-specific sialic acid derivatization tells a2-6 from the lactone-forming a2-3/8/9; an unknown one stays Neu5Ac
     assert glycan_to_composition("Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc", sialic_linkage = True) == {'Hex': 1, 'HexNAc': 1, 'Neu5Ac_a2-3': 1, 'Neu5Ac_a2-6': 1}
     assert glycan_to_composition("Neu5Ac(a2-8)Neu5Gc(a2-3/6)Gal(b1-4)Glc", sialic_linkage = True) == {'Hex': 2, 'Neu5Ac_a2-3': 1, 'Neu5Gc': 1}
@@ -10216,10 +10222,34 @@ def test_read_abundances_dataset_names():
     assert 'Glycosite' not in get_differential_expression(comps, group1 = igg.group1, group2 = igg.group2, random_state = 42).columns
 
 
-def test_glycoworkbench_sulfates():
+def test_glycoworkbench():
     assert canonicalize_iupac('freeEnd--4b1D-GlcN,p(--4a1D-HexA,p--2S)--NS$MONO,Und,-H,0,freeEnd') == 'D-HexA2S(a1-4)GlcNS'
     assert canonicalize_iupac('freeEnd--4b1D-GlcN,p--NS}--?S$MONO,Und,-H,0,freeEnd') == 'GlcNSOS'
     assert canonicalize_iupac('{OS}GlcNAc') == 'GlcNAcOS'
+    # glycan_to_glycoworkbench writes GlycoWorkbench's own residues and substituents, children in the lexical order of its canonical writer (GWSParser.writeGlycanOrdered)
+    for glycan, gws in [("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc", "freeEnd--??1D-GlcNAc,p(--4b1D-GlcNAc,p--4b1D-Man,p(--3a1D-Man,p)--6a1D-Man,p)--6a1L-Fuc,p$MONO,Und,0,0,freeEnd"),
+                        ("Neu5Ac9Ac(a2-6)Gal(b1-3)GalNAc", "freeEnd--??1D-GalNAc,p--3b1D-Gal,p--6a2D-NeuAc,p--9?1Ac$MONO,Und,0,0,freeEnd"), ("Gal(b1-4)GlcNAc-ol", "redEnd--??1D-GlcNAc,o--4b1D-Gal,p$MONO,Und,0,0,redEnd"),
+                        ("L-4dThrHexA4en2S(a1-4)GlcNS6S", "freeEnd--??1D-GlcN,p((--4a14uHexA,p--2?1S)--6?1S)--N?1S$MONO,Und,0,0,freeEnd"), ("Bac2Ac4Ac(a1-3)FucNAc", "freeEnd--??1L-Fuc,p(--2?1NAc)--3a1D-BacNAc,p$MONO,Und,0,0,freeEnd"),
+                        ("Kdo(a2-4)Kdo", "freeEnd--??2D-KDO,p--4a2D-KDO,p$MONO,Und,0,0,freeEnd"), ("{Neu5Ac(a2-?)}Gal(b1-4)GlcNAc", "freeEnd--??1D-GlcNAc,p--4b1D-Gal,p}--?a2D-NeuAc,p$MONO,Und,0,0,freeEnd"),
+                        ("Neu5Gc(a2-8)Neu5Ac(a2-3/6)Gal", "freeEnd--??1D-Gal,p--3/6a2D-NeuAc,p--8a2D-NeuGc,p$MONO,Und,0,0,freeEnd")]:
+        assert glycan_to_glycoworkbench(glycan) == gws
+        assert canonicalize_iupac(gws) == canonicalize_iupac(glycan)
+    for glycan in ["Neu4Ac5Ac(a2-3)Gal", "IdoA2S(a1-4)GlcN2S6S", "GlcNAcA(b1-3)Gal", "MurNAc(b1-4)GlcNAc", "Glc4Pyr6Pyr(b1-3)Gal", "All(b1-4)D-All", "Hex(?1-?)HexNAc", "Rha(a1-2)[D-Araf(b1-3)]Gal",
+                   "Man6PEtN(a1-2)Man", "GlcOSN(a1-4)GlcA", "QuiNAc4NAc(b1-3)Gal", "Glc6PCho(b1-3)Gal", "Neu5Ac8Me(a2-3)Gal"]:
+        assert canonicalize_iupac(glycan_to_glycoworkbench(glycan)) == canonicalize_iupac(glycan)
+    for glycan, message in [("GlcNAc1P(a1-6)Man", "substituent"), ("Gal(b1-4)Glc1Cer", "substituent"), ("LDManHep(a1-3)Kdo", "not a residue"), ("Glc6N(b1-2)Fruf", "amino group"),
+                            ("Glc2Vac6AcNMe(b1-4)GlcNAc", "not a residue"), ("{Fuc^(a1-3)|Fuc^(a1-6)}GlcNAc(b1-4)GlcNAc", "anchored floating parts"), ("Gal(b1-4)GlcNAc(b1-10)Glc", "not a linkage")]:
+        with pytest.raises(ValueError, match = message):
+            glycan_to_glycoworkbench(glycan)
+    # the reader: alternative positions, unknown anomeric carbons, GlycoWorkbench's names (KDO, Hept, dTal, 4uHexA) and substituents (NAc, PC, PEtn, Pyr), the links that close a repeat, and fragments
+    for gws, glycan in [("freeEnd--??1D-Gal,p--3/6a2D-NeuAc,p--8a2D-NeuGc,p$MONO,perMe,Na,0,freeEnd", "Neu5Gc(a2-8)Neu5Ac(a2-3/6)Gal"), ("freeEnd--??1D-GalA,p--4b?D-GalA,p$MONO,perMe,Na,0,freeEnd", "GalA(b1-4)GalA"),
+                        ("freeEnd--??2D-KDO,p(--4a2D-KDO,p)--5a1L-Hept,p", "Kdo(a2-4)[L-Hep(a1-5)]Kdo"), ("freeEnd--??1D-Glc,p((--3a1D-dTal,p--2?1Ac)--4?1Me)--6a2D-NeuAc,p--9?1Ac", "6dTal2Ac(a1-3)[Neu5Ac9Ac(a2-6)]Glc4Me"),
+                        ("freeEnd--??1L-Fuc,p--2?1NAc", "FucNAc"), ("freeEnd--??1D-All,p--N?1Ac", "D-AllNAc"), ("freeEnd--??1D-GalNAc,p--3b1D-Gal,p--3a2D-Neu,p--5?1NAc", "Neu5Ac(a2-3)Gal(b1-3)GalNAc"),
+                        ("freeEnd--??1D-GlcNAc,p--4b1D-GalNAc,p--3/4?1S", "GalNAcOS(b1-4)GlcNAc"), ("freeEnd--??1D-Gal,p--4b1D-4uHexA,p--2?1S", "L-4dThrHexA4en2S(b1-4)Gal"),
+                        ("freeEnd--??1D-GlcN,p((--3?1PC)--4?1PEtn)--6?1Pyr", "GlcN3PCho4PEtN6Pyr"), ("freeEnd--??1D-Glc--4[--4a1D-Glc,p--?]_1^3--4a1D-Glc,p", "Glc(a1-4)Glc(a1-4)Glc(a1-4)Glc(a1-4)Glc(a1-4)Glc")]:
+        assert canonicalize_iupac(gws) == glycan
+    with pytest.raises(ValueError, match = "fragment"):
+        canonicalize_iupac("?1D-Gal,p/#bcleavage--??2D-NeuAc,p$MONO,Und,-H,0,redEnd")
 
 
 def test_get_insight():
