@@ -4,7 +4,7 @@
 - Raised required `glycorender` version to `0.7.1`, which draws labels in Pyranova, a font with Century Gothic's metrics, wherever Century Gothic is not installed, so `GlycoDraw` drawings and `viscose` figures lay out alike on every machine, and sets a furanose's f in the true italic of the label's own font (d564b34)
 - Raised required `viscose` version to `0.4.3` (d564b34)
 - The documentation falls back to Pyranova wherever Century Gothic is not installed, and sets SNFG symbols inline through the Pyranova SNFG font: `<span class="snfg">Neu5Ac(a2-3)Gal(b1-4)GlcNAc</span>` shows the glycan as GlycoDraw draws it (d564b34)
-- The desktop app shows every figure live through `viscose`: it fills its tab, zooms and pans, names the glycan or sample under the mouse, opens in viscose's figure editor, and saves as PDF, PNG, SVG (also with hover names), TIFF, EPS, or PowerPoint; the new Compose tab makes the session's figures the panels of one figure, laid out for a journal's column, a slide, or a poster, and saved in any of those formats; the volcano annotates every significant glycan, where it stopped at 15 ()
+- The desktop app shows every figure live through `viscose`: it fills its tab, zooms and pans, names the glycan or sample under the mouse, opens in viscose's figure editor, and saves as PDF, PNG, SVG (also with hover names), TIFF, EPS, or PowerPoint; the new Compose tab makes the session's figures the panels of one figure, laid out for a journal's column, a slide, or a poster, and saved in any of those formats; the volcano annotates every significant glycan, where it stopped at 15 (0d5efa3)
 
 ### motif
 #### processing
@@ -21,6 +21,9 @@
 ##### Deprecated ⚠️
 
 #### tokenization
+##### Added ✨
+- `PEPTIDE_MODIFICATIONS` names Dioxidation (Unimod 425, +O2; on Trp, N-formylkynurenine), so `get_formula`, `composition_to_mass`, and the other glycopeptide functions read `W[Dioxidation]` ()
+
 ##### Fixed 🐛
 - `glycan_to_composition` now reads generic residues with counted substituents that `lib` lacks, such as `HexNAc6PCho`, `HexNAc6S`, and `Hex6P`, as their core plus the substituent, where it raised "Cannot map" (73fd72e)
 
