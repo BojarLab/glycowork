@@ -146,9 +146,10 @@ class LazyLoader:
         if name not in self._datasets:
             folder = resources.files(f"{self.package}.{self.directory}")
             from glycowork.glycan_data.frame import GlycoDataFrame
-            filename = next((f"{self.prefix}{name}{ext}" for ext in ('.csv', '.csv.xz') if folder.joinpath(f"{self.prefix}{name}{ext}").is_file()), f"{self.prefix}{name}.csv")  # datasets above 1 MB ship as xz-compressed CSV
+            remote = f"{self.prefix}{name}.csv.xz" in REMOTE_DATASETS  # large datasets are fetched from HuggingFace on first use
+            filename = f"{self.prefix}{name}.csv.xz" if remote else next((f"{self.prefix}{name}{ext}" for ext in ('.csv', '.csv.xz') if folder.joinpath(f"{self.prefix}{name}{ext}").is_file()), f"{self.prefix}{name}.csv")  # datasets above 1 MB ship as xz-compressed CSV
             try:
-                with folder.joinpath(filename).open('rb') as f:
+                with (fetch_remote_dataset(filename) if remote else folder.joinpath(filename)).open('rb') as f:
                     _df = pd.read_csv(f, encoding = 'utf-8-sig', compression = 'xz' if filename.endswith('.xz') else None)
                     cols = list(_df.columns)
                     cleaned = [re.sub(r'\.\d+$', '', c) for c in cols]
@@ -170,7 +171,7 @@ class LazyLoader:
         files = resources.files(f"{self.package}.{self.directory}").iterdir()
         dataset_names = [re.sub(r'\.csv(\.xz)?$', '', file.name[len(self.prefix):], flags = re.I) for file in files if
                          file.name.startswith(self.prefix) and re.search(r'\.csv(\.xz)?$', file.name, flags = re.I)]
-        return dataset_names
+        return list(dict.fromkeys(dataset_names + [f[len(self.prefix):-len('.csv.xz')] for f in REMOTE_DATASETS if f.startswith(self.prefix)]))
 
     def filter(self, **criteria  # column = value, list of values (OR), or callable; multiple columns are combined with AND
                ) -> list[str]:  # names of datasets whose metadata matches all criteria
@@ -194,6 +195,33 @@ class LazyLoader:
 glycomics_data_loader = LazyLoader("glycowork", "glycan_data.datasets")
 lectin_array_data_loader = LazyLoader("glycowork", "glycan_data.datasets", prefix = 'lectin_array_')
 glycoproteomics_data_loader = LazyLoader("glycowork", "glycan_data.datasets", prefix = 'glycoproteomics_')
+# large datasets stay out of the wheel: they live on HuggingFace, pinned to one commit, and are verified against their SHA-256
+HF_DATASETS = "https://huggingface.co/datasets/DBojar/glycowork_datasets/resolve/4cae833c3ab12980dccb81256cacfe6e8a8440dd/"
+REMOTE_DATASETS = {
+    'glycoproteomics_human_endometrium_ucec_N_PMID41093273.csv.xz': '4e55eb48ddd6491e4c0710413183a5a24cadf044d860d10b7bc86b409661ffc2',
+    'glycoproteomics_human_kidney_ccrcc_N_PMID41093273.csv.xz': '4456845abb1f72641267eaed5ea326aa551730066f35981505a25c681390b857',
+    'glycoproteomics_human_pancreas_pdac_N_PMID41093273.csv.xz': '8fcd92fd452b321b8935cbd0943e5d643c17a878f1bad272db7892f6663a740f'}
+
+
+def fetch_remote_dataset(filename: str # dataset file listed in REMOTE_DATASETS
+                         ) -> Path:  # path of the verified copy in the user cache
+    "Download a dataset kept on HuggingFace into ~/.cache/glycowork (or GLYCOWORK_CACHE) once, with the standard library only, and verify it against its SHA-256 on every load"
+    import hashlib, shutil, urllib.request
+    path = Path(os.environ.get('GLYCOWORK_CACHE', Path.home() / '.cache' / 'glycowork')) / filename
+    if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == REMOTE_DATASETS[filename]:
+        return path
+    path.parent.mkdir(parents = True, exist_ok = True)
+    part = path.with_name(path.name + '.part')
+    try:
+        with urllib.request.urlopen(HF_DATASETS + filename, timeout = 60) as r, open(part, 'wb') as f:
+            shutil.copyfileobj(r, f)
+    except OSError as e:
+        raise OSError(f"{filename} is downloaded from HuggingFace on first use, which needs an internet connection once: {e}") from e
+    if hashlib.sha256(part.read_bytes()).hexdigest() != REMOTE_DATASETS[filename]:
+        part.unlink()
+        raise OSError(f"The download of {filename} does not match its SHA-256; try again, and report it if it persists")
+    part.replace(path)
+    return path
 
 
 linkages = {

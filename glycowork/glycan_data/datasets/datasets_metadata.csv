@@ -85,6 +85,10 @@ human_serum_gastriccancer_N_PMID38084450,PMID:38084450,10.1002/advs.202306955,jP
 human_serum_liverdisease_N_PMID38561745,PMID:38561745,10.1186/s12964-024-01569-y,jPOST,,Homo sapiens,serum,body fluid,hepatocellular carcinoma,N,positive,none,RP-LC
 human_hek293_2ff_N_PMID39930009,PMID:39930009,10.1038/s41594-025-01485-w,ProteomeXchange,PXD052447,Homo sapiens,kidney,cell line,,N,positive,TMT,RP-LC
 mouse_brain_microbiome_N_PMID39930009,PMID:39930009,10.1038/s41594-025-01485-w,ProteomeXchange,PXD052447,Mus musculus,brain,primary tissue,,N,positive,TMT,RP-LC
+human_ovary_hgsc_N_PMID41093273,PMID:41093273,10.1016/j.mcpro.2025.101089,Zenodo,14019975; PDC000250,Homo sapiens,ovary,primary tissue,high-grade serous ovarian carcinoma,N,positive,TMT,RP-LC
+human_endometrium_ucec_N_PMID41093273,PMID:41093273,10.1016/j.mcpro.2025.101089,Zenodo,14019975; PDC000445,Homo sapiens,endometrium,primary tissue,endometrial carcinoma,N,positive,TMT,RP-LC
+human_kidney_ccrcc_N_PMID41093273,PMID:41093273,10.1016/j.mcpro.2025.101089,Zenodo,14019975; PDC000471,Homo sapiens,kidney,primary tissue,clear cell renal cell carcinoma,N,positive,TMT,RP-LC
+human_pancreas_pdac_N_PMID41093273,PMID:41093273,10.1016/j.mcpro.2025.101089,Zenodo,14019975; PDC000271; PDC000272,Homo sapiens,pancreas,primary tissue,pancreatic ductal adenocarcinoma,N,positive,TMT,RP-LC
 A549_influenza_PMID33046650,PMID:33046650,10.1073/pnas.2008203117,Synapse,syn21975628,Homo sapiens,lung,cell line,lung adenocarcinoma,,,,
 HEK_XBP1_PMID30305426,PMID:30305426,10.1073/pnas.1805425115,,,Homo sapiens,kidney,cell line,,,,,
 bacteria_PMID20973590,PMID:20973590,10.1021/ac1022309,,,Escherichia coli; Enterobacter cloacae; Staphylococcus aureus; Bacillus subtilis,,bacteria,,,,,

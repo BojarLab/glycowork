@@ -3221,6 +3221,34 @@ def test_glycan_binding():
     assert len(glycan_binding) > 0
 
 
+def test_remote_dataset(tmp_path, monkeypatch):
+    import hashlib
+    from glycowork.glycan_data import loader as gw_loader
+    # datasets above 5 MB come from HuggingFace on first use; a local folder stands in for the hub
+    hub, cache, name = tmp_path / 'hub', tmp_path / 'cache', 'glycoproteomics_toy_remote_N.csv.xz'
+    hub.mkdir()
+    pd.DataFrame({'ID': ['P01857_180_H5N4F1'], 'tumor_1': [1.5]}).to_csv(hub / name, index = False, compression = 'xz')
+    monkeypatch.setattr(gw_loader, 'HF_DATASETS', hub.as_uri() + '/')
+    monkeypatch.setitem(gw_loader.REMOTE_DATASETS, name, hashlib.sha256((hub / name).read_bytes()).hexdigest())
+    monkeypatch.setenv('GLYCOWORK_CACHE', str(cache))
+    gp = LazyLoader("glycowork", "glycan_data.datasets", prefix = 'glycoproteomics_')
+    assert 'toy_remote_N' in dir(gp) and 'toy_remote_N' not in dir(LazyLoader("glycowork", "glycan_data.datasets"))
+    assert gp.toy_remote_N.shape == (1, 2) and (cache / name).is_file()
+    # a damaged cached copy is fetched again
+    (cache / name).write_bytes(b'damaged')
+    assert LazyLoader("glycowork", "glycan_data.datasets", prefix = 'glycoproteomics_').toy_remote_N.iloc[0, 1] == 1.5
+    # a download that does not match its SHA-256 is rejected and leaves nothing behind
+    (cache / name).unlink()
+    monkeypatch.setitem(gw_loader.REMOTE_DATASETS, name, '0' * 64)
+    with pytest.raises(OSError, match = 'SHA-256'):
+        LazyLoader("glycowork", "glycan_data.datasets", prefix = 'glycoproteomics_').toy_remote_N
+    assert not any(cache.iterdir())
+    # no connection: a clear error, not a FileNotFoundError turned into AttributeError
+    monkeypatch.setattr(gw_loader, 'HF_DATASETS', (tmp_path / 'nowhere').as_uri() + '/')
+    with pytest.raises(OSError, match = 'internet connection'):
+        LazyLoader("glycowork", "glycan_data.datasets", prefix = 'glycoproteomics_').toy_remote_N
+
+
 def test_glycomics_data_loader():
     dir(glycomics_data_loader)
     assert len(glycomics_data_loader.mouse_brain_GSL_PMID38343116) > 0

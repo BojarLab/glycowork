@@ -22,7 +22,7 @@
 
 #### tokenization
 ##### Added ✨
-- `PEPTIDE_MODIFICATIONS` names Dioxidation (Unimod 425, +O2; on Trp, N-formylkynurenine), so `get_formula`, `composition_to_mass`, and the other glycopeptide functions read `W[Dioxidation]` ()
+- `PEPTIDE_MODIFICATIONS` names Dioxidation (Unimod 425, +O2; on Trp, N-formylkynurenine), so `get_formula`, `composition_to_mass`, and the other glycopeptide functions read `W[Dioxidation]` (eca0af7)
 
 ##### Fixed 🐛
 - `glycan_to_composition` now reads generic residues with counted substituents that `lib` lacks, such as `HexNAc6PCho`, `HexNAc6S`, and `Hex6P`, as their core plus the substituent, where it raised "Cannot map" (73fd72e)
@@ -30,3 +30,9 @@
 #### draw
 ##### Fixed 🐛
 - `GlycoDraw`'s sticker and shadow SVGs (`as_standalone_svg`, `save_svg`, `as_markdown`, and `.svg` files with `sticker` or `shadow`) are valid XML again, so browsers draw them: since `glycorender` 0.6.0 their root carried `role="img"` twice (d564b34)
+
+### glycan_data
+#### loader
+##### Added ✨
+- Added new curated N-glycoproteomics datasets of four CPTAC tumor cohorts, quantified per TMT sample by Glycoprotein-Notebook: `human_kidney_ccrcc_N_PMID41093273` (103 clear cell renal cell carcinomas, 80 normal adjacent tissues), `human_pancreas_pdac_N_PMID41093273` (105 pancreatic ductal adenocarcinomas, 67 normal adjacent tissues, 8 normal ducts), `human_endometrium_ucec_N_PMID41093273` (138 endometrial carcinomas, 20 normal endometria), and `human_ovary_hgsc_N_PMID41093273` (83 high-grade serous ovarian carcinomas, 23 fallopian tubes) ()
+- Large datasets live on HuggingFace (`DBojar/glycowork_datasets`, pinned to one commit): the dataset loaders list them like any other, fetch them on first use with the standard library alone, verify them against their SHA-256, and keep them in `~/.cache/glycowork` (or `GLYCOWORK_CACHE`), so the package stays small and gains no dependency ()
