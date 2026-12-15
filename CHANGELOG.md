@@ -17,6 +17,7 @@
 - `canonicalize_iupac` raises a ValueError for unpaired parentheses (`Gal(b1-3`, a stray `)`), as it does for unpaired brackets, where it returned such a glycan unchanged ()
 - `glycoworkbench_to_iupac`, and with it `canonicalize_iupac`, reads alternative positions (`--3/6a2D-NeuAc`), unknown anomeric carbons (`--4b?D-GalA`), GlycoWorkbench's residue names (KDO, KDN, dTal, Hept, Bac, BacNAc, 4uHexA, MeH), and its Me, Ac, NAc, Pyr, PC, PEtn, and PPEtn substituents into glycowork's names (`Neu5Ac9Ac`, `FucNAc`, `L-4dThrHexA4en2S`), where it crashed or kept them as residues of their own, and no longer leaves placeholder residues where a repeat closes (73fd72e)
 - `canonicalize_iupac` raises a ValueError naming the cleavage marker for GlycoWorkbench fragments (`/#bcleavage`, `/#ycleavage`), instead of an IndexError or a residue called `/#ycleavage` (73fd72e)
+- `wurcs_to_iupac`, and with it `canonicalize_iupac`, numbers L-arabinitol (`Ara-ol`, WURCS `h221h`) from C1 again, so its linkage and substituent positions are no longer mirrored: `glycan_to_wurcs` writes it from C5, as WURCS does, and `Man(b1-5)Ara-ol` came back as `Man(b1-1)Ara-ol` ()
 - `canonicalize_composition` reads "Phosphate", "Sulfate", and "Sulphate" as P and S, which it kept as keys of their own (or rejected), so that such compositions in a glycan list matched no glycan (d564b34)
 
 ##### Deprecated ⚠️
