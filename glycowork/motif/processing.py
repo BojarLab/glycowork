@@ -143,9 +143,13 @@ _GWB_WHOLE = {'Bac': 'Bac', 'BacNAc': 'Bac2Ac4Ac'} | dict.fromkeys(('4uHexA', '4
 _GWB_GROUPS = {'S': 'S', 'P': 'P', 'Me': 'Me', 'Ac': 'Ac', 'Pyr': 'Pyr', 'PC': 'PCho', 'PEtn': 'PEtN', 'PPEtn': 'PPEtN'}  # GlycoWorkbench's substituents and their glycowork names; its NAc is an acetylated amino group
 _MONO_STEM = re.compile(rf'(?:[\d?/]+[A-Za-z]+|{_MOD_NAMES})+$')  # strips trailing modifications to expose the monosaccharide stem
 _KCF_NAMES = {'L4-en-thrHexA': 'L-4dThrHexA4en', 'Cym': 'Dig3Me', '2,6dribHex': 'Dig', '2,6daraHex': 'Oli', 'Formyl': 'Fo', 'Ino(acyl)-P': 'Ins', 'Ino-P': 'Ins', 'Ino': 'Ins'}  # KEGG's spellings of what glycowork calls otherwise; an inositol phospholipid counts as its inositol, as a ceramide counts as Cer
-_LINEARCODE_MAPPING = {'G': 'Glc', 'ME': 'me', 'M': 'Man', 'A': 'Gal', 'NN': 'Neu5Ac', 'GlcN': 'GlcNAc', 'GN': 'GlcNAc',
-                       'GalN': 'GalNAc', 'AN': 'GalNAc', 'F': 'Fuc', 'K': 'Kdn', 'W': 'Kdo', 'L': 'GalA', 'I': 'IdoA', 'PYR': 'Pyr', 'R': 'Araf', 'H': 'Rha',
-                       'X': 'Xyl', 'B': 'Rib', 'U': 'GlcA', 'O': 'All', 'E': 'Fruf', '[': '', ']': '', 'me': 'Me', 'PC': 'PCho', 'T': 'Ac', 'NJ': 'Neu5Gc'}
+_LINEARCODE = {'G': ('Glc', '', None, 'D', 'p'), 'A': ('Gal', '', None, 'D', 'p'), 'GN': ('Glc', '', (2, 'Ac'), 'D', 'p'), 'AN': ('Gal', '', (2, 'Ac'), 'D', 'p'), 'M': ('Man', '', None, 'D', 'p'),
+               'NN': ('Neu', '', (5, 'Ac'), 'X', 'p'), 'NJ': ('Neu', '', (5, 'Gc'), 'X', 'p'), 'N': ('Neu', '', None, 'X', 'p'), 'K': ('Kdn', '', None, 'X', 'p'), 'W': ('Kdo', '', None, 'X', 'p'),
+               'L': ('Gal', 'A', None, 'D', 'p'), 'I': ('Ido', 'A', None, 'L', 'p'), 'H': ('Rha', '', None, 'L', 'p'), 'F': ('Fuc', '', None, 'L', 'p'), 'X': ('Xyl', '', None, 'D', 'p'),
+               'B': ('Rib', '', None, 'D', 'p'), 'R': ('Ara', '', None, 'L', 'f'), 'U': ('Glc', 'A', None, 'D', 'p'), 'O': ('All', '', None, 'D', 'p'), 'P': ('Api', '', None, 'D', 'f'),
+               'E': ('Fru', '', None, 'D', 'f'), 'Z': ('Hex', '', None, '?', 'p'), 'ZN': ('Hex', '', (2, 'Ac'), '?', 'p')}  # LinearCode residues (Banin et al. 2002; Hex and HexNAc as GlycanFormatConverter and GlycomeAtlas write them) as (stem, uronic acid, built-in N-acyl, configuration and ring a bare code means), in the frequency order that decides which branch continues the main chain
+_LINEARCODE_GROUPS = {'S': 'S', 'P': 'P', 'T': 'Ac', 'ME': 'Me', 'PC': 'PCho', 'PE': 'PEtN', 'PYR': 'Pyr', 'EP': 'Aep'}  # LinearCode's O-substituents and their glycowork names; its N, Q, and NS are an amino group that is acetylated, free, or sulfated
+_LINEARCODE_TOKEN = re.compile(r"(?P<code>NN|NJ|NG|GN|AN|ZN|[GAMNKWLIHFXBRUOPEZ])(?P<sigil>['^~])?(?:\[(?P<mods>[^\]]*)\])?(?P<anomer>[abx?o])?(?P<pos>\d+(?:/\d+)*|\?)?|[()]")  # a residue: code, ' for the other configuration, ^ for the other ring, ~ for both, its modifications, anomer, and acceptor position; or a branch
 _GLYSEEKER_MAPPING = {')': '[', '(': ']', 'G': 'Glc(a', 'A': 'Gal(b', 'Y': 'GlcNAc(b', 'M': 'Man(a', 'X': 'Xyl(b', 'F': 'Fuc(a', 'L': 'Gal(b', 'V': 'GalNAc(b',
                       'S': 'Neu5Ac(a'}
 _PGLYCO_TREE = re.compile(r'\([HNAGF()]+\)')
@@ -168,25 +172,25 @@ _CSDB_N_TO_NAC = re.compile(r'N(?=[^A-Za-z]|$)')
 FLOATY_ALT = re.compile(r'\{([^{}]*)\}')
 GLYCOFORM_ID = re.compile(r'(.*_\d+(?:[+/]\d+)*)_(.+)', re.S)  # protein_site_glycan with the last all-numeric field (joint '31+40', ambiguous '226/229') as the site, so a motif name with underscores ('Terminal_LacNAc_type2') stays whole after it
 # PDB Chemical Component Dictionary codes (plus glycontact's merged codes for modified residues, e.g., NAG6SO3) to IUPAC monosaccharide with anomeric state, used by glycontact and draw_chem3d
-PDB_TO_IUPAC = {'NDG':'GlcNAc(a','NAG':'GlcNAc(b','MAN':'Man(a', 'BMA':'Man(b', 'AFL':'Fuc(a', 'MBG':'Gal1Me(b', 'AMG':'Gal1Me(a', 'MMA':'Man1Me(a', '2F8':'GlcNAc1Me(a',
-                'FUC':'Fuc(a', 'FUL':'Fuc(b', 'FCA':'D-Fuc(a', 'FCB':'D-Fuc(b', '0FA':'D-Fuc(a', 'GYE':'D-Fucf(b', 'M6P':'Man6P(a', 'MAG':'GlcNAc1Me(b', 'SGA': 'Gal3S(b', 'SEJ':'D-Ara(b', '64K':'D-Ara(a',
-                'GAL':'Gal(b', 'GLA':'Gal(a', 'GIV':'L-Gal(b', 'GZL':'Galf(b', '2kA': 'L-Gul(a', '0mA': 'L-Man(a', 'GYP':'Glc1Me(a', 'MFU':'Fuc1Me', 'MFB':'Fuc1Me(b', 'MNA':'Neu2Me5Ac(a',
-                'GLC':'Glc(a', '0WB':'ManNAc(b', 'ZAD':'Ara(b', '0aD':'Ara(a', '2aD':'Ara(a', '3aD':'Ara(a', 'YIO':'Gal1S(b', 'BDF':'Fru(b', 'RIP':'Rib(b',
-                'IDR':'IdoA(a', 'RAM':'Rha(a', 'RHM':'Rha(b', 'RM4':'Rha(b', 'XXR':'D-Rha(a', '0aU': 'Araf(b', '2aU': 'Araf(b', '3aU': 'Araf(b', 'ZaU': 'Araf(a', 'TYV':'Tyv(a', 'ABE':'Abe(a', 'ARW':'D-Ara1Me(b',
-                '0AU':'Ara(b', '2AU':'Ara(b', '3AU':'Ara(b', '0AD':'Ara(a', '2AD':'Ara(a', '3AD':'Ara(a', '3HA': 'D-Rha(a', 'ARB': 'D-Ara(b', 'MUR': 'MurNAc(b', 'MGC':'GalNAc1Me(a', 'GXL':'L-Gal(a',
-                'A2G':'GalNAc(a', 'NGA': 'GalNAc(b', 'YYQ':'L-GlcNAc(a', 'XYP':'Xyl(b', 'XYS':'Xyl(a', 'WOA': 'GalA(b', '3OA': 'GalA(a', 'TOA': 'GalA(a', 'GCV':'GlcA4Me(a', 'VDV':'Allf(a', 'VDS':'Allf(b',
-                'XYZ':'Xylf(b', '1CU': 'Fru(b',  '0CU': 'Fru(b', '4CD': 'Fru(a', '1CD': 'Fru(a', 'LXC':'L-Xyl(b', 'HSY':'L-Xyl(a', 'SIA':'Neu5Ac(a', 'SLB':'Neu5Ac(b', 'FRU': 'Fru(b', 'AHR':'Araf(a', '2GS':'Gal2Me(a',
-                'NGC':'Neu5Gc(a', 'NGE':'Neu5Gc(b', 'BDP':'GlcA(b', 'GCU':'GlcA(a','VYS':'GlcNS(a', '0YS':'GlcNS(a', '4YS':'GlcNS(a', '6YS':'GlcNS(a', 'UYS':'GlcNS(a', 'QYS':'GlcNS(a', 'GCS':'GlcN(b',
-                'PA1':'GlcN(a', 'ROH':' ', 'BGC':'Glc(b', '0OA':'GalA(a', '4OA':'GalA(a', 'BCA':'2-4-diacetimido-2-4-6-trideoxyhexose(a', 'ASO':'1,5-Anhydro-Glc-ol(?', 'L6N':'Glc6Me(?', 'BM3':'ManNAc(a',
+PDB_TO_IUPAC = {'NDG': 'GlcNAc(a', 'NAG': 'GlcNAc(b', 'MAN': 'Man(a', 'BMA': 'Man(b', 'AFL': 'Fuc(a', 'MBG': 'Gal1Me(b', 'AMG': 'Gal1Me(a', 'MMA': 'Man1Me(a', '2F8': 'GlcNAc1Me(a',
+                'FUC': 'Fuc(a', 'FUL': 'Fuc(b', 'FCA': 'D-Fuc(a', 'FCB': 'D-Fuc(b', '0FA': 'D-Fuc(a', 'GYE': 'D-Fucf(b', 'M6P': 'Man6P(a', 'MAG': 'GlcNAc1Me(b', 'SGA': 'Gal3S(b', 'SEJ': 'D-Ara(b', '64K': 'D-Ara(a',
+                'GAL': 'Gal(b', 'GLA': 'Gal(a', 'GIV': 'L-Gal(b', 'GZL': 'Galf(b', '2kA': 'L-Gul(a', '0mA': 'L-Man(a', 'GYP': 'Glc1Me(a', 'MFU': 'Fuc1Me(a', 'MFB': 'Fuc1Me(b', 'MNA': 'Neu2Me5Ac(a',
+                'GLC': 'Glc(a', '0WB': 'ManNAc(b', 'ZAD': 'Ara(b', '0aD': 'Ara(a', '2aD': 'Ara(a', '3aD': 'Ara(a', 'YIO': 'Gal1S(b', 'BDF': 'Fru(b', 'RIP': 'Rib(b',
+                'IDR': 'IdoA(a', 'RAM': 'Rha(a', 'RHM': 'Rha(b', 'RM4': 'Rha(b', 'XXR': 'D-Rha(a', '0aU': 'Araf(b', '2aU': 'Araf(b', '3aU': 'Araf(b', 'ZaU': 'Araf(a', 'TYV': 'Tyv(a', 'ABE': 'Abe(a', 'ARW': 'D-Ara1Me(b',
+                '0AU': 'Ara(b', '2AU': 'Ara(b', '3AU': 'Ara(b', '0AD': 'Ara(a', '2AD': 'Ara(a', '3AD': 'Ara(a', '3HA': 'D-Rha(a', 'ARB': 'D-Ara(b', 'MUR': 'MurNAc(b', 'MGC': 'GalNAc1Me(a', 'GXL': 'L-Gal(a',
+                'A2G': 'GalNAc(a', 'NGA': 'GalNAc(b', 'YYQ': 'L-GlcNAc(a', 'XYP': 'Xyl(b', 'XYS': 'Xyl(a', 'WOA': 'GalA(b', '3OA': 'GalA(a', 'TOA': 'GalA(a', 'GCV': 'GlcA4Me(a', 'VDV': 'Allf(a', 'VDS': 'Allf(b',
+                'XYZ': 'Xylf(b', '1CU': 'Fru(b', '0CU': 'Fru(b', '4CD': 'Fru(a', '1CD': 'Fru(a', 'LXC': 'L-Xyl(b', 'HSY': 'L-Xyl(a', 'SIA': 'Neu5Ac(a', 'SLB': 'Neu5Ac(b', 'FRU': 'Fru(b', 'AHR': 'Araf(a', '2GS': 'Gal2Me(a',
+                'NGC': 'Neu5Gc(a', 'NGE': 'Neu5Gc(b', 'BDP': 'GlcA(b', 'GCU': 'GlcA(a', 'VYS': 'GlcNS(a', '0YS': 'GlcNS(a', '4YS': 'GlcNS(a', '6YS': 'GlcNS(a', 'UYS': 'GlcNS(a', 'QYS': 'GlcNS(a', 'GCS': 'GlcN(b',
+                'PA1': 'GlcN(a', 'ROH': ' ', 'BGC': 'Glc(b', '0OA': 'GalA(a', '4OA': 'GalA(a', 'BCA': '2-4-diacetimido-2-4-6-trideoxyhexose(a', 'ASO': '1,5-Anhydro-Glc-ol(?', 'L6N': 'Glc6Me(?', 'BM3': 'ManNAc(a',
                 "NAG6SO3": "GlcNAc6S(b", "NDG6SO3": "GlcNAc6S(a", "GLC4SO3": "Glc4S(a", "NGA4SO3": "GalNAc4S(b", 'A2G4SO3': 'GalNAc4S(a', "IDR2SO3": "IdoA2S(a", '289': 'DDManHep(a',
-                "BDP3SO3":"GlcA3S(b", "BDP2SO3":"GlcA2S(b", "GCU2SO3":"GlcA2S(a", "SIA9ACX":"Neu5Ac9Ac(a", "MAN2MEX":"Man2Me(a", "MAN3MEX":"Man3Me(a", '5N6':'Neu5Ac9Ac(a', 'PKM':'Neu4Ac5Ac(a', 'GMH':'LDManHep(a',
+                "BDP3SO3": "GlcA3S(b", "BDP2SO3": "GlcA2S(b", "GCU2SO3": "GlcA2S(a", "SIA9ACX": "Neu5Ac9Ac(a", "MAN2MEX": "Man2Me(a", "MAN3MEX": "Man3Me(a", '5N6': 'Neu5Ac9Ac(a', 'PKM': 'Neu4Ac5Ac(a', 'GMH': 'LDManHep(a',
                 "SIA9MEX": "Neu5Ac9Me(a", "NGC9MEX": "Neu5Gc9Me(a", "BDP4MEX": "GlcA4Me(b", "GAL6SO3": "Gal6S(b", "NDG3SO3": "GlcNAc3S(a", "TOA2SO3": "GalA2S(a", 'GN1': 'GlcNAc1P(a',
-                "NAG6PCX":"GlcNAc6PCho(b", "UYS6SO3":"GlcNS6S(a", 'VYS3SO3':'GlcNS3S6S(a',  'VYS6SO3':'GlcNS3S6S(a', "QYS3SO3":"GlcNS3S6S(a", "QYS6SO3":"GlcNS3S6S(a", "4YS6SO3":"GlcNS6S(a", "6YS6SO3":"GlcNS6S(a",
+                "NAG6PCX": "GlcNAc6PCho(b", "UYS6SO3": "GlcNS6S(a", 'VYS3SO3': 'GlcNS3S6S(a', 'VYS6SO3': 'GlcNS3S6S(a', "QYS3SO3": "GlcNS3S6S(a", "QYS6SO3": "GlcNS3S6S(a", "4YS6SO3": "GlcNS6S(a", "6YS6SO3": "GlcNS6S(a",
                 "FUC2MEX3MEX4MEX": "Fuc2Me3Me4Me(a", "QYS3SO36SO3": "GlcNS3S6S(a", "VYS3SO36SO3": "GlcNS3S6S(a", "NDG3SO36SO3": "GlcNAc3S6S(a", "RAM2MEX3MEX": "Rha2Me3Me(a", "RAM2ACX": "Rha2Ac(a",
-                "SIO":"Neu4Ac5Ac9Ac(a", "1GN":"GalN(b", "KD5":"4,7-Anhydro-Kdof(a", "BDR":"Ribf(b", "G1P":"Glc1P(a", "3LJ":"GlcN6S(a", "SGN":"GlcNS6S(a", "95Z":"ManN(a", "ADA":"GalA(a",
-                "GTR":"GalA(b", "3MG":"Glc3Me(b", "ZB1":"Glc3Me(a", "NGS":"GlcNAc6S(b", "ANA":"Neu2Me4Ac5Ac(a", "M6D":"Man6P(b", "G6S":"Gal6S(b", "GL0":"Gul(b", "ZEL":"D-Alt1Me(b", "EGA":"Gal1Et(b",
-                "ARA":"Ara(a", "2FG":"Gal2F(b", "MN0":"Neu2Me5Gc(a", "PZU":"Par(a", "A1Q":"LDManHepOMe(a", "GQ1":"Glc4S(a", "G4S":"Gal4S(b", "6S2":"GlcNAc1Me6S(b", "6C2":"GlcNAcA1Me(b",
-                "X6X":"GalN(a", "TVD":"GlcNAc1NAc(b", "MJJ":"Neu2Me5Ac9Ac(a", "K5B":"4,7-Anhydro-Kdof(b", "GAL3SO3": "Gal3S(b", "GAL3SO36SO3": "Gal3S6S(b", "GAL4SO36SO3": "Gal4S6S(b", "GAL4SO3": "Gal4S(b",
+                "SIO": "Neu4Ac5Ac9Ac(a", "1GN": "GalN(b", "KD5": "4,7-Anhydro-Kdof(a", "BDR": "Ribf(b", "G1P": "Glc1P(a", "3LJ": "GlcN6S(a", "SGN": "GlcNS6S(a", "95Z": "ManN(a", "ADA": "GalA(a",
+                "GTR": "GalA(b", "3MG": "Glc3Me(b", "ZB1": "Glc3Me(a", "NGS": "GlcNAc6S(b", "ANA": "Neu2Me4Ac5Ac(a", "M6D": "Man6P(b", "G6S": "Gal6S(b", "GL0": "Gul(b", "ZEL": "D-Alt1Me(b", "EGA": "Gal1Et(b",
+                "ARA": "Ara(a", "2FG": "Gal2F(b", "MN0": "Neu2Me5Gc(a", "PZU": "Par(a", "A1Q": "LDManHepOMe(a", "GQ1": "Glc4S(a", "G4S": "Gal4S(b", "6S2": "GlcNAc1Me6S(b", "6C2": "GlcNAcA1Me(b",
+                "X6X": "GalN(a", "TVD": "GlcNAc1NAc(b", "MJJ": "Neu2Me5Ac9Ac(a", "K5B": "4,7-Anhydro-Kdof(b", "GAL3SO3": "Gal3S(b", "GAL3SO36SO3": "Gal3S6S(b", "GAL4SO36SO3": "Gal4S6S(b", "GAL4SO3": "Gal4S(b",
                 "A2G6SO3": "GalNAc6S(a", "GLC6SO3": "Glc6S(a", "0KN": "Kdn(a", "0eB": "Alt(a", "0bA": "Sor(a", "0JA": "Tag(a", "0NB": "D-All(a", 'FUC2MEX': 'Fuc2Me(a', 'FUC3MEX': 'Fuc3Me(a', 'FUC4MEX': 'Fuc4Me(a',
                 'RAM2MEX': 'Rha2Me(a', 'RAM3MEX': 'Rha3Me(a', 'FUC2MEX3MEX': 'Fuc2Me3Me(a', 'FUC2MEX4MEX': 'Fuc2Me4Me(a', 'FUC3MEX4MEX': 'Fuc3Me4Me(a', '0WA': 'ManNAc(a', '0RU': 'Ribf(a',
                 '0QB': 'Qui(a', '0PD': 'Psif(a', '0DA': 'Lyx(a', '0kB': 'L-Gul(a', '0tA': 'L-Tal(a', 'NBG': 'GlcNAc(b', 'KDO': 'Kdo(a', '0KO': 'Kdo(a', '4aA': 'Ara(a', "UYS6SO36SO3": "GlcNS6S(a", "IDR2SO32SO3": "IdoA2S(a",
@@ -808,10 +812,146 @@ def csdb_to_iupac(csdb: str # Glycan in CSDB Linear
 
 def linearcode_to_iupac(linearcode: str # Glycan in LinearCode format
                         ) -> str: # Basic IUPAC-condensed format
-    "Convert glycan from LinearCode to barebones IUPAC-condensed format"
-    glycan = re.sub(r'([A-Z]+(?:\[[^\]]*\])?)([abx?])(\d+(?:/\d+)*|\?)', lambda m: f"{m.group(1)}({m.group(2).replace('x', '?')}{2 if m.group(1).split('[')[0] in ('NN', 'NJ', 'K', 'W', 'E') else 1}-{m.group(3)})",
-                    re.sub(r'[abx?]$', '', linearcode.split(';')[0]).replace('(', '<').replace(')', '>'))  # residue code, its anomer, and the acceptor position, without the reducing end's anomer; sialic acids, Kdn, Kdo and Fruf link from C2. Branches wait as <> while the mapping removes the brackets of modifications (M[6P])
-    return multireplace(glycan, _LINEARCODE_MAPPING).replace('<', '[').replace('>', ']')
+    "Convert glycan from LinearCode, such as Ab4(Fa3)GNb2Ma3(Ma6)Mb4GNb4GN;N, to barebones IUPAC-condensed format"
+    body, sep, aglycone = re.fullmatch(r'([^;:#]*)([;:#]?)(.*)', linearcode.strip()).groups()  # a peptide or protein after ; (N, S/T, Asn) is the carrier and is dropped; a ceramide after # or : stays
+    parts, out = re.split(r',(?![^\[]*\])', body), []  # the core, then the floating parts of unknown attachment (,NNa?,F)
+    for i, part in enumerate(parts):
+        tokens, end, depth = [], 0, 0
+        for t in _LINEARCODE_TOKEN.finditer(part):
+            if t.start() != end:
+                break
+            tokens.append(t)
+            end, depth = t.end(), depth + {'(': 1, ')': -1}.get(t.group(), 0)
+            if depth < 0:
+                break
+        if end != len(part) or depth or not tokens or not tokens[-1].group('code'):
+            raise ValueError(f"'{linearcode}' is not LinearCode glycowork can read; repeats ({{n...}}), anchored fragments (%), and alternative units (//) are not supported.")
+        text = ''
+        for j, t in enumerate(tokens):
+            if not t.group('code'):
+                text += '[' if t.group() == '(' else ']'
+                continue
+            root = j == len(tokens) - 1
+            code, sigil, mods, anomer, pos = t.group('code', 'sigil', 'mods', 'anomer', 'pos')
+            stem, uronic, native, cfg, ring = _LINEARCODE['NJ' if code == 'NG' else code]  # NG is Neu5Gc in the LiCoRR extension
+            if sigil in ("'", '~') and cfg in ('X', '?'):
+                raise ValueError(f"'{t.group()}' in '{linearcode}' has no other configuration.")
+            if sigil in ("'", '~'):
+                cfg = 'L' if cfg == 'D' else 'D'
+            ring = ('f' if ring == 'p' else 'p') if sigil in ('^', '~') else ring
+            if anomer == 'o' and not (root and i == 0):
+                raise ValueError(f"'{t.group()}' in '{linearcode}' is open-chain, which only the reducing end can be.")
+            amines, subs = {native[0]} if native and native[0] == 2 else set(), [(str(native[0]), native[1])] if native else []
+            done = 0
+            for m in re.finditer(r'([\d?]+(?:,[\d?]+)*)?(PYR|PC|PE|EP|ME|NS|S|P|T|N|Q),?', mods or ''):  # [6S], [2P,6S], [4,6PYR], also GlycanFormatConverter's [3S6S]
+                if m.start() != done:
+                    break
+                done = m.end()
+                for p in (m.group(1) or '?').split(','):
+                    if m.group(2) in ('N', 'Q', 'NS'):  # an amino group: acetylated, free, or N-sulfated
+                        if not p.isdigit():
+                            raise ValueError(f"'{t.group()}' in '{linearcode}' does not say where its amino group sits.")
+                        amines.add(int(p))
+                        subs += [(p, 'Ac')] if m.group(2) == 'N' else [(p, 'S')] if m.group(2) == 'NS' else []
+                    else:
+                        subs.append((p, _LINEARCODE_GROUPS[m.group(2)]))
+            if done != len(mods or ''):
+                raise ValueError(f"'{t.group()}' in '{linearcode}' has modifications glycowork cannot read.")
+            carbon = '2' if stem in _CSDB_KETOSES else '1'
+            if root and i == 0 and sep in ('#', ':') and aglycone in ('Cer', 'C'):
+                subs.append((carbon, 'Cer'))
+            open_chain = root and i == 0 and anomer == 'o'
+            amine = ''.join('N' if p == 2 else f'{p}N' for p in sorted(amines, key = lambda p: (p != 2, p)))
+            name = _csdb_label(f"?{cfg}{stem}{'' if open_chain else ring}{amine}{uronic}{'-ol' if open_chain else ''}", subs)[0]
+            if root and i == 0 and not pos:  # glycowork holds no anomer at the reducing end
+                text += name
+            elif anomer or pos or root:
+                text += f"{name}({(anomer or '?').replace('x', '?')}{carbon}-{pos or '?'})"
+            else:
+                raise ValueError(f"'{t.group()}' in '{linearcode}' has no linkage.")
+        out.append(text)
+    return ''.join(f'{{{f}}}' for f in out[1:]) + out[0]
+
+
+def glycan_to_linearcode(glycan: str # Glycan in IUPAC-condensed format
+                         ) -> str: # Glycan in LinearCode, e.g., Ab4(Fa3)GNb2Ma3(Ma6)Mb4GNb4GN;
+    "Convert glycan from IUPAC-condensed to LinearCode, the notation of the CFG glycan database and GlycomeAtlas, with branches in the order of its rules (Banin et al. 2002): the more frequent residue, then the lower position continues the main chain"
+    from glycowork.motif.graph import _glycan_graph
+    if glycan.startswith('[') or '^' in glycan or '|' in glycan:
+        raise ValueError(f"'{glycan}' is a repeating unit or has anchored floating parts, which LinearCode cannot write.")
+    _, _, pattern = _csdb_stems()
+    codes = {v[:3]: k for k, v in _LINEARCODE.items()}
+    aglycones = {'Asn': ';N', 'Ser': ';S', 'Thr': ';T', 'Cer': '#Cer'}  # an amino acid by its one-letter code after ;, a ceramide after #, as GlycomeAtlas writes it
+    end = [';']
+
+    def residue(label: str, linked: set[str], root: bool) -> tuple[str, str, str]:
+        "LinearCode residue without anomer, its code, and its anomeric carbon"
+        try:
+            name, subs, open_chain, stem, _ = _csdb_residue(label, glycan)
+        except ValueError:
+            raise ValueError(f"'{label}' in '{glycan}' is not a residue LinearCode can write.") from None
+        _, cfg, anh, stem, ring, en, amines, uronic, halo, suffix = pattern.fullmatch('?' + name).groups()
+        amines = {2 if a == 'N' else int(a[:-1]) for a in re.findall(r'\d*N', amines)}
+        own = 5 if stem == 'Neu' else None
+        acyl = [(int(p), g) for p, g in subs if p.isdigit() and int(p) in amines | {own}]
+        subs, acyl_at = [s for s in subs if not (s[0].isdigit() and int(s[0]) in amines | {own})], dict(acyl)
+        if len(acyl_at) < len(acyl) or anh or en or halo or suffix and not (root and suffix == '-ol'):  # N-acyl-N-methyl amines, anhydro, unsaturated, and halogeno sugars, and open chains other than the reduced end
+            raise ValueError(f"'{label}' in '{glycan}' is not a residue LinearCode can write.")
+        native = (own, acyl_at[own]) if own in acyl_at else (2, 'Ac') if 2 in amines and acyl_at.get(2) == 'Ac' and (stem, uronic, (2, 'Ac')) in codes else None
+        if (code := codes.get((stem, uronic, native))) is None:
+            raise ValueError(f"'{label}' in '{glycan}' is not a residue LinearCode can write.")
+        mods, carbon = [], '2' if stem in _CSDB_KETOSES else '1'
+        for a in sorted(amines - {native[0] if native else None}):
+            if (m := {None: 'Q', 'Ac': 'N', 'S': 'NS'}.get(acyl_at.get(a))) is None:
+                raise ValueError(f"'{label}' in '{glycan}' has an amino group LinearCode cannot write.")
+            mods.append((a, f"{a}{m}"))
+        groups = {v: k for k, v in _LINEARCODE_GROUPS.items()}
+        for p, g in subs:
+            if root and p == carbon and g in aglycones:
+                end[0] = aglycones[g]
+            elif g not in groups or p in linked or p == carbon and not root:  # a phosphate on a linked position or on the anomeric carbon is a phosphodiester (GlcNAc1P(a1-6)Man), which LinearCode cannot write
+                raise ValueError(f"'{label}' in '{glycan}' has a substituent ('{p}{g}') LinearCode cannot write.")
+            else:
+                mods.append((99, groups[g]) if p == '?' else (int(p), f"{p}{groups[g]}"))  # an unknown position is left out, as in AbG[P]o
+        default_cfg, default_ring = _LINEARCODE[code][3:]
+        if default_cfg == '?' and cfg != '?':  # Z and ZN are a hexose and a HexNAc of unknown configuration
+            raise ValueError(f"'{label}' in '{glycan}' is not a residue LinearCode can write.")
+        flip_cfg, flip_ring = cfg not in ('X', default_cfg), not suffix and (ring or 'p') != default_ring
+        sigil = '~' if flip_cfg and flip_ring else "'" if flip_cfg else '^' if flip_ring else ''
+        mods = f"[{','.join(m for _, m in sorted(mods))}]" if mods else ''
+        return f"{code}{sigil}{mods}{'o' if suffix else ''}", code, carbon
+
+    def subtree(graph, node: int, root: bool) -> tuple[str, str, str, int]:
+        "A residue with its children, the main chain on the left and the other branches in parentheses; its code, its anomeric carbon, and its size"
+        kids = []
+        for linkage in graph.succ[node]:
+            if not (link := re.fullmatch(r'([ab?]?)([\d?])-([\d?]+(?:/[\d?]+)*)', graph.nodes[linkage]['string_labels'])) or not graph.succ[linkage]:
+                raise ValueError(f"'{graph.nodes[linkage]['string_labels']}' in '{glycan}' is not a linkage LinearCode can write.")
+            kids.append((*link.groups(), graph.succ[linkage][0]))
+        token, code, carbon = residue(graph.nodes[node]['string_labels'], {acc for _, _, acc, _ in kids if acc.isdigit()}, root)
+        written = []
+        for anomer, d, acc, child in kids:
+            text, child_code, child_carbon, size = subtree(graph, child, False)
+            if d not in ('?', child_carbon):
+                raise ValueError(f"'{graph.nodes[child]['string_labels']}' in '{glycan}' links from C{d}, not from its anomeric carbon, which LinearCode cannot write.")
+            first = acc.split('/')[0]
+            written.append(((list(_LINEARCODE).index(child_code), int(first) if first.isdigit() else -1, -size, text), f"{text}{anomer or '?'}{acc}", size))  # the more frequent residue, then the lower position (unknown lowest), then the longer chain continues the main chain
+        written.sort()
+        return (written[0][1] if written else '') + ''.join(f"({w[1]})" for w in written[1:]) + token, code, carbon, 1 + sum(w[2] for w in written)
+
+    graph = _glycan_graph(re.sub(r'\{[^{}]*\}', '', glycan))
+    core = subtree(graph, max(graph.nodes), True)[0]
+    parts = []
+    for bit in re.findall(r'\{([^{}]*)\}', glycan):  # floating parts, written after the core and a comma each, as GlycomeAtlas does (,NNa?)
+        if not (m := re.fullmatch(r'(.*)\(([ab?]?)([\d?])-([\d?]+(?:/[\d?]+)*)\)', bit)):
+            raise ValueError(f"'{{{bit}}}' in '{glycan}' is a floating part LinearCode cannot write.")
+        part = _glycan_graph(m.group(1))
+        text, code, carbon, size = subtree(part, max(part.nodes), False)
+        if m.group(3) not in ('?', carbon):
+            raise ValueError(f"'{{{bit}}}' in '{glycan}' links from C{m.group(3)}, not from its anomeric carbon, which LinearCode cannot write.")
+        link = f"{m.group(2) or '?'}{m.group(4)}"
+        parts.append(((list(_LINEARCODE).index(code), size, text), text + ('' if link == '??' else link)))
+    return core + ''.join(',' + p for _, p in sorted(parts)) + end[0]
 
 
 def glyseeker_to_iupac(linearcode: str # Glycan in Glyseeker format
@@ -2288,17 +2428,17 @@ def transform_repeat_glycan(glycan: str # Glycan string to check
 def looks_like_linearcode(glycan: str # Glycan string in any nomenclature
                           ) -> bool: # Whether glycan reads as LinearCode
     "Checks whether a glycan string is in LinearCode, such as Ab4GNb2Ma3(Ab4GNb2Ma6)Mb4GNb4GN"
-    glycan = glycan.strip()
-    if re.fullmatch(r'(?:GN|AN|NN|NJ)[abx?]?', glycan):  # a lone residue with a two-letter code, which no other nomenclature writes
+    glycan = re.sub(r'(?:#|:)(?:Cer|C)$', '', glycan.strip())  # a ceramide aglycone, Ab4G#Cer
+    if re.fullmatch(r'(?:GN|AN|NN|NJ|NG|ZN)[\'^~]?[abx?]?', glycan):  # a lone residue with a two-letter code, which no other nomenclature writes
         return True
     if not glycan or '-' in glycan or any(sig in glycan for sig in ('RES', 'S=', '@')):
         return False
-    if re.search(r'[^A-Za-z0-9\[\]\(\),/;? =%]', glycan) or re.search(r'[A-Z]\d|[a-z]{2}', re.sub(r'\[[^\]]*\]', '',
-                                                                                                  glycan)):  # a LinearCode residue is one or two capitals followed by its anomer, unlike Oxford counts (A2G2Ga2) or IUPAC names (GlcAb1,3GalNAc)
+    if re.search(r'[^A-Za-z0-9\[\]\(\),/;? =%\'^~]', glycan) or re.search(r'[A-Z]\d|[a-z]{2}', re.sub(r'\[[^\]]*\]', '',
+                                                                                                     glycan)):  # a LinearCode residue is one or two capitals followed by its anomer, unlike Oxford counts (A2G2Ga2) or IUPAC names (GlcAb1,3GalNAc)
         return False
-    base = r'(?:GN|AN|NN|NJ|G|A|M|N|K|W|L|I|H|F|X|B|R|U|O|P|E)'
-    mod = r'(?:Q|PE|IN|ME|N|T|P|PC|PYR|S|SH|EP)'
-    br = rf'(?:\[(?:\d+(?:{mod})|(?:{base})[abx?]\d+(?:/\d+)?)\])?'
+    base = r'(?:GN|AN|NN|NJ|NG|ZN|G|A|M|N|K|W|L|I|H|F|X|B|R|U|O|P|E|Z)[\'^~]?'
+    mod = r'(?:Q|PE|IN|ME|NS|N|T|P|PC|PYR|S|SH|EP)'
+    br = rf'(?:\[(?:[\d?]*(?:,[\d?]+)*(?:{mod}),?)+\]|\[(?:{base})[abx?]\d+(?:/\d+)?\])?'
     pattern = re.compile(rf'{base}{br}[abx?](?:\d+(?:/\d+)?|\?)', re.ASCII)
     depth = 0
     for ch in glycan:
@@ -2427,7 +2567,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
         glycan = csdb
     elif glycan.startswith('[]['):
         glycan = linucs_to_iupac(glycan)
-    elif ';' in glycan:
+    elif ';' in glycan or re.search(r'[A-Z][\'^~\]]?[#:]Cer$', glycan):  # LinearCode's peptide or ceramide, which also marks a lone residue (G#Cer)
         glycan = linearcode_to_iupac(glycan)
     elif bool(re.match(r'0\d', glycan)):  # GlySeeker codes start with 01, whereas 0dHex is a monosaccharide
         glycan = glyseeker_to_iupac(glycan)

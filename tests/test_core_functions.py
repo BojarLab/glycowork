@@ -43,7 +43,8 @@ from glycowork.motif.processing import (
     in_lib, get_class, enforce_class, equal_repeats, get_matching_indices, is_composition,
     bracket_removal, check_nomenclature, IUPAC_to_SMILES, get_mono, iupac_to_smiles,
     max_specify_glycan, parse_floating_bit, rescue_compositions, rescue_glycans, split_glycoform_id, glycan_to_oxford,
-    glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf, glycan_to_csdb, csdb_to_iupac, glycan_to_glycoworkbench
+    glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf, glycan_to_csdb, csdb_to_iupac, glycan_to_glycoworkbench,
+    glycan_to_linearcode
 )
 from glycowork.motif.smiles import (SKELETONS, ALDITOLS, SUBSTITUENTS, ENANTIOMER, CERAMIDE, GlycanSMILESError,
                                     glycan_to_smiles, glycan_to_molecule, smiles_to_iupac, looks_like_smiles,
@@ -2794,6 +2795,36 @@ def test_linearcode_to_iupac():
     for linearcode, glycan in [("Wa4Wa;", "Kdo(a2-4)Kdo"), ("Eb1Ga;", "Fruf(b2-1)Glc"), ("A?4GN;", "Gal(?1-4)GlcNAc"), ("Ax4GN;", "Gal(?1-4)GlcNAc"), ("Ab?GN;", "Gal(b1-?)GlcNAc"),
                                ("NNa3Ab4(Fa3)GN[6S]b;", "Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc6S"), ("Ab3/4GN;", "Gal(b1-3/4)GlcNAc")]:  # ketoses link from C2, unknown anomers and positions
         assert canonicalize_iupac(linearcode) == glycan
+    # ' for the other configuration, ^ for the other ring, ~ for both; modifications in one bracket; Neu, Neu5Gc (NJ, or NG in LiCoRR), D-allose, D-apiose; a ceramide after # or :, an open-chain reducing end as o; a peptide after ; is the carrier and is dropped
+    for linearcode, glycan in [("F'a3G;", "D-Fuc(a1-3)Glc"), ("A^b3A;", "Galf(b1-3)Gal"), ("R^a5R;", "Ara(a1-5)Araf"), ("A~b3A;", "L-Galf(b1-3)Gal"), ("A[3S,6S]b4GN;", "Gal3S6S(b1-4)GlcNAc"),
+                               ("A[3S6S]b4GN;", "Gal3S6S(b1-4)GlcNAc"), ("Na8NNa3A;", "Neu(a2-8)Neu5Ac(a2-3)Gal"), ("NGa6Ab4GN;", "Neu5Gc(a2-6)Gal(b1-4)GlcNAc"), ("NN[9T]a6A;", "Neu5Ac9Ac(a2-6)Gal"),
+                               ("Ob4G;", "D-All(b1-4)Glc"), ("Pb3G;", "D-Apif(b1-3)Glc"), ("Ab3ANb4(NNa3)Ab4G#Cer", "Gal(b1-3)GalNAc(b1-4)[Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer"), ("Ab4G:C", "Gal(b1-4)Glc1Cer"),
+                               ("A[?S]b4Go", "GalOS(b1-4)Glc-ol"), ("A[S]b4G[P]o", "GalOS(b1-4)GlcOP-ol"), ("G[2NS,6S]a4I[2S]a4G[2Q];", "GlcN2S6S(a1-4)IdoA2S(a1-4)GlcN"), ("M[2N]b4G;", "ManNAc(b1-4)Glc"), ("Ab3ANa;S/T", "Gal(b1-3)GalNAc"),
+                               ("Ma2Ma3(Ma6)Mb4GNb4GN;Asn", "Man(a1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"),
+                               ("Ab4GNb2Ma3(Ma6)Mb4GNb4GN,NNa?", "{Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"),  # GlycomeAtlas' floating parts after commas, and its Hex and HexNAc
+                               ("ZN??Z??Ab3ANb4(NNa3)Ab4G#Cer", "HexNAc(?1-?)Hex(?1-?)Gal(b1-3)GalNAc(b1-4)[Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer"), ("A#Cer", "Gal1Cer"), ("M[6EP]a6M;", "Man6Aep(a1-6)Man")]:
+        assert canonicalize_iupac(linearcode) == glycan
+    for linearcode, message in [("{nGb4}", "repeats"), ("NNa6=1%|1%Ab4GN;", "anchored"), ("A[2X]b4G;", "modifications"), ("NN'a3A;", "no other configuration"), ("Ab4Gob3G;", "not LinearCode")]:
+        with pytest.raises(ValueError, match = message):
+            linearcode_to_iupac(linearcode)
+
+
+def test_glycan_to_linearcode():
+    # the more frequent residue continues the main chain (GlcNAc over Man, Gal over Fuc), then the lower position; the other branches follow in that order in parentheses
+    for glycan, linearcode in [("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc", "Ma3(Ma6)Mb4GNb4GN;"), ("Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc6S", "NNa3Ab4(Fa3)GN[6S];"),
+                               ("Gal(b1-3)GalNAc(b1-4)[Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer", "Ab3ANb4(NNa3)Ab4G#Cer"),
+                               ("Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[GlcNAc(b1-4)][Neu5Gc(a2-6)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc", "GNb4(NNa3Ab4GNb2Ma3)(NJa6Ab4GNb2Ma6)Mb4GNb4(Fa6)GN;"),
+                               ("{Neu5Ac(a2-?)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc", "Ab4GNb2Ma3(Ma6)Mb4GNb4GN,NNa?;"), ("D-Fuc(a1-3)Glc", "F'a3G;"), ("Ara(a1-3)Araf", "R^a3R;"),
+                               ("GlcNS6S(a1-4)IdoA2S(a1-4)GlcNS", "G[2NS,6S]a4I[2S]a4G[2NS];"), ("All(b1-4)D-All", "O'b4O;"), ("Gal(b1-4)GlcNAc-ol", "Ab4GNo;"), ("GalOS(b1-4)Glc6P-ol", "A[S]b4G[6P]o;"), ("GlcNAc1Asn", "GN;N"), ("Gal(b1-3)GalNAc1Ser", "Ab3AN;S"),
+                               ("HexNAc(?1-?)Hex(?1-?)Gal(b1-3)GalNAc(b1-4)[Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer", "ZN??Z??Ab3ANb4(NNa3)Ab4G#Cer")]:
+        assert glycan_to_linearcode(glycan) == linearcode
+    for glycan in ["Neu4Ac5Ac(a2-3)Gal", "Neu5Ac9Ac(a2-6)Gal(b1-3)GalNAc", "GalOS(b1-4)Glc-ol", "Kdo(a2-4)Kdo", "Fruf(b2-1)Glc", "Glc(a1-2)Fruf", "Man6P(a1-2)Man", "GlcN(a1-4)GlcA", "ManNAc(b1-4)Glc",
+                   "Galf(b1-3)Gal", "Gal(?1-?)GlcNAc", "Gal(b1-3/4)GlcNAc", "Glc(b1-?)[Glc(b1-?)]Glc", "Man6PEtN(a1-2)Man", "Glc6PCho(b1-3)Gal", "Neu5Ac8Me(a2-3)Gal", "Neu(a2-8)Neu5Ac(a2-3)Gal", "Glc1Cer", "Man6Aep(a1-6)Man", "Hexf(?1-?)Xyl"]:
+        assert canonicalize_iupac(glycan_to_linearcode(glycan)) == canonicalize_iupac(glycan)
+    for glycan, message in [("GlcNAc1P(a1-6)Man", "substituent"), ("Qui(b1-3)Gal", "not a residue"), ("LDManHep(a1-3)Kdo", "not a residue"), ("Glc6Vac(b1-2)Glc", "substituent"),
+                            ("{Fuc^(a1-3)|Fuc^(a1-6)}GlcNAc(b1-4)GlcNAc", "anchored floating parts"), ("Glc(a1-2)Fru(b1-2)Fru", "not from its anomeric carbon")]:
+        with pytest.raises(ValueError, match = message):
+            glycan_to_linearcode(glycan)
 
 
 def test_csdb_linear():
@@ -12199,6 +12230,8 @@ def test_looks_like_linearcode():
     assert not looks_like_linearcode('FA2G2Ga2')  # a residue letter directly followed by a count is Oxford
     assert looks_like_linearcode('GN') and looks_like_linearcode('NNa') and not looks_like_linearcode('G')  # a lone two-letter residue code
     assert canonicalize_iupac('GN') == 'GlcNAc' and canonicalize_iupac('NJ') == 'Neu5Gc'
+    assert all(looks_like_linearcode(g) for g in ("G[2NS,6S]a4I[2S]a4G[2NS]", "F'a3G", "A^b3A", "Ab4G#Cer", "ZNb4Mb4GN", "NG'a3A", "A[S]b4GN"))  # modifications at several or unknown positions, sigils, ceramides, HexNAc
+    assert canonicalize_iupac("A[3S,6S]b4GN") == 'Gal3S6S(b1-4)GlcNAc' and canonicalize_iupac('G#Cer') == 'Glc1Cer'
 
 
 def test_get_insight_fallbacks(capsys):
