@@ -9,6 +9,7 @@
 - `glycan_to_linearcode` writes glycans in LinearCode, the notation of the CFG glycan arrays and GlycomeAtlas (`Ab4(Fa3)GNb2Ma3(Ma6)Mb4GNb4GN;`), with branches in LinearCode's own order ()
 
 ##### Changed 🔄
+- `canonicalize_iupac`, `glycan_to_wurcs`, and `glycan_to_glycoct` warn when a linkage uses a position its residue does not have, such as `Gal(b1-9)Glc` or `Gal(b1-6)Ara-ol`, which were passed on as-is (as WURCS `a9-b1`, or `a0` for the alditol); the glycan is still returned, as the warning only asks to re-check the input ()
 
 ##### Fixed 🐛
 - `linearcode_to_iupac`, and with it `canonicalize_iupac`, reads LinearCode residues better now ()

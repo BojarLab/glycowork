@@ -2991,6 +2991,20 @@ def test_check_nomenclature():
     assert check_nomenclature("Gal(b1-4)GlcNAc") is None
 
 
+def test_linkage_position_out_of_range_warns():
+    # A position past the last carbon of its residue is almost always a typo, and was written out as-is (WURCS 'a9-b1', or 'a0' for an alditol)
+    for glycan, convert in [('Gal(b1-9)Man', canonicalize_iupac), ('Gal(b1-9)Glc', glycan_to_wurcs), ('Gal(b1-9)Glc', glycan_to_glycoct),
+                            ('Gal(b1-6)Ara-ol', glycan_to_wurcs), ('Gal(b1-6)Xyl', canonicalize_iupac), ('Gal(b7-4)GlcNAc', canonicalize_iupac)]:
+        with pytest.warns(UserWarning, match = "only has positions"):
+            convert(glycan)
+    # Every position that exists stays silent: C9 of a sialic acid, C11 at the glycolyl group of Neu5Gc, C7 of a heptose, and residues without a defined skeleton
+    for glycan in ['Neu5Ac(a2-9)Neu5Ac', 'Neu5Gc(a2-11)Neu5Gc(a2-6)Glc', 'Glc(a1-7)LDManHep', 'Gal(b1-5)Ara-ol', 'Hex(?1-6)HexNAc', 'Gal(b1-?)GlcNAc']:
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            canonicalize_iupac(glycan)
+            glycan_to_wurcs(glycan)
+
+
 def test_IUPAC_to_SMILES():
     # Test basic conversion
     glycans = ["Gal(b1-4)GlcNAc"]

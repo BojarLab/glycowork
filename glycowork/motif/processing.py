@@ -1171,6 +1171,7 @@ def glycan_to_glycoct(glycan: str # Glycan in IUPAC-condensed format
     from glycowork.motif.graph import glycan_to_nxGraph
     if '{' in glycan or glycan.startswith('['):
         raise ValueError(f"'{glycan}' has floating parts or is a repeating unit, which glycan_to_glycoct does not write.")
+    _check_linkage_positions(glycan)
     graph = glycan_to_nxGraph(glycan)
     labels = dict(graph.nodes(data = 'string_labels'))
     res, lin, ids = [], [], {}
@@ -1486,6 +1487,7 @@ def glycan_to_wurcs(glycan: str # Glycan in IUPAC-condensed format
     from glycowork.motif.smiles import _split_token, ENANTIOMER, SKELETONS, GlycanSMILESError
     if '{' in glycan or glycan.startswith('['):
         raise ValueError(f"'{glycan}' has floating parts or is a repeating unit, which glycan_to_wurcs does not write.")
+    _check_linkage_positions(glycan)
     default_dl = lambda skeleton: ENANTIOMER.get(skeleton) or ENANTIOMER.get(skeleton.removesuffix('f'), 'D')
     if not _WURCS_SKELETONS:  # each skeleton's backbone, by majority over the wurcs_tokens.json entries built on it, its own unmodified entry first; relative (3/4) or unknown configurations and ring sizes are left out
         votes, bare = Counter(), set()
@@ -2395,6 +2397,39 @@ def check_nomenclature(glycan: str # Glycan string to check
             raise ValueError(f"Each alternative of an anchored floating bit needs exactly one '^': {bit}")
 
 
+@lru_cache(maxsize = 4096)
+def _last_carbon(residue: str # Monosaccharide token, such as 'GlcNAc6S', 'Neu5Gc' or 'Ara-ol'
+                 ) -> int | None: # Highest position a linkage can use, or None if the residue has no defined skeleton
+    "Number of carbons in a residue's backbone, plus the two of an N-glycolyl group, whose O-11 links oligo-Neu5Gc"
+    from glycowork.motif.smiles import _split_token, GlycanSMILESError
+    try:
+        skeleton, mods, _, form, _ = _split_token(residue)
+        return len(_wurcs_backbone(skeleton, form = form)[0]) + (2 if any(m.endswith('Gc') for _, m in mods) else 0)
+    except (GlycanSMILESError, ValueError, KeyError):  # wildcards (Sia, HexN), cyclitols (Ins), and anything else without a plain backbone
+        return None
+
+
+def _check_linkage_positions(glycan: str # Glycan in IUPAC-condensed format
+                            ) -> None: # Warns for each linkage position its residue does not have
+    "Warns if a linkage uses a position past the last carbon of its residue, such as Gal(b1-9)Glc, which is most likely a typo in the input"
+    from glycowork.motif.graph import _glycan_graph
+    try:
+        graph = _glycan_graph.__wrapped__(glycan)  # unwrapped, as rescuing a glycan would canonicalize it again, and without networkx, which canonicalize_iupac does not load
+    except Exception:  # whatever cannot become a graph is reported by the function that needs one
+        return
+    labels = {node: attrs['string_labels'] for node, attrs in graph.nodes.items()}
+    for node, label in labels.items():
+        if not (link := re.fullmatch(r'[ab?]?(\d+|\?)-([\d?/]+)', label)):
+            continue
+        for positions, residues in ((link.group(1), graph.succ[node]), (link.group(2), graph.pred[node])):
+            for residue in residues:
+                last = _last_carbon(labels[residue])
+                for p in positions.split('/'):
+                    if p.isdigit() and last and not 1 <= int(p) <= last:
+                        warnings.warn(f"Linkage ({label}) in '{glycan}' uses position {p} of {labels[residue]}, which only has positions 1 to {last}; "
+                                      "there may be a typo or an error, please re-check the input.", stacklevel = 3)
+
+
 def sanitize_iupac(glycan: str # Glycan string to check
                    ) -> str: # Sanitized glycan string
     """Sanitize IUPAC glycan sequence by identifying and correcting chemical impossibilities."""
@@ -2849,6 +2884,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
         glycan = sorted_floating_bits + glycan[glycan.rfind('}') + 1:]
     glycan = re.sub(r'[A-Z][A-Za-z0-9]*(?:/[A-Z][A-Za-z0-9]*)+', lambda m: '/'.join(sorted(m.group().split('/'))),
                     glycan)
+    _check_linkage_positions(glycan)
     return glycan
 
 
