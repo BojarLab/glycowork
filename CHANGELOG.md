@@ -14,6 +14,7 @@
 ##### Changed 🔄
 
 ##### Fixed 🐛
+- `canonicalize_iupac` raises a ValueError for unpaired parentheses (`Gal(b1-3`, a stray `)`), as it does for unpaired brackets, where it returned such a glycan unchanged ()
 - `glycoworkbench_to_iupac`, and with it `canonicalize_iupac`, reads alternative positions (`--3/6a2D-NeuAc`), unknown anomeric carbons (`--4b?D-GalA`), GlycoWorkbench's residue names (KDO, KDN, dTal, Hept, Bac, BacNAc, 4uHexA, MeH), and its Me, Ac, NAc, Pyr, PC, PEtn, and PPEtn substituents into glycowork's names (`Neu5Ac9Ac`, `FucNAc`, `L-4dThrHexA4en2S`), where it crashed or kept them as residues of their own, and no longer leaves placeholder residues where a repeat closes (73fd72e)
 - `canonicalize_iupac` raises a ValueError naming the cleavage marker for GlycoWorkbench fragments (`/#bcleavage`, `/#ycleavage`), instead of an IndexError or a residue called `/#ycleavage` (73fd72e)
 - `canonicalize_composition` reads "Phosphate", "Sulfate", and "Sulphate" as P and S, which it kept as keys of their own (or rejected), so that such compositions in a glycan list matched no glycan (d564b34)
@@ -29,10 +30,16 @@
 
 #### draw
 ##### Fixed 🐛
+- `plot_glycans_excel` writes its header row bold, framed, and centered under pandas 3 too, which writes the headers of `to_excel` plain ()
 - `GlycoDraw`'s sticker and shadow SVGs (`as_standalone_svg`, `save_svg`, `as_markdown`, and `.svg` files with `sticker` or `shadow`) are valid XML again, so browsers draw them: since `glycorender` 0.6.0 their root carried `role="img"` twice (d564b34)
+
+#### analysis
+##### Fixed 🐛
+- `get_volcano` keeps the figure's editable source in the files it saves under pandas 3 too, where it left it out with a warning, as the labels were a pandas StringArray ()
+- The 'Explained by' column of `get_differential_expression`, `get_glycanova`, and `get_pvals_motifs` orders contexts whose shifts are equal but for float noise as they come, the same on every numpy and scipy release ()
 
 ### glycan_data
 #### loader
 ##### Added ✨
-- Added new curated N-glycoproteomics datasets of four CPTAC tumor cohorts, quantified per TMT sample by Glycoprotein-Notebook: `human_kidney_ccrcc_N_PMID41093273` (103 clear cell renal cell carcinomas, 80 normal adjacent tissues), `human_pancreas_pdac_N_PMID41093273` (105 pancreatic ductal adenocarcinomas, 67 normal adjacent tissues, 8 normal ducts), `human_endometrium_ucec_N_PMID41093273` (138 endometrial carcinomas, 20 normal endometria), and `human_ovary_hgsc_N_PMID41093273` (83 high-grade serous ovarian carcinomas, 23 fallopian tubes) ()
-- Large datasets live on HuggingFace (`DBojar/glycowork_datasets`, pinned to one commit): the dataset loaders list them like any other, fetch them on first use with the standard library alone, verify them against their SHA-256, and keep them in `~/.cache/glycowork` (or `GLYCOWORK_CACHE`), so the package stays small and gains no dependency ()
+- Added new curated N-glycoproteomics datasets of four CPTAC tumor cohorts, quantified per TMT sample by Glycoprotein-Notebook: `human_kidney_ccrcc_N_PMID41093273` (103 clear cell renal cell carcinomas, 80 normal adjacent tissues), `human_pancreas_pdac_N_PMID41093273` (105 pancreatic ductal adenocarcinomas, 67 normal adjacent tissues, 8 normal ducts), `human_endometrium_ucec_N_PMID41093273` (138 endometrial carcinomas, 20 normal endometria), and `human_ovary_hgsc_N_PMID41093273` (83 high-grade serous ovarian carcinomas, 23 fallopian tubes) (ca5c893)
+- Large datasets live on HuggingFace (`DBojar/glycowork_datasets`, pinned to one commit): the dataset loaders list them like any other, fetch them on first use with the standard library alone, verify them against their SHA-256, and keep them in `~/.cache/glycowork` (or `GLYCOWORK_CACHE`), so the package stays small and gains no dependency (ca5c893)

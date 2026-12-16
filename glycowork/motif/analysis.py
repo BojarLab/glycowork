@@ -304,7 +304,7 @@ def _explained_by(names: list[str],  # The parent's contexts: the children cover
                   signed: bool = True  # Whether shift has a direction (second group minus first) or is the spread of the group means
                   ) -> str:  # Comma-separated contexts with their share change, plus a count of any not named
     "Names the contexts whose share of the parent moved furthest, since an exhaustive feature set gives broad parents hundreds of them; with two groups, the shifts of all contexts sum to zero where atoms split the parent"
-    shown = np.argsort(-np.abs(np.nan_to_num(shift)), kind = 'stable')
+    shown = np.argsort(-np.round(np.abs(np.nan_to_num(shift)), 9), kind = 'stable')  # (shifts equal but for float noise keep their order)
     n = len(shown) if top is None else top
     labels = [names[i] if not np.isfinite(shift[i]) else f'{names[i]} ({shift[i]:+.1f} pp)' if signed else f'{names[i]} ({shift[i]:.1f} pp)' for i in shown[:n]]
     return ', '.join(labels + ([f'+{len(shown) - n} more'] if len(shown) > n else []))
@@ -1410,7 +1410,7 @@ def get_volcano(
     x = df_res[x_metric].values
     y = df_res['log_p'].values
     if df_res.index.name == "Glycan": df_res.reset_index(inplace = True)
-    labels = df_res['Glycan'].values if 'Glycan' in df_res.columns else df_res['Glycosite'].values
+    labels = df_res['Glycan'].to_numpy() if 'Glycan' in df_res.columns else df_res['Glycosite'].to_numpy()
     # set y_thresh based on sample size via Bayesian-Adaptive Alpha Adjustment
     if y_thresh is None:
         y_thresh = get_alphaN(n) if n else df_res.attrs.get('alpha', 0.05)

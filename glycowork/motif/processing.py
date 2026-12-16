@@ -2650,6 +2650,8 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     glycan = re.sub(r"(?<=[\)\]\d])\/([A-Z])", r"\1", glycan)  # Strip out any remaining / from internal repeats
     if glycan.count('[') != glycan.count(']'):  # before the graph round trip, which drops a stray bracket and returns a valid glycan of the wrong topology
         raise ValueError(f"Mismatching brackets in formatted glycan string: {glycan}")
+    if glycan.count('(') != glycan.count(')'):  # a linkage left open ('Gal(b1-3') or a stray ')' passed through unchanged, into tables, exports, and annotations
+        raise ValueError(f"Mismatching parentheses in formatted glycan string: {glycan}")
     # Canonicalize branch ordering
     if '[' in glycan and not glycan.startswith('[') and ']' in glycan and not repeat:
         from glycowork.motif.graph import _glycan_graph, graph_to_string

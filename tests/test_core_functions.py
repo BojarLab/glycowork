@@ -615,7 +615,8 @@ def test_canonicalize_iupac():
     assert canonicalize_iupac("A2G2S(3,8)2") == "Neu5Ac(a2-8)Neu5Ac(a2-3)Gal(b1-3/4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-3/4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
     assert canonicalize_iupac("A2BG1S(3,6,8)3") == "Neu5Ac(a2-8)Neu5Ac(a2-3)Gal(b1-3/4)GlcNAc(b1-2)Man(a1-3/6)[Neu5Ac(a2-6)GlcNAc(b1-2)Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
     assert canonicalize_iupac("A2G2S(Ac)2") == "Neu5AcOAc(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2)Man(a1-3)[Neu5AcOAc(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
-    assert canonicalize_iupac('M12d21)XYZ') == 'M12d21)XYZ'
+    with pytest.raises(ValueError, match = "Mismatching parentheses"):  # no Oxford name (no Man12), and no glycan with a stray ')'
+        canonicalize_iupac('M12d21)XYZ')
     assert canonicalize_iupac('Man9GlcNAc2') == "Man(a1-2)Man(a1-2)Man(a1-3)[Man(a1-2)Man(a1-3)[Man(a1-2)Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
     assert canonicalize_iupac('D0H0') == 'L-4dThrHexA4en(?1-?)GlcN'
     assert canonicalize_iupac('D2S9') == 'L-4dThrHexA4en2S(?1-?)GlcNS3S6S'
@@ -1136,6 +1137,9 @@ LIN
         canonicalize_iupac("Fuc(a1-3)[Gal(b1-4)Glc-ol")
     for stray in ["Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc", "Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)[GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"]:  # the graph round trip dropped the stray ']' (wrong topology) or raised IndexError on the extra '['
         with pytest.raises(ValueError, match = "Mismatching brackets in formatted glycan string"):
+            canonicalize_iupac(stray)
+    for stray in ["Gal(b1-3", "Gal(b1-3)GalNAc)", "Galb1-3)GalNAc"]:
+        with pytest.raises(ValueError, match = "Mismatching parentheses in formatted glycan string"):
             canonicalize_iupac(stray)
     with pytest.raises(ValueError):  # empty cells/NaN have to be filtered out first
         canonicalize_iupac("")
@@ -5716,6 +5720,7 @@ def test_plot_glycans_excel(tmp_path):
     # This assumes the image is inserted in the third column and second row
     cell = sheet.cell(row=2, column=3)
     assert cell.value is None, "Expected an image to be inserted into the Excel sheet."
+    assert all(c.font.b and c.border.bottom.style == 'thin' and c.alignment.horizontal == 'center' for c in sheet[1])  # the header row as pandas 2 styled it, on pandas 3 too
     # Test with different scaling
     plot_glycans_excel(df, str(test_dir), scaling_factor=0.5)
     # Test with compact mode
