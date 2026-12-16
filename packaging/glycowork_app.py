@@ -30,7 +30,8 @@ import viscose as vc
 from viscose.qt import ChartView, FigureBuilder, Toolbar
 
 INK, MUTED, ACCENT, ACCENT_DARK, ACCENT_LIGHT, WASH, UP, DOWN = '#1d2733', '#7a8696', '#2b5ea7', '#1f4a87', '#dce7f6', '#f3f6fa', '#c84b55', '#2d6a9f'
-GROUP_COLORS = ['#2d6a9f', '#c84b55', '#3a8d5c', '#d08a2e', '#7b5aa6', '#4a9fb5', '#a35d7a', '#7f8c3a']
+# Groups take the colors glycowork's figures give them, Aura's (motif/draw.py's default palette) in viscose's order for categories
+GROUP_PALETTE = 'aura'
 EXAMPLE_GLYCAN = 'Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-2)Man(a1-3)[Neu5Gc(a2-6)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc'
 EXAMPLE_DATASET = 'glycomics_human_colorectal_N_PMID26085185'
 EMBLEM = 'Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc'
@@ -1398,11 +1399,12 @@ class AnalyzeTab(QWidget):
         self.assignment = {s: g for s, g in assignment.items() if g}
         self.order = [g for g in dict.fromkeys(list(order) + list(self.assignment.values())) if g in self.assignment.values()]
         self.samples.blockSignals(True)
+        colors = vc.get_palette(default = GROUP_PALETTE).contrast(len(self.order))
         for i in range(self.samples.topLevelItemCount()):
             item = self.samples.topLevelItem(i)
             group = self.assignment.get(item.text(0), '')
             item.setText(1, group)
-            item.setIcon(1, _dot(GROUP_COLORS[self.order.index(group) % len(GROUP_COLORS)]) if group else QIcon())
+            item.setIcon(1, _dot(QColor.fromRgbF(*colors[self.order.index(group)])) if group else QIcon())
         self.samples.blockSignals(False)
         self.samples.resizeColumnToContents(0)
         counts = {g: list(self.assignment.values()).count(g) for g in self.order}
@@ -1424,8 +1426,8 @@ class AnalyzeTab(QWidget):
         if not selected:
             menu.addAction('Select samples first').setEnabled(False)
             return menu
-        for n, group in enumerate(self.order):
-            menu.addAction(_dot(GROUP_COLORS[n % len(GROUP_COLORS)]), group, lambda g = group: self.set_group(selected, g))
+        for group, color in zip(self.order, vc.get_palette(default = GROUP_PALETTE).contrast(len(self.order))):
+            menu.addAction(_dot(QColor.fromRgbF(*color)), group, lambda g = group: self.set_group(selected, g))
         menu.addAction('New group…', lambda: self.new_group(selected))
         menu.addSeparator()
         menu.addAction('No group (leave out)', lambda: self.set_group(selected, ''))
