@@ -1665,7 +1665,7 @@ def get_possible_topologies(
     glycan:str | GlycanGraph | nx.DiGraph, # Glycan with floating substituent
     exhaustive:bool=False, # Whether to allow additions at internal positions
     allowed_disaccharides:set[str] | None=None, # Permitted disaccharides when creating possible glycans
-    modification_map:dict[str, set[str]]={'6S': {'Gal', 'GlcNAc'}, '3S': {'Gal'}, '4S': {'GalNAc'}, 'OS': {'GlcNAc', 'Gal', 'GalNAc'}}, # Maps modifications to valid attachments
+    modification_map:dict[str, set[str]]={'6S': {'Gal', 'GlcNAc'}, '3S': {'Gal'}, '4S': {'GalNAc'}, 'OS': {'GalNAc', 'Gal', 'GlcNAc'}}, # Maps modifications to valid attachments
     return_graphs:bool=False, # Whether to return glycan graphs (otherwise return converted strings)
 )->list[str | nx.DiGraph]: # List of possible topology strings or graphs
 ```
@@ -2110,7 +2110,7 @@ csdb_to_iupac("aLFucp(1-3)[Ac(1-5)aXNeup(2-3)bDGalp(1-4),Ac(1-2)]?DGlcpN")
 ``` python
 def get_possible_linkages(
     wildcard:str, # Pattern to match, ? can be wildcard
-    linkage_list:list[str]={'b1-2', 'b2-4', '?2-?', 'a1-8', 'a1-?', 'a1-5', 'b1-7', '?2-6', 'a2-7', 'b2-7', 'a2-9', '?1-3', 'a2-2', 'a2-11', 'b2-6', 'a1-4', '?2-3', 'a2-?', 'a1-11', '?1-?', 'b1-8', 'b2-1', 'b1-5', 'b1-1', 'a2-5', '?2-8', 'b1-?', 'a1-1', 'b2-2', '1-6', 'a1-2', 'b1-9', '1-4', '?1-6', 'a1-3', 'a1-6', 'b2-3', '?1-2', 'a2-1', 'a1-7', 'a2-8', 'b1-4', 'b1-3', 'b2-8', 'a2-4', '?1-4', 'a2-3', 'a2-6', 'a1-9', 'b2-5', 'b1-6'}, # List of linkages to search
+    linkage_list:list[str]={'b1-5', 'a2-6', 'a1-4', '?1-3', '?1-6', 'a2-11', 'b2-1', 'a2-?', 'b1-7', 'a1-8', 'b2-7', 'b1-3', 'b2-5', 'b1-9', '?2-3', '?2-8', 'b1-1', 'a2-7', 'a2-3', 'a2-2', 'a1-?', '?1-?', 'b2-2', 'a1-7', 'b2-4', 'a1-5', 'b2-6', 'a1-11', '1-4', 'a1-6', 'a2-1', '?1-2', 'a2-5', '1-6', 'b1-2', '?1-4', 'a1-3', 'b1-4', 'a1-9', 'a2-4', 'b1-8', 'a1-2', 'b1-6', 'a2-9', 'b1-?', 'b2-3', '?2-?', 'a2-8', '?2-6', 'a1-1', 'b2-8'}, # List of linkages to search
 )->frozenset[str]: # Matching linkages
 ```
 
