@@ -2587,6 +2587,15 @@ def test_wurcs_to_iupac():
         wurcs_to_iupac("WURCS=2.0/2,2,2/[a2122h-1b_1-5][a2112h-1b_1-5]/1-2/a4-b1_a?|b?}*OCCCCCCCC")
 
 
+def test_wurcs_l_arabinitol_round_trip():
+    # glycan_to_wurcs numbers L-arabinitol from C5 (h221h), so wurcs_to_iupac has to number it back from C1 to keep the name Ara-ol
+    assert glycan_to_wurcs("Man(b1-5)Ara-ol") == "WURCS=2.0/2,2,1/[h221h][a1122h-1b_1-5]/1-2/a1-b1"
+    for glycan in ["Man(b1-5)Ara-ol", "Rha(a1-2)Ara-ol", "Man4Ac6Ac(b1-5)Ara-ol", "Gal(b1-3)Ara-ol", "Gal(b1-1)Ara-ol"]:
+        assert canonicalize_iupac(glycan_to_wurcs(glycan)) == glycan
+    assert wurcs_to_iupac("WURCS=2.0/3,3,2/[a2112h-1x_1-5][h221h][a2112h-1b_1-5]/1-2-3/a1-b5_b1-c1") == "Gal(b1-5)Ara-ol(1-1)Gal"  # both ends of the chain
+    assert canonicalize_iupac(glycan_to_wurcs("Man(b1-5)D-Ara-ol")) == "Man(b1-5)D-Ara-ol"  # D-arabinitol keeps its numbering
+
+
 def test_oxford_to_iupac():
     # Test basic N-glycan
     assert "GlcNAc" in oxford_to_iupac("M3")

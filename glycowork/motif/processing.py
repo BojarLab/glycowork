@@ -125,6 +125,7 @@ _WURCS_MOD = {'Br': 'Br', 'C': 'CMe', 'Cl': 'Cl', 'F': 'F', 'I': 'I', 'N': 'N', 
 _WURCS_MODSPLIT = re.compile(r'_(?=(?:\?|\d+(?:\|\d+)*)\*)')
 _WURCS_SIA_N = {'N': 'Neu', 'NCC/3=O': 'Neu5Ac', 'NCCO/3=O': 'Neu5Gc'}
 _WURCS_HLOSE = str.maketrans('5678', '1234')
+_WURCS_FROM_C5 = {'h221h': 'h211h'}  # alditols that WURCS numbers from C5, where its backbone score is lower, but whose glycowork name numbers them from C1: L-Ara-ol
 _WURCS_MAPS = {'Ac': 'OCC/3=O', 'Me': 'OC', 'Et': 'OC/2C', 'S': 'OSO/3=O/3=O', 'P': 'OPO/3O/3=O', 'PEtN': 'OP^XOCCN/3O/3=O', 'PCho': 'OP^XOCCNC/7C/7C/3O/3=O',
                'PP': 'OP^XOPO/5O/5=O/3O/3=O', 'PPEtN': 'OP^XOP^XOCCN/5O/5=O/3O/3=O', 'Gc': 'OCCO/3=O', 'Fo': 'OC=O', 'N': 'N', 'NAc': 'NCC/3=O', 'NGc': 'NCCO/3=O',
                'NS': 'NSO/3=O/3=O', 'NMe': 'NC', 'NFo': 'NC=O', 'NAm': 'NCN/3=N', 'F': 'F', 'Cl': 'Cl', 'Br': 'Br', 'I': 'I', 'SH': 'S', 'Lac': 'OC^RCO/4=O/3C'}  # glycowork modification: the MAP GlyTouCan writes for it in place of the hydroxyl
@@ -1173,10 +1174,35 @@ def _wurcs_id(i: int # 1-based residue index
     return (_wurcs_id((i - 1) // 52) if i > 52 else '') + 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'[(i - 1) % 52]
 
 
+def _wurcs_renumber_alditols(wurcs: str # Glycan in WURCS format, without its 'WURCS=2.0/' header
+                             ) -> str: # The same glycan, with every alditol in _WURCS_FROM_C5 numbered from C1
+    "Number an alditol that WURCS numbers from C5 from C1 again, in its backbone, substituents, and linkages, so its positions match its glycowork name"
+    res_start, res_end = wurcs.index('['), wurcs.rindex(']') + 1
+    tokens = wurcs[res_start:res_end].strip('[]').split('][')
+    lengths = {i + 1: len(head) for i, token in enumerate(tokens) if (head := token.partition('_')[0]) in _WURCS_FROM_C5}
+    if not lengths:
+        return wurcs
+
+    def renumber(text, n):  # positions come before the '*' of a substituent, the MAP after it has none
+        positions, star, chem = text.partition('*')
+        return re.sub(r'\d+', lambda m: str(n + 1 - int(m[0])), positions) + star + chem
+
+    tokens = ['_'.join([_WURCS_FROM_C5[head]] + [renumber(part, lengths[i + 1]) for part in parts]) if i + 1 in lengths else token
+              for i, (token, (head, *parts)) in enumerate((token, token.split('_')) for token in tokens)]
+    connectivity, _, topology = wurcs[res_end + 1:].partition('/')
+    flipped = {_wurcs_id(i + 1): lengths[int(num)] for i, num in enumerate(connectivity.split('-')) if num.isdigit() and int(num) in lengths}
+
+    def relink(link):  # only the carbons of the renumbered residues change, as in a1-b5 for a = L-Ara-ol
+        positions, star, chem = link.partition('*')
+        return re.sub(r'([a-zA-Z]+)(\d+)', lambda m: m[1] + str(flipped[m[1]] + 1 - int(m[2])) if m[1] in flipped else m[0], positions) + star + chem
+
+    return wurcs[:res_start] + '[' + ']['.join(tokens) + ']/' + connectivity + '/' + '_'.join(relink(link) for link in topology.split('_'))
+
+
 def wurcs_to_iupac(wurcs: str # Glycan in WURCS format
                    ) -> str: # Basic IUPAC-condensed format
     "Convert glycan from WURCS to barebones IUPAC-condensed format"
-    wurcs = wurcs[wurcs.index('/') + 1:]
+    wurcs = _wurcs_renumber_alditols(wurcs[wurcs.index('/') + 1:])
     pattern = r'(?<![a-zA-Z\d|])([a-zA-Z]+)\d(?:\|\1\d)+\}?(?!\|)|(?<![a-zA-Z\d|])[a-zA-Z]+(\d)(?:\|[a-zA-Z]+\2)+\}?(?!\|)'  # whole alternative groups only, so d4|d6|g4|g6 is not read as d4|d6; residues past the 52nd are aa, ab, ...; a group can follow '_' (a?|b?}*OCC/3=O), where \b fails
     additional_pattern = r'(?<![a-zA-Z\d|])[a-zA-Z]+[\d?](?:\|[a-zA-Z]+[\d?])+\}?'  # alternatives across residues and positions (d4|d6|g4|g6) leave the part floating
 
