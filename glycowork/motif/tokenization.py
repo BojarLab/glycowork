@@ -71,7 +71,7 @@ AMINO_ACID_FORMULAS = {'G': 'C2H3NO', 'A': 'C3H5NO', 'S': 'C3H5NO2', 'P': 'C5H7N
 _PEPTIDE = re.compile(r'(?:[A-Z](?:\[[+-][^\[\]]+\])*)+')  # one-letter peptide with signed mass or formula deltas after residues, e.g., 'NC[+C2H3NO]SK', 'M[+15.9949]NGTK' (named modifications are written as their deltas first)
 PEPTIDE_MODIFICATIONS = {'Carbamidomethyl': '+C2H3NO', 'Propionamide': '+C3H5NO', 'Oxidation': '+O', 'Deamidated': '+O-HN', 'Amidated': '+HN-O', 'Acetyl': '+C2H2O', 'Phospho': '+HPO3',
                          'Methyl': '+CH2', 'Dimethyl': '+C2H4', 'Carbamyl': '+CHNO', 'Guanidinyl': '+CH2N2', 'Gln->pyro-Glu': '-NH3', 'Glu->pyro-Glu': '-H2O', 'Ammonia-loss': '-NH3',
-                         'Pyro-carbamidomethyl': '+C2O', 'AEBS': '+C8H9NO2S',
+                         'Pyro-carbamidomethyl': '+C2O', 'AEBS': '+C8H9NO2S', 'Dioxidation': '+O2',
                          'TMT': '+224.152478', 'TMT2plex': '+225.155833', 'TMT6plex': '+229.162932', 'TMTpro': '+304.207146', 'iTRAQ4plex': '+144.102063', 'iTRAQ8plex': '+304.20536',
                          'Dimethyl:2H(4)': '+32.056407', 'Dimethyl:2H(4)13C(2)': '+34.063117', 'Dimethyl:2H(6)13C(2)': '+36.07567',
                          'Diethyl': '+C4H8', 'Diethyl:13C(4)': '+60.076021'}  # Unimod (PSI-MS) names of peptide modifications, as written in brackets after a residue ('NC[Carbamidomethyl]SK'), with their signed formula deltas; isotope-coded tags (TMT, iTRAQ, the deuterated and 13C dimethyl labels of stable-isotope dimethyl labeling, and diethyl labeling's 13C4 label, which Unimod does not list and which is named here after its pattern) as masses, which have no formula
@@ -615,6 +615,9 @@ def glycan_to_composition(glycan: str, # Glycan in IUPAC-condensed format
     glycan = _DEHYDRATED.sub(dehydrate, glycan)
     # an alditol of a lib residue (GalNAc-ol, the reduced end of most O-glycans, is not in lib) has the residue's composition
     letters = [k[:-3] if k.endswith('-ol') and k not in stem_libr and k[:-3] in stem_libr else k for k in min_process_glycans([glycan])[0]]
+    # a generic residue lib lacks whose substituents are all counted below (HexNAc6PCho, HexNAc6S, Hex6P: lib holds few modified generic residues) has its core's composition; other spellings (Neu5,9Ac2) go to the rescue of their decorator
+    if extra := {k: get_core(k) for k in letters if '/' not in k and k not in stem_libr and not IS_LINKAGE(k) and get_core(k) in ('Hex', 'HexNAc', 'HexN', 'HexA', 'dHex', 'Pen') and not _COUNTED_MODS.sub('', get_modification(k))}:
+        stem_libr = {**stem_libr, **extra}
     if unknown := [k for k in letters if '/' not in k and k not in stem_libr and not IS_LINKAGE(k)]:  # a linkage needs no core, and canonicalize_iupac writes ones lib may lack (Kdo(?2-4), Glc(?1-1))
         raise ValueError(f"Cannot map the glycoletter(s) {unknown} of glycan '{glycan}' onto a core monosaccharide; " + (
             f"'{glycan}' is a composition, which canonicalize_composition reads and composition_to_mass weighs." if is_composition(glycan) else

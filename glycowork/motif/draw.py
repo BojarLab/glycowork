@@ -179,7 +179,7 @@ def _flatten_text_paths(
 
     # glycorender draws #000000 as charcoal, so nothing in a GlycoDraw figure is ever pure black; the SVG must match
     return _SVG_TEXT_PATH.sub(_place, data).replace('<text ',
-                                                    "<text font-family=\"'Century Gothic', Comfortaa, sans-serif\" ").replace(
+                                                    "<text font-family=\"'Century Gothic', Pyranova, sans-serif\" ").replace(
         '"#000000"', '"#1C1917"')
 
 
@@ -1504,7 +1504,11 @@ class GlycanDrawing:
         if self.shadow or self.sticker:
             from glycorender.render import pdf_to_svg_bytes
             data = pdf_to_svg_bytes(data, shadow = self.shadow, sticker = self.sticker)
-            data = data.replace('<svg ', f'<svg aria-label="{self.alt_text}" role="img" ', 1) if self.alt_text else data
+            if self.alt_text:
+                # glycorender gives the root its role itself, and an attribute named twice is invalid XML
+                root = data[data.find('<svg'):data.find('>', data.find('<svg'))]
+                role = '' if ' role=' in root else ' role="img"'
+                data = data.replace('<svg ', f'<svg aria-label="{self.alt_text}"{role} ', 1)
         return _flatten_text_paths(data, turn = 90 if self.vertical else 0)
 
     def save_svg(self, filepath):
@@ -2793,6 +2797,11 @@ def plot_glycans_excel(
     out.parent.mkdir(parents = True, exist_ok = True)
     writer = pd.ExcelWriter(out, engine = "openpyxl")
     df.to_excel(writer, index = False)
+    # (headers bold, framed, and centered, as pandas wrote them before 3.0, which writes them plain)
+    from openpyxl.styles import Alignment, Border, Font, Side
+    side = Side(style = 'thin')
+    for cell in writer.sheets["Sheet1"][1]:
+        cell.font, cell.border, cell.alignment = Font(bold = True), Border(left = side, right = side, top = side, bottom = side), Alignment(horizontal = 'center', vertical = 'top')
     column = df[glycan_col_num] if isinstance(glycan_col_num, str) else df.iloc[:, glycan_col_num]
     try:
         svgs = draw_glycans_in_sheet(writer.sheets["Sheet1"], list(column), image_column_number, scaling_factor = scaling_factor, compact = compact, **kwargs)

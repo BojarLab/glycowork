@@ -26,6 +26,8 @@ try:
                                    QInputDialog, QDockWidget, QProgressBar, QStyledItemDelegate, QStyleOptionViewItem, QStyle, QMenu, QSizePolicy)
 except ImportError as error:
     raise ImportError('The glycowork app needs PySide6: pip install PySide6') from error
+import viscose as vc
+from viscose.qt import ChartView, FigureBuilder, Toolbar
 
 INK, MUTED, ACCENT, ACCENT_DARK, ACCENT_LIGHT, WASH, UP, DOWN = '#1d2733', '#7a8696', '#2b5ea7', '#1f4a87', '#dce7f6', '#f3f6fa', '#c84b55', '#2d6a9f'
 GROUP_COLORS = ['#2d6a9f', '#c84b55', '#3a8d5c', '#d08a2e', '#7b5aa6', '#4a9fb5', '#a35d7a', '#7f8c3a']
@@ -57,7 +59,10 @@ SIGNED = ('Log2FC', 'Effect size', 'Residual effect size', 'meandiff')
 DATA_FILTER = 'Data files (*.csv *.tsv *.txt *.xlsx *.xls *.gwp *.gwa);;All files (*)'
 # glycowork's modules import each other in a cycle, so two threads importing them at once (drawing, sequence facts, dataset list) can deadlock in the import system
 IMPORT_LOCK = threading.Lock()
+# A combo box's list drops down below it with a scrollbar (combobox-popup 0): Fusion opened a long list as a popup as tall as the screen with the current item
+# on the box, which put the first items above the screen's top edge with no scrollbar to reach them
 STYLE = f"""
+QComboBox {{ combobox-popup: 0; }}
 QWidget#panel {{ background: {WASH}; }}
 QLabel[role="heading"] {{ font-weight: 600; color: {INK}; padding-top: 8px; }}
 QLabel[role="hint"] {{ color: {MUTED}; }}
@@ -142,10 +147,7 @@ def _worker_main(jobs, messages):
                         res = analysis.get_differential_expression(sub, group1 = groups[0][1], group2 = groups[1][1], paired = p['paired'], transform = p['transform'],
                                                                    **motif_kw)
                         tables['Differential expression'] = res
-                        # Drawings and labels of more hits than this pile up into an unreadable plot
-                        hits = int(res['significant'].sum()) if 'significant' in res.columns else 0
-                        figures['Volcano'] = ('get_volcano', {'df_res': res, 'annotate_volcano': p['annotate'] and not p['motifs'] and p['kind'] == 'glycomics' and hits <= 15,
-                                                              'label_changed': hits <= 30})
+                        figures['Volcano'] = ('get_volcano', {'df_res': res, 'annotate_volcano': p['annotate'] and not p['motifs'] and p['kind'] == 'glycomics'})
                         figures['MA plot'] = ('get_ma', {'df_res': res})
                     elif a == 'anova':
                         res, posthoc = analysis.get_glycanova(sub, groups = labels, transform = p['transform'], **motif_kw)
@@ -165,10 +167,6 @@ def _worker_main(jobs, messages):
                         tables['PCoA coordinates'] = result.reset_index(names = 'Sample')
                         tables['PCoA coordinates'].attrs = result.attrs
                 messages.put(('result', {'tables': tables, 'figures': out}))
-            elif kind == 'figure':
-                (func, kwargs), path = payload
-                getattr(analysis, func)(**kwargs, filepath = path)
-                messages.put(('saved', path))
         except Exception:
             messages.put(('error', traceback.format_exc()))
 
@@ -713,24 +711,42 @@ class ResultsPanel(QWidget):
 
 
 class FigureView(QWidget):
-    """A figure glycowork saved, scaled to fit; saving it again as SVG or PDF draws it anew in that format"""
+    """A figure glycowork drew, live: viscose lays it out for the view, zooms and pans it with the toolbar, and names the point under the mouse; Edit opens it in viscose's figure
+    editor and shows what comes back (edited), Save writes it as drawn, or as edited, in every format viscose writes, and Compose offers it as a panel of a figure (compose)"""
+    edited = Signal(object)
+    compose = Signal()
 
-    def __init__(self, path, spec, save):
+    def __init__(self, figure, store, status):
         super().__init__()
-        self.picture = Picture(0.5)
-        self.picture.set_image(QImage(path), 'The figure could not be shown')
-        save_button, copy_button = QPushButton('Save figure…'), QPushButton('Copy')
-        save_button.setToolTip('PNG at 300 dpi, or as vector graphics: SVG or PDF')
+        self.view = ChartView()
+        self.view.file = lambda: os.path.join(store.value('folder', os.path.expanduser('~')), 'figure.pdf')
+        self.view.show_figure(figure)
+        self.view.edited.connect(self.edited)
+        toolbar = Toolbar(self.view.canvas)
+        save_button, edit_button, copy_button, compose_button = QPushButton('Save figure…'), QPushButton('Edit figure…'), QPushButton('Copy'), QPushButton('Compose…')
+        save_button.setToolTip('PDF, PNG, SVG (also with the names of points shown on hover), TIFF, EPS, or PowerPoint, as glycowork drew it or as edited')
+        edit_button.setToolTip('Change its text, colors, labels, and palette by pointing, in viscose\'s figure editor')
+        compose_button.setToolTip('Make it a panel of a figure, with other figures of this session, for a journal\'s column, a slide, or a poster')
         row = QHBoxLayout()
+        row.addWidget(toolbar)
         row.addStretch(1)
-        row.addWidget(copy_button)
-        row.addWidget(save_button)
+        for button in (copy_button, compose_button, edit_button, save_button):
+            row.addWidget(button)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
-        layout.addWidget(self.picture, 1)
+        layout.addWidget(self.view, 1)
         layout.addLayout(row)
-        save_button.clicked.connect(lambda: save(spec, path))
-        copy_button.clicked.connect(lambda: QApplication.clipboard().setImage(self.picture.image))
+
+        def save():
+            path = self.view.save()
+            if path:
+                store.setValue('folder', os.path.dirname(path))
+                status.emit(f'Saved {os.path.basename(path)}')
+
+        save_button.clicked.connect(save)
+        edit_button.clicked.connect(self.view.edit_figure)
+        compose_button.clicked.connect(self.compose)
+        copy_button.clicked.connect(lambda: QApplication.clipboard().setImage(QImage.fromData(self.view.finished.to_png(dpi = 300))))
 
 
 class DrawTab(QWidget):
@@ -1117,12 +1133,15 @@ class AnalyzeTab(QWidget):
     busy = Signal(str)
     status = Signal(str)
     datasets_ready = Signal(object)
+    # Every figure of the session by name, as drawn or as edited, and the name of one to make a panel of a figure
+    figures_changed = Signal(object)
+    compose = Signal(str)
 
     def __init__(self, images, runner, store, run_task):
         super().__init__()
         self.images, self.runner, self.store, self.run_task = images, runner, store, run_task
         self.data, self.names, self.assignment, self.order, self.used_groups, self.shown_analysis = None, [], {}, [], [], None
-        self.folder, self.stamp = tempfile.mkdtemp(prefix = 'glycowork-app-'), itertools.count()
+        self.folder, self.stamp, self.figures = tempfile.mkdtemp(prefix = 'glycowork-app-'), itertools.count(), {}
         panel, layout = _panel()
         layout.addWidget(_label('Data'))
         self.open_button, self.datasets = QPushButton('Open file…'), QComboBox()
@@ -1483,8 +1502,6 @@ class AnalyzeTab(QWidget):
             self.status.emit(f'Read {content["name"]}' + (f' with {len(self.order)} sample groups' if self.order else ''))
         elif kind == 'result':
             self.show_results(content)
-        elif kind == 'saved':
-            self.status.emit(f'Saved {os.path.basename(content)}')
 
     def failed(self, text):
         if not self.runner.open_jobs:
@@ -1517,26 +1534,21 @@ class AnalyzeTab(QWidget):
             panel = ResultsPanel(self.images, df, column, ' · '.join(notes), self.run_task, self.store)
             panel.open_glycan.connect(self.open_glycan)
             self.views.addTab(panel, name)
-        for name, (path, spec) in content['figures'].items():
-            self.views.addTab(FigureView(path, spec, self.save_figure), name)
+        # The worker's PNGs carry each figure's source, which viscose opens again as the figure itself; each is offered by name for composing, a name taken
+        # again by a later run counting on
+        dataset = self.data['name'] if self.data else ''
+        for name, (path, _) in content['figures'].items():
+            label = f'{name}, {dataset}' + (f' ({" vs ".join(self.used_groups)})' if len(self.used_groups) == 2 and name in ('Volcano', 'MA plot') else '')
+            label = next(f'{label} {n}' if n > 1 else label for n in itertools.count(1) if (f'{label} {n}' if n > 1 else label) not in self.figures)
+            self.figures[label] = vc.open(path)
+            view = FigureView(self.figures[label], self.store, self.status)
+            view.edited.connect(lambda figure, label = label: (self.figures.__setitem__(label, figure), self.figures_changed.emit(dict(self.figures))))
+            view.compose.connect(lambda label = label: self.compose.emit(label))
+            self.views.addTab(view, name)
+        if content['figures']:
+            self.figures_changed.emit(dict(self.figures))
         self.views.setCurrentIndex(1 if self.views.count() > 1 else 0)
         self.status.emit(f'{self.running} done')
-
-    def save_figure(self, spec, png):
-        path, chosen = QFileDialog.getSaveFileName(self, 'Save figure', os.path.join(self.store.value('folder', os.path.expanduser('~')), 'figure.svg'),
-                                                   'SVG (*.svg);;PDF (*.pdf);;PNG, 300 dpi (*.png)')
-        if not path:
-            return
-        if os.path.splitext(path)[1].lower() not in ('.svg', '.pdf', '.png'):
-            path += '.' + chosen[:3].lower()
-        self.store.setValue('folder', os.path.dirname(path))
-        if path.lower().endswith('.png'):
-            shutil.copyfile(png, path)
-            self.status.emit(f'Saved {os.path.basename(path)}')
-        else:
-            # Vector formats are drawn anew from the same call, in the worker
-            self.runner.submit('figure', (spec, path))
-            self.set_busy(f'Saving {os.path.basename(path)}')
 
 
 class MainWindow(QMainWindow):
@@ -1554,11 +1566,15 @@ class MainWindow(QMainWindow):
         self.draw = DrawTab(self.images, self.store)
         self.sequences = SequencesTab(self.images, self.run_task, self.store)
         self.analyze = AnalyzeTab(self.images, self.runner, self.store, self.run_task)
+        # viscose's figure builder, offering every figure of the session as a panel of one figure laid out for where it is seen
+        self.composer = FigureBuilder()
+        self.composer.file = lambda: os.path.join(self.store.value('folder', os.path.expanduser('~')), 'figure.pdf')
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
         self.tabs.addTab(self.draw, 'Draw')
         self.tabs.addTab(self.sequences, 'Sequences')
         self.tabs.addTab(self.analyze, 'Analyze')
+        self.tabs.addTab(self.composer, 'Compose')
         self.setCentralWidget(self.tabs)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
@@ -1607,6 +1623,8 @@ class MainWindow(QMainWindow):
         for tab in (self.sequences, self.analyze):
             tab.open_glycan.connect(lambda glycan: (self.draw.show_glycan(glycan), self.tabs.setCurrentWidget(self.draw)))
         self.analyze.busy.connect(lambda text: self.set_activity('worker', text))
+        self.analyze.figures_changed.connect(self.composer.set_figures)
+        self.analyze.compose.connect(self.compose)
         self.runner.log.connect(self.append_log)
         self.runner.failed.connect(lambda text: self.append_log(text + '\n'))
         self.runner.ready.connect(lambda: self.activities or self.status_text.setText('Ready'))
@@ -1745,6 +1763,14 @@ class MainWindow(QMainWindow):
                           'glycoproteomics, and lectin array data.</p><p>Thomès L, Burkholz R, Bojar D. Glycowork: A Python package for glycan data science and machine '
                           'learning. <i>Glycobiology</i> 31(10), 1240-1244 (2021).</p><p><a href="https://bojarlab.github.io/glycowork/">bojarlab.github.io/glycowork</a></p>')
 
+    def compose(self, label):
+        # The figure is ticked where it stands among the panels on offer, which a later figure joins last
+        for i in range(self.composer.panels.topLevelItemCount()):
+            item = self.composer.panels.topLevelItem(i)
+            if item.text(0) == label:
+                item.setCheckState(0, Qt.Checked)
+        self.tabs.setCurrentWidget(self.composer)
+
     def closeEvent(self, event):
         if self.runner.open_jobs and QMessageBox.question(self, 'glycowork', 'An analysis is still running. Quit anyway?') != QMessageBox.Yes:
             event.ignore()
@@ -1777,7 +1803,8 @@ def main():
         app.setWindowIcon(QIcon(os.path.join(sys._MEIPASS, 'glycowork.ico')))
     if sys.argv[1:2] == ['--self-test']:
         # For the app build: draws a glycan in this process, then reads a shipped dataset and runs a differential expression with its figures in the worker,
-        # and saves those figures again as SVG and PDF, all without a window; exits with 0 only if every step worked
+        # opens those figures again here, saves them as SVG and PDF, and composes them as one figure for a journal's column, all without a window; exits with 0
+        # only if every step worked
         images, runner, outcome, log, saved = GlycanImages(), Runner(), {}, [], []
         runner.log.connect(log.append)
         runner.failed.connect(lambda text: (log.append(text), app.quit()))
@@ -1790,11 +1817,17 @@ def main():
                                       'groups': [(g, [s for s in contrasts if contrasts[s] == g]) for g in dict.fromkeys(contrasts.values())], 'transform': None,
                                       'annotate': True, 'show_all': False, 'folder': tempfile.mkdtemp(prefix = 'glycowork-self-test-'), 'stamp': 0})
             elif kind == 'result':
-                for path, plot in content['figures'].values():
-                    runner.submit('figure', (plot, os.path.splitext(path)[0] + '.svg'))
-                    runner.submit('figure', (plot, os.path.splitext(path)[0] + '.pdf'))
-            elif kind == 'saved':
-                saved.append(content)
+                try:
+                    figures = [vc.open(path) for path, _ in content['figures'].values()]
+                    for figure, (path, _) in zip(figures, content['figures'].values()):
+                        for suffix in ('.svg', '.pdf'):
+                            figure.save(os.path.splitext(path)[0] + suffix)
+                            saved.append(os.path.splitext(path)[0] + suffix)
+                    path = os.path.join(os.path.dirname(path), 'composed.pdf')
+                    vc.compose([figures], medium = 'nature-2').save(path)
+                    outcome['composed'] = path
+                except Exception:
+                    log.append(traceback.format_exc())
             if not runner.open_jobs:
                 app.quit()
 
@@ -1808,7 +1841,8 @@ def main():
         checks = {'SNFG drawing in the window process': not drawing.isNull(), f'{EXAMPLE_DATASET} read': 'loaded' in outcome,
                   'differential expression': len(result.get('tables', {}).get('Differential expression', [])) > 0,
                   'volcano and MA plot saved': len(result.get('figures', {})) == 2 and all(os.path.getsize(path) > 0 for path, _ in result['figures'].values()),
-                  'volcano and MA plot saved as SVG and PDF': len(saved) == 4 and all(os.path.getsize(path) > 0 for path in saved)}
+                  'volcano and MA plot opened again and saved as SVG and PDF': len(saved) == 4 and all(os.path.getsize(path) > 0 for path in saved),
+                  'volcano and MA plot composed as one figure': 'composed' in outcome and os.path.getsize(outcome['composed']) > 0}
         with open('glycowork_self_test.log', 'w', encoding = 'utf-8') as file:
             file.write(''.join(log) + '\n' + ''.join(f'{name}: {"ok" if ok else "FAILED"}\n' for name, ok in checks.items()))
         sys.exit(0 if all(checks.values()) else 1)

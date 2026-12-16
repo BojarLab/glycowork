@@ -43,7 +43,7 @@ from glycowork.motif.processing import (
     in_lib, get_class, enforce_class, equal_repeats, get_matching_indices, is_composition,
     bracket_removal, check_nomenclature, IUPAC_to_SMILES, get_mono, iupac_to_smiles,
     max_specify_glycan, parse_floating_bit, rescue_compositions, rescue_glycans, split_glycoform_id, glycan_to_oxford,
-    glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf, glycan_to_csdb, csdb_to_iupac
+    glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf, glycan_to_csdb, csdb_to_iupac, glycan_to_glycoworkbench
 )
 from glycowork.motif.smiles import (SKELETONS, ALDITOLS, SUBSTITUENTS, ENANTIOMER, CERAMIDE, GlycanSMILESError,
                                     glycan_to_smiles, glycan_to_molecule, smiles_to_iupac, looks_like_smiles,
@@ -615,7 +615,8 @@ def test_canonicalize_iupac():
     assert canonicalize_iupac("A2G2S(3,8)2") == "Neu5Ac(a2-8)Neu5Ac(a2-3)Gal(b1-3/4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-3/4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
     assert canonicalize_iupac("A2BG1S(3,6,8)3") == "Neu5Ac(a2-8)Neu5Ac(a2-3)Gal(b1-3/4)GlcNAc(b1-2)Man(a1-3/6)[Neu5Ac(a2-6)GlcNAc(b1-2)Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
     assert canonicalize_iupac("A2G2S(Ac)2") == "Neu5AcOAc(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2)Man(a1-3)[Neu5AcOAc(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
-    assert canonicalize_iupac('M12d21)XYZ') == 'M12d21)XYZ'
+    with pytest.raises(ValueError, match = "Mismatching parentheses"):  # no Oxford name (no Man12), and no glycan with a stray ')'
+        canonicalize_iupac('M12d21)XYZ')
     assert canonicalize_iupac('Man9GlcNAc2') == "Man(a1-2)Man(a1-2)Man(a1-3)[Man(a1-2)Man(a1-3)[Man(a1-2)Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
     assert canonicalize_iupac('D0H0') == 'L-4dThrHexA4en(?1-?)GlcN'
     assert canonicalize_iupac('D2S9') == 'L-4dThrHexA4en2S(?1-?)GlcNS3S6S'
@@ -1137,6 +1138,9 @@ LIN
     for stray in ["Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc", "Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)[GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"]:  # the graph round trip dropped the stray ']' (wrong topology) or raised IndexError on the extra '['
         with pytest.raises(ValueError, match = "Mismatching brackets in formatted glycan string"):
             canonicalize_iupac(stray)
+    for stray in ["Gal(b1-3", "Gal(b1-3)GalNAc)", "Galb1-3)GalNAc"]:
+        with pytest.raises(ValueError, match = "Mismatching parentheses in formatted glycan string"):
+            canonicalize_iupac(stray)
     with pytest.raises(ValueError):  # empty cells/NaN have to be filtered out first
         canonicalize_iupac("")
     for comp in ["HexNAc(4)Hex(5)Fuc(1)NeuAc(2)", "Hex(5)HexNAc(4)dHex(1)NeuAc(2)", "{Hex:5; HexNAc:4; NeuAc:2}"]:  # Byonic/MSFragger and GlycReSoft compositions crashed or became '{Hex5}HexNAc4'
@@ -1633,6 +1637,12 @@ def test_glycan_to_composition():
               "Glc(b1-4)Glc1Pam"):
         assert glycan_to_composition(g) == {}
     assert glycan_to_composition("Rhaf(a1-3)Gal1Cer3S") == {'dHex': 1, 'Hex': 1, 'S': 1}
+    # a modified residue lib lacks has its core's composition where every substituent is counted (concatenated phosphorylcholine antennae of insect N-glycans); an uncounted one still raises
+    assert glycan_to_composition("HexNAc6PCho(?1-?)GlcA(?1-?)Fuc(a1-3)GlcNAc6PCho(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc") == {'Hex': 3, 'HexNAc': 4, 'dHex': 2, 'HexA': 1, 'PCho': 2}
+    assert glycan_to_composition("HexNAc6S(b1-4)GlcNAc") == {'HexNAc': 2, 'S': 1}
+    assert glycan_to_composition("Hex6P(a1-2)Man") == {'Hex': 2, 'P': 1}
+    with pytest.raises(ValueError, match = 'Cannot map'):
+        glycan_to_composition("HexNAc6Xyz(b1-4)GlcNAc")
     # counted by linkage, as a linkage-specific sialic acid derivatization tells a2-6 from the lactone-forming a2-3/8/9; an unknown one stays Neu5Ac
     assert glycan_to_composition("Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc", sialic_linkage = True) == {'Hex': 1, 'HexNAc': 1, 'Neu5Ac_a2-3': 1, 'Neu5Ac_a2-6': 1}
     assert glycan_to_composition("Neu5Ac(a2-8)Neu5Gc(a2-3/6)Gal(b1-4)Glc", sialic_linkage = True) == {'Hex': 2, 'Neu5Ac_a2-3': 1, 'Neu5Gc': 1}
@@ -3213,6 +3223,34 @@ def test_dataframe_serializer():
 
 def test_glycan_binding():
     assert len(glycan_binding) > 0
+
+
+def test_remote_dataset(tmp_path, monkeypatch):
+    import hashlib
+    from glycowork.glycan_data import loader as gw_loader
+    # datasets above 5 MB come from HuggingFace on first use; a local folder stands in for the hub
+    hub, cache, name = tmp_path / 'hub', tmp_path / 'cache', 'glycoproteomics_toy_remote_N.csv.xz'
+    hub.mkdir()
+    pd.DataFrame({'ID': ['P01857_180_H5N4F1'], 'tumor_1': [1.5]}).to_csv(hub / name, index = False, compression = 'xz')
+    monkeypatch.setattr(gw_loader, 'HF_DATASETS', hub.as_uri() + '/')
+    monkeypatch.setitem(gw_loader.REMOTE_DATASETS, name, hashlib.sha256((hub / name).read_bytes()).hexdigest())
+    monkeypatch.setenv('GLYCOWORK_CACHE', str(cache))
+    gp = LazyLoader("glycowork", "glycan_data.datasets", prefix = 'glycoproteomics_')
+    assert 'toy_remote_N' in dir(gp) and 'toy_remote_N' not in dir(LazyLoader("glycowork", "glycan_data.datasets"))
+    assert gp.toy_remote_N.shape == (1, 2) and (cache / name).is_file()
+    # a damaged cached copy is fetched again
+    (cache / name).write_bytes(b'damaged')
+    assert LazyLoader("glycowork", "glycan_data.datasets", prefix = 'glycoproteomics_').toy_remote_N.iloc[0, 1] == 1.5
+    # a download that does not match its SHA-256 is rejected and leaves nothing behind
+    (cache / name).unlink()
+    monkeypatch.setitem(gw_loader.REMOTE_DATASETS, name, '0' * 64)
+    with pytest.raises(OSError, match = 'SHA-256'):
+        LazyLoader("glycowork", "glycan_data.datasets", prefix = 'glycoproteomics_').toy_remote_N
+    assert not any(cache.iterdir())
+    # no connection: a clear error, not a FileNotFoundError turned into AttributeError
+    monkeypatch.setattr(gw_loader, 'HF_DATASETS', (tmp_path / 'nowhere').as_uri() + '/')
+    with pytest.raises(OSError, match = 'internet connection'):
+        LazyLoader("glycowork", "glycan_data.datasets", prefix = 'glycoproteomics_').toy_remote_N
 
 
 def test_glycomics_data_loader():
@@ -5546,6 +5584,9 @@ def test_glycodraw():
     GlycoDraw("GlcNAc(b1-4)GlcA", filepath = "test.svg", sticker = True)
     cut_svg = Path("test.svg").read_text(encoding = "utf-8")
     assert 'feDropShadow' in cut_svg and 'aria-label=' in cut_svg  # glycorender route, alt text kept
+    from xml.dom.minidom import parseString
+    parseString(cut_svg.encode('utf-8'))  # well-formed: an attribute named twice on the root made every browser refuse it
+    parseString(GlycoDraw("GlcNAc(b1-4)GlcA", shadow = True, suppress = True).as_standalone_svg().encode('utf-8'))
     GlycoDraw("GlcNAc(b1-4)GlcA", filepath = "test.pdf", sticker = True)
     assert Path("test.pdf").exists()
     GlycoDraw("GlcNAc(b1-4)GlcA", filepath = "test.png", sticker = {'edge': 1.5})
@@ -5573,18 +5614,19 @@ def test_glycodraw():
 
 def test_glycodraw_compositions_and_lists():
     # A composition dict, as glycan_to_composition returns it, goes through canonicalize_composition and draws exactly
-    # like its canonical string
-    comp = {'Hex': 5, 'HexNAc': 4, 'Sulfate': 1}
-    assert canonicalize_composition({**comp, 'dHex': 0}) == comp
+    # like its canonical string; a spelled-out Sulfate is the canonical S
+    assert canonicalize_composition({'Hex': 5, 'HexNAc': 4, 'Sulfate': 1, 'dHex': 0}) == {'Hex': 5, 'HexNAc': 4, 'S': 1}
     lacnac = glycan_to_composition("Neu5Ac(a2-3)Gal6S(b1-4)GlcNAc")
     assert canonicalize_composition(lacnac, as_string = True) == "H1N1A1S1"
     comp = GlycoDraw({'Hex': 5, 'HexNAc': 4, 'Sulfate': 1}, suppress = True)
-    assert comp.as_svg() == GlycoDraw("H5N4Sulfate1", suppress = True).as_svg()
-    assert comp.alt_text == "SNFG composition diagram of H5N4Sulfate1: 5 Hex, 4 HexNAc, 1 Sulfate."
-    # A substituent is spelled out, and its count follows it instead of running into the name
+    assert comp.as_svg() == GlycoDraw("H5N4S1", suppress = True).as_svg()
+    assert comp.alt_text == "SNFG composition diagram of H5N4S1: 5 Hex, 4 HexNAc, 1 S."
+    # A residue without an SNFG symbol is spelled out, and its count follows it instead of running into the name
+    comp = GlycoDraw({'Hex': 5, 'HexNAc': 4, 'HexNAz': 1}, suppress = True)
+    assert comp.as_svg() == GlycoDraw("H5N4HexNAz1", suppress = True).as_svg()
     boxes = {el.escaped_text: _drawn_extent(el, [])[0] for el in comp.drawing_obj.elements[0].children
              if isinstance(el, draw.Text) and el.escaped_text}
-    assert boxes['Sulfate'][2] < boxes['1'][0]
+    assert boxes['HexNAz'][2] < boxes['1'][0]
     # A list is drawn as one grid, compositions included
     grid = GlycoDraw(["Gal(b1-4)GlcNAc", {'Hex': 3, 'HexNAc': 2}], vertical = True, suppress = True)
     assert grid.vertical and grid.alt_text == "SNFG diagrams of 2 glycans: Gal(b1-4)GlcNAc; H3N2."
@@ -5678,6 +5720,7 @@ def test_plot_glycans_excel(tmp_path):
     # This assumes the image is inserted in the third column and second row
     cell = sheet.cell(row=2, column=3)
     assert cell.value is None, "Expected an image to be inserted into the Excel sheet."
+    assert all(c.font.b and c.border.bottom.style == 'thin' and c.alignment.horizontal == 'center' for c in sheet[1])  # the header row as pandas 2 styled it, on pandas 3 too
     # Test with different scaling
     plot_glycans_excel(df, str(test_dir), scaling_factor=0.5)
     # Test with compact mode
@@ -10035,6 +10078,8 @@ def test_read_glycoproteomics_other_engines():
 
 def test_canonicalize_composition_glycomics_formats():
     assert canonicalize_composition('(dHex)1 (Hex)5 (NeuAc)2 (HexNAc)4 ', as_string = True) == 'H5N4F1A2'
+    assert canonicalize_composition('Hex5HexNAc2Phosphate1') == {'Hex': 5, 'HexNAc': 2, 'P': 1}
+    assert canonicalize_composition('Hex4HexNAc2Sulphate1') == canonicalize_composition('Hex4HexNAc2Sulfate1') == {'Hex': 4, 'HexNAc': 2, 'S': 1}
     assert canonicalize_composition('Hex(6)HexNAc(4)NeuAc[+13.0316](2)', as_string = True) == 'H6N4L2'  # a methylamide (SALSA) is a2-3
     assert canonicalize_composition('Hex(5)HexNAc(4)NeuAc[+80.0787](1)NeuAc[+75.0473](1)', as_string = True) == 'H5N4E1L1'  # glycoqueuing's d5-anilide is a2-6, its d0-anilide a2-3 (GQ, d0 on both, names no linkage)
     assert canonicalize_composition('Hex(5)HexNAc(4)NeuAc[+41.0629](1)NeuAc[-0.9840](1)NeuAc[+16.0500](1)', as_string = True) == 'H5N4A1E1L1'  # isopropylamide, amide, an unknown shift
@@ -10210,10 +10255,34 @@ def test_read_abundances_dataset_names():
     assert 'Glycosite' not in get_differential_expression(comps, group1 = igg.group1, group2 = igg.group2, random_state = 42).columns
 
 
-def test_glycoworkbench_sulfates():
+def test_glycoworkbench():
     assert canonicalize_iupac('freeEnd--4b1D-GlcN,p(--4a1D-HexA,p--2S)--NS$MONO,Und,-H,0,freeEnd') == 'D-HexA2S(a1-4)GlcNS'
     assert canonicalize_iupac('freeEnd--4b1D-GlcN,p--NS}--?S$MONO,Und,-H,0,freeEnd') == 'GlcNSOS'
     assert canonicalize_iupac('{OS}GlcNAc') == 'GlcNAcOS'
+    # glycan_to_glycoworkbench writes GlycoWorkbench's own residues and substituents, children in the lexical order of its canonical writer (GWSParser.writeGlycanOrdered)
+    for glycan, gws in [("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc", "freeEnd--??1D-GlcNAc,p(--4b1D-GlcNAc,p--4b1D-Man,p(--3a1D-Man,p)--6a1D-Man,p)--6a1L-Fuc,p$MONO,Und,0,0,freeEnd"),
+                        ("Neu5Ac9Ac(a2-6)Gal(b1-3)GalNAc", "freeEnd--??1D-GalNAc,p--3b1D-Gal,p--6a2D-NeuAc,p--9?1Ac$MONO,Und,0,0,freeEnd"), ("Gal(b1-4)GlcNAc-ol", "redEnd--??1D-GlcNAc,o--4b1D-Gal,p$MONO,Und,0,0,redEnd"),
+                        ("L-4dThrHexA4en2S(a1-4)GlcNS6S", "freeEnd--??1D-GlcN,p((--4a14uHexA,p--2?1S)--6?1S)--N?1S$MONO,Und,0,0,freeEnd"), ("Bac2Ac4Ac(a1-3)FucNAc", "freeEnd--??1L-Fuc,p(--2?1NAc)--3a1D-BacNAc,p$MONO,Und,0,0,freeEnd"),
+                        ("Kdo(a2-4)Kdo", "freeEnd--??2D-KDO,p--4a2D-KDO,p$MONO,Und,0,0,freeEnd"), ("{Neu5Ac(a2-?)}Gal(b1-4)GlcNAc", "freeEnd--??1D-GlcNAc,p--4b1D-Gal,p}--?a2D-NeuAc,p$MONO,Und,0,0,freeEnd"),
+                        ("Neu5Gc(a2-8)Neu5Ac(a2-3/6)Gal", "freeEnd--??1D-Gal,p--3/6a2D-NeuAc,p--8a2D-NeuGc,p$MONO,Und,0,0,freeEnd")]:
+        assert glycan_to_glycoworkbench(glycan) == gws
+        assert canonicalize_iupac(gws) == canonicalize_iupac(glycan)
+    for glycan in ["Neu4Ac5Ac(a2-3)Gal", "IdoA2S(a1-4)GlcN2S6S", "GlcNAcA(b1-3)Gal", "MurNAc(b1-4)GlcNAc", "Glc4Pyr6Pyr(b1-3)Gal", "All(b1-4)D-All", "Hex(?1-?)HexNAc", "Rha(a1-2)[D-Araf(b1-3)]Gal",
+                   "Man6PEtN(a1-2)Man", "GlcOSN(a1-4)GlcA", "QuiNAc4NAc(b1-3)Gal", "Glc6PCho(b1-3)Gal", "Neu5Ac8Me(a2-3)Gal"]:
+        assert canonicalize_iupac(glycan_to_glycoworkbench(glycan)) == canonicalize_iupac(glycan)
+    for glycan, message in [("GlcNAc1P(a1-6)Man", "substituent"), ("Gal(b1-4)Glc1Cer", "substituent"), ("LDManHep(a1-3)Kdo", "not a residue"), ("Glc6N(b1-2)Fruf", "amino group"),
+                            ("Glc2Vac6AcNMe(b1-4)GlcNAc", "not a residue"), ("{Fuc^(a1-3)|Fuc^(a1-6)}GlcNAc(b1-4)GlcNAc", "anchored floating parts"), ("Gal(b1-4)GlcNAc(b1-10)Glc", "not a linkage")]:
+        with pytest.raises(ValueError, match = message):
+            glycan_to_glycoworkbench(glycan)
+    # the reader: alternative positions, unknown anomeric carbons, GlycoWorkbench's names (KDO, Hept, dTal, 4uHexA) and substituents (NAc, PC, PEtn, Pyr), the links that close a repeat, and fragments
+    for gws, glycan in [("freeEnd--??1D-Gal,p--3/6a2D-NeuAc,p--8a2D-NeuGc,p$MONO,perMe,Na,0,freeEnd", "Neu5Gc(a2-8)Neu5Ac(a2-3/6)Gal"), ("freeEnd--??1D-GalA,p--4b?D-GalA,p$MONO,perMe,Na,0,freeEnd", "GalA(b1-4)GalA"),
+                        ("freeEnd--??2D-KDO,p(--4a2D-KDO,p)--5a1L-Hept,p", "Kdo(a2-4)[L-Hep(a1-5)]Kdo"), ("freeEnd--??1D-Glc,p((--3a1D-dTal,p--2?1Ac)--4?1Me)--6a2D-NeuAc,p--9?1Ac", "6dTal2Ac(a1-3)[Neu5Ac9Ac(a2-6)]Glc4Me"),
+                        ("freeEnd--??1L-Fuc,p--2?1NAc", "FucNAc"), ("freeEnd--??1D-All,p--N?1Ac", "D-AllNAc"), ("freeEnd--??1D-GalNAc,p--3b1D-Gal,p--3a2D-Neu,p--5?1NAc", "Neu5Ac(a2-3)Gal(b1-3)GalNAc"),
+                        ("freeEnd--??1D-GlcNAc,p--4b1D-GalNAc,p--3/4?1S", "GalNAcOS(b1-4)GlcNAc"), ("freeEnd--??1D-Gal,p--4b1D-4uHexA,p--2?1S", "L-4dThrHexA4en2S(b1-4)Gal"),
+                        ("freeEnd--??1D-GlcN,p((--3?1PC)--4?1PEtn)--6?1Pyr", "GlcN3PCho4PEtN6Pyr"), ("freeEnd--??1D-Glc--4[--4a1D-Glc,p--?]_1^3--4a1D-Glc,p", "Glc(a1-4)Glc(a1-4)Glc(a1-4)Glc(a1-4)Glc(a1-4)Glc")]:
+        assert canonicalize_iupac(gws) == glycan
+    with pytest.raises(ValueError, match = "fragment"):
+        canonicalize_iupac("?1D-Gal,p/#bcleavage--??2D-NeuAc,p$MONO,Und,-H,0,redEnd")
 
 
 def test_get_insight():

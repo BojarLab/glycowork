@@ -1,73 +1,45 @@
 # Changelog
 
-## [1.12.1]
-- Raised required `viscose` version to `0.4.1` (1b93b15, 0424688)
-- Raised required `glycorender` version to `0.6.1`, with which PDFs from `GlycoDraw` are tagged PDFs that carry the drawing's description as alt text for screen readers (0424688)
-- Every glycowork module now loads only what it uses: `import glycowork` takes 2 ms instead of 0.9 s, scripts that parse, canonicalize, or weigh glycans start 4-5x faster (`canonicalize_iupac`, `glycan_to_mass`) and 14x faster for `IUPAC_to_SMILES`, as they load neither numpy, pandas, nor the drawing code, and building a network with `construct_network` no longer loads scipy, which saves 0.9 s (390f8d1)
+## [1.12.2]
+- Raised required `glycorender` version to `0.7.1`, which draws labels in Pyranova, a font with Century Gothic's metrics, wherever Century Gothic is not installed, so `GlycoDraw` drawings and `viscose` figures lay out alike on every machine, and sets a furanose's f in the true italic of the label's own font (d564b34)
+- Raised required `viscose` version to `0.4.3` (d564b34)
+- The documentation falls back to Pyranova wherever Century Gothic is not installed, and sets SNFG symbols inline through the Pyranova SNFG font: `<span class="snfg">Neu5Ac(a2-3)Gal(b1-4)GlcNAc</span>` shows the glycan as GlycoDraw draws it (d564b34)
+- The desktop app shows every figure live through `viscose`: it fills its tab, zooms and pans, names the glycan or sample under the mouse, opens in viscose's figure editor, and saves as PDF, PNG, SVG (also with hover names), TIFF, EPS, or PowerPoint; the new Compose tab makes the session's figures the panels of one figure, laid out for a journal's column, a slide, or a poster, and saved in any of those formats; the volcano annotates every significant glycan, where it stopped at 15 (0d5efa3)
 
 ### motif
 #### processing
 ##### Added ✨
-- Added `glycan_to_csdb`, which writes CSDB Linear as the Carbohydrate Structure Database does, and `csdb_to_iupac`, which reads it (1b93b15)
+- `glycan_to_glycoworkbench` writes glycans in the sequence format of GlycoWorkbench and GlycanBuilder (GWS), with GlycoWorkbench's own residue and substituent names and the child order of its canonical writer (73fd72e)
 
 ##### Changed 🔄
-- `canonicalize_iupac` reads CSDB Linear residue by residue, so diamino sugars (`RhaNAc3NAc`, `ManNAcA3NAc`), uronamides, phosphoethanolamines, lactyl and 3-hydroxybutyryl groups get lib's names (1b93b15)
 
 ##### Fixed 🐛
-- Fixed `get_class` returning an empty class for milk oligosaccharides with a `Fuc(a1-3)` on the reducing-end `Glc` (5f37044)
-- Fixed `get_class` calling N-glycans with a single reducing-end `GlcNAc` (endoglycosidase products and cytosolic free N-glycans, ending in `Man(b1-4)GlcNAc`) O-glycans, and `enforce_class` admitting them to the O, free, and lipid classes (dc48dbb)
+- `canonicalize_iupac` raises a ValueError for unpaired parentheses (`Gal(b1-3`, a stray `)`), as it does for unpaired brackets, where it returned such a glycan unchanged ()
+- `glycoworkbench_to_iupac`, and with it `canonicalize_iupac`, reads alternative positions (`--3/6a2D-NeuAc`), unknown anomeric carbons (`--4b?D-GalA`), GlycoWorkbench's residue names (KDO, KDN, dTal, Hept, Bac, BacNAc, 4uHexA, MeH), and its Me, Ac, NAc, Pyr, PC, PEtn, and PPEtn substituents into glycowork's names (`Neu5Ac9Ac`, `FucNAc`, `L-4dThrHexA4en2S`), where it crashed or kept them as residues of their own, and no longer leaves placeholder residues where a repeat closes (73fd72e)
+- `canonicalize_iupac` raises a ValueError naming the cleavage marker for GlycoWorkbench fragments (`/#bcleavage`, `/#ycleavage`), instead of an IndexError or a residue called `/#ycleavage` (73fd72e)
+- `canonicalize_composition` reads "Phosphate", "Sulfate", and "Sulphate" as P and S, which it kept as keys of their own (or rejected), so that such compositions in a glycan list matched no glycan (d564b34)
 
 ##### Deprecated ⚠️
 
 #### tokenization
 ##### Added ✨
-- Added the metabolic chemical reporter residues `HexNAz`, `HexNGly`, `Neu5Az`, and `Neu5Gly` (`REPORTER_RESIDUES`) as composition keys with masses and formulas in every sample preparation, and the azidoacetyl and aminoacetyl substituents, so that compositions and sequences of cells fed Ac4GalNAz, Ac4GlcNAz, or Ac4ManNAz weigh, convert, and draw, as azides or as the amines DTT or TCEP reduce them to; `glycan_to_composition` counts `GalNAz`, `Neu5Az9Ac`, or `GlcNGly` of a sequence under these keys, so its composition matches the instrument's (3d8fd27, )
-- Added the peptide modifications `Pyro-carbamidomethyl`, `AEBS`, `Diethyl`, and the isotope-coded labels of stable-isotope dimethyl labeling (`Dimethyl:2H(4)`, `Dimethyl:2H(4)13C(2)`, `Dimethyl:2H(6)13C(2)`) and of diethyl labeling (`Diethyl:13C(4)`), so glycopeptides carrying them weigh (dc48dbb, ac3db2d, 811dd27, 0424688)
+- `PEPTIDE_MODIFICATIONS` names Dioxidation (Unimod 425, +O2; on Trp, N-formylkynurenine), so `get_formula`, `composition_to_mass`, and the other glycopeptide functions read `W[Dioxidation]` (eca0af7)
 
 ##### Fixed 🐛
-- `glycan_to_composition(sialic_linkage = True)` leaves a sialic acid that is already a lactone (`Neu1,7lactone5Ac`) as `Neu5Ac` beside its `-H2O`, which gave it a second lactone as `Neu5Ac_a2-3` (cb652bd)
+- `glycan_to_composition` now reads generic residues with counted substituents that `lib` lacks, such as `HexNAc6PCho`, `HexNAc6S`, and `Hex6P`, as their core plus the substituent, where it raised "Cannot map" (73fd72e)
 
 #### draw
-##### Added ✨
-- Added `draw_glycans_in_sheet`, which draws glycans as SNFG pictures into any openpyxl worksheet, one per row at one scale (compositions too), so a workbook of several sheets can hold them, and `add_svg_twins`, which gives the pictures of a saved workbook their vector twins on every sheet; `plot_glycans_excel` is built on them, its output unchanged (811dd27)
-
 ##### Fixed 🐛
-- `GlycoDraw` starts a reducing-end label just past the end of its bond, whatever its width; the label ran into the bond, and in compact mode across the root symbol (e78b66e)
-- SVGs saved from `GlycoDraw` keep `glycorender`'s letter spacing of 0.05 em, so their labels are as wide as in the PNG and PDF (e78b66e)
-- `annotate_figure` widens any SVG to hold the glycans it places to the right of everything, which landed off the page of SVGs not made by `viscose` (e78b66e)
-- Fixed layout-ing of extended bisecting GlcNAc structures in `GlycoDraw` (811dd27)
+- `plot_glycans_excel` writes its header row bold, framed, and centered under pandas 3 too, which writes the headers of `to_excel` plain ()
+- `GlycoDraw`'s sticker and shadow SVGs (`as_standalone_svg`, `save_svg`, `as_markdown`, and `.svg` files with `sticker` or `shadow`) are valid XML again, so browsers draw them: since `glycorender` 0.6.0 their root carried `role="img"` twice (d564b34)
 
 #### analysis
-##### Added ✨
-- `get_time_series` now takes `covariates` (e.g., disease status, sex, batch, or sequencing depth), so a linear trend against time or any continuous variable, such as age or dose, is the one given them, with its OLS p-value on the residual degrees of freedom of the full model (f849705)
-- `get_volcano` describes its plot for screen readers, as alt text that every file of it carries: how many features rise and fall past the thresholds, the largest changes each way, and the highlighted ones (0424688)
-
 ##### Fixed 🐛
-- `get_pca` plots every sample when the metadata has a `sample` column, which left the plot empty (e78b66e)
-- `get_time_series` now reads bare-number timepoints whole (`K1_63_1` as 63), which it read without their first digit (f849705)
-- `get_differential_expression` with `covariates` now leaves a motif's redistribution untested when too few samples measured all of its parts, which stopped the whole run (f849705)
-
-#### annotate
-##### Fixed 🐛
-- Made sure composition-only glycans get the same `dHex` -> `Fuc` and `Sia` = `Neu5Ac` + `Neu5Gc` operations as structure-glycans in `get_k_saccharides` (a6fa0f9)
-
-#### graph
-##### Changed 🔄
-- `subgraph_isomorphism` matches motifs with floating parts (several unconnected parts) in glycans without networkx's VF2 when `return_matches` is off, as it did for one-part motifs: same answers, 4-13x faster on such motifs (2ef5353)
+- `get_volcano` keeps the figure's editable source in the files it saves under pandas 3 too, where it left it out with a warning, as the labels were a pandas StringArray ()
+- The 'Explained by' column of `get_differential_expression`, `get_glycanova`, and `get_pvals_motifs` orders contexts whose shifts are equal but for float noise as they come, the same on every numpy and scipy release ()
 
 ### glycan_data
-#### data_entry
-##### Added ✨
-- `read_glycoproteomics` now reads Glyco-Decipher's per-run `GlycoPeptideQuantificationArea.txt`, as deposited with its raw files, one sample per file (0008ba3)
-- `read_glycoproteomics` now reads the psm.tsv of older FragPipe glyco searches, which carry the glycan in `Observed Modifications` (4aa8819)
-
-##### Fixed 🐛
-- `read_glycoproteomics(level = 'psm')` keeps GlycanFinder's fraction in the run (`<file>:F1`), so the same scan number in two fractions stays two spectra (e78b66e)
-
-#### stats
-##### Fixed 🐛
-- Covariates that repeat one another now say so in the error of `get_differential_expression`, `get_glycanova`, and `get_time_series`, which blamed the groups (cb652bd)
-
 #### loader
 ##### Added ✨
-- Added new curated N-glycoproteomics datasets: `mouse_thymus_aging_N_PMID40704636`, `human_serum_gastriccancer_N_PMID38084450`, `human_hek293_2ff_N_PMID39930009`, `mouse_brain_microbiome_N_PMID39930009`, and `human_serum_liverdisease_N_PMID38561745` (0008ba3, 4aa8819)
+- Added new curated N-glycoproteomics datasets of four CPTAC tumor cohorts, quantified per TMT sample by Glycoprotein-Notebook: `human_kidney_ccrcc_N_PMID41093273` (103 clear cell renal cell carcinomas, 80 normal adjacent tissues), `human_pancreas_pdac_N_PMID41093273` (105 pancreatic ductal adenocarcinomas, 67 normal adjacent tissues, 8 normal ducts), `human_endometrium_ucec_N_PMID41093273` (138 endometrial carcinomas, 20 normal endometria), and `human_ovary_hgsc_N_PMID41093273` (83 high-grade serous ovarian carcinomas, 23 fallopian tubes) (ca5c893)
+- Large datasets live on HuggingFace (`DBojar/glycowork_datasets`, pinned to one commit): the dataset loaders list them like any other, fetch them on first use with the standard library alone, verify them against their SHA-256, and keep them in `~/.cache/glycowork` (or `GLYCOWORK_CACHE`), so the package stays small and gains no dependency (ca5c893)

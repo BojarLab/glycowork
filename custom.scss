@@ -12,7 +12,7 @@ $gw-line: #e7e4ec !default;
 $gw-glow: rgba(43, 40, 51, 0.16) !default;
 $gw-gradient: linear-gradient(90deg, #008cb0 0%, #8fcce9 28%, #f6c443 52%, #e8875b 76%, #b8607e 100%) !default;
 
-$font-family-sans-serif: "Century Gothic", CenturyGothic, AppleGothic, sans-serif !default;
+$font-family-sans-serif: "Century Gothic", CenturyGothic, Pyranova, AppleGothic, sans-serif !default;
 $line-height-base: 1.65 !default;
 $headings-font-weight: 600 !default;
 
@@ -47,6 +47,32 @@ $table-border-color: $gw-line !default;
 $table-striped-bg: $gw-tint !default;
 
 /*-- scss:rules --*/
+
+// Pyranova, with Century Gothic's metrics, for readers without Century Gothic, and Pyranova SNFG, which sets
+// monosaccharide names and linkages as SNFG symbols: <span class="snfg">Neu5Ac(a2-3)Gal(b1-4)GlcNAc</span>. The docs
+// render from _proc, so the fonts are one folder up; Quarto copies each one to site_libs/fonts/, where the compiled
+// stylesheet's ../fonts/ points, and a browser fetches one only when it sets text in it
+@each $file, $weight, $style in ("Regular", 400, normal), ("Bold", 700, normal), ("Italic", 400, italic),
+                                ("BoldItalic", 700, italic) {
+  @font-face {
+    font-family: Pyranova;
+    src: url("../fonts/Pyranova-#{$file}.woff2") format("woff2");
+    font-weight: $weight;
+    font-style: $style;
+    font-display: swap;
+  }
+}
+
+@font-face {
+  font-family: "Pyranova SNFG";
+  src: url("../fonts/PyranovaSNFG-Regular.woff2") format("woff2");
+  font-display: block;
+}
+
+.snfg {
+  font-family: "Pyranova SNFG", $font-family-sans-serif;
+  font-variant-ligatures: common-ligatures contextual;
+}
 
 @function gw-snfg($shape, $fill) {
   $shapes: (
