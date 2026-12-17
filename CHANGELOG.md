@@ -2,18 +2,24 @@
 
 ## [1.12.3]
 - The desktop app marks each sample group in the sample list and the Assign menu with the color its points have in the PCA and PCoA (e772034)
+- Bumped `viscose` requirement to `0.4.4` ()
 
 ### motif
+#### tokenization
+##### Added ✨
+- `PEPTIDE_MODIFICATIONS` names `Methylthio` (+CH2S, Unimod 39), the Cys modification of methyl methanethiosulfonate (MMTS) alkylation, as in `NC[Methylthio]SK` ()
+
 #### processing
 ##### Added ✨
-- `glycan_to_linearcode` writes glycans in LinearCode, the notation of the CFG glycan arrays and GlycomeAtlas (`Ab4(Fa3)GNb2Ma3(Ma6)Mb4GNb4GN;`), with branches in LinearCode's own order ()
+- `glycan_to_linearcode` writes glycans in LinearCode, the notation of the CFG glycan arrays and GlycomeAtlas (`Ab4(Fa3)GNb2Ma3(Ma6)Mb4GNb4GN;`), with branches in LinearCode's own order (1a7c4b8)
 
 ##### Changed 🔄
 - `sanitize_iupac`, and with it `canonicalize_iupac`, sets linkage positions that their residue does not have to `?`, such as `Gal(b1-9)Glc` to `Gal(b1-?)Glc`, which were passed on as-is (as WURCS `a9-b1`, or `a0` for `Gal(b1-6)Ara-ol`); its new `verbose` keyword (default False) prints each position it sets to `?`. `glycan_to_wurcs` and `glycan_to_glycoct` now run their input through `sanitize_iupac` as well ()
 
 ##### Fixed 🐛
-- `linearcode_to_iupac`, and with it `canonicalize_iupac`, reads LinearCode residues better now ()
-- `PDB_TO_IUPAC` maps `MFU` (methyl alpha-L-fucopyranoside) to `Fuc1Me(a`, with its anomer like every other code ()
+- `linearcode_to_iupac`, and with it `canonicalize_iupac`, reads LinearCode residues better now (1a7c4b8)
+- `PDB_TO_IUPAC` maps `MFU` (methyl alpha-L-fucopyranoside) to `Fuc1Me(a`, with its anomer like every other code (1a7c4b8)
+- `PDB_TO_IUPAC` reads six more residue names that GlycoShape writes in its structures, in GLYCAM's notation where the PDB has no code: `5AD` (alpha-D-Araf linked at O5), `ZOA` (alpha-D-GalA linked at O2 and O3, and `ZOA2SO3` for its 2-sulfate), `4OB` (beta-D-GalA linked at O4), `2kB` (beta-L-Gul linked at O2), and `BTR` (QuiNAc4NAc) ()
 - `wurcs_to_iupac`, and with it `canonicalize_iupac`, numbers L-arabinitol (`Ara-ol`, WURCS `h221h`) from C1 again, so its linkage and substituent positions are no longer mirrored: `glycan_to_wurcs` writes it from C5, as WURCS does, and `Man(b1-5)Ara-ol` came back as `Man(b1-1)Ara-ol`; `glytoucan_to_glycan` returns G49912TC as `Rha(a1-2)Ara-ol` (df_glycan's G15645HT), where it gave `Rha(a1-4)Ara-ol` (1172c85)
 
 ##### Deprecated ⚠️

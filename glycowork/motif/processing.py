@@ -171,20 +171,20 @@ _CSDB_AC_12 = re.compile(r'^Ac\(\??1-2\)')
 _CSDB_N_TO_NAC = re.compile(r'N(?=[^A-Za-z]|$)')
 FLOATY_ALT = re.compile(r'\{([^{}]*)\}')
 GLYCOFORM_ID = re.compile(r'(.*_\d+(?:[+/]\d+)*)_(.+)', re.S)  # protein_site_glycan with the last all-numeric field (joint '31+40', ambiguous '226/229') as the site, so a motif name with underscores ('Terminal_LacNAc_type2') stays whole after it
-# PDB Chemical Component Dictionary codes (plus glycontact's merged codes for modified residues, e.g., NAG6SO3) to IUPAC monosaccharide with anomeric state, used by glycontact and draw_chem3d
+# PDB Chemical Component Dictionary codes, the GLYCAM residue names GlycoShape writes where no such code exists (e.g., 5AD, ZOA), and glycontact's merged codes for modified residues (e.g., NAG6SO3) to IUPAC monosaccharide with anomeric state, used by glycontact and draw_chem3d
 PDB_TO_IUPAC = {'NDG': 'GlcNAc(a', 'NAG': 'GlcNAc(b', 'MAN': 'Man(a', 'BMA': 'Man(b', 'AFL': 'Fuc(a', 'MBG': 'Gal1Me(b', 'AMG': 'Gal1Me(a', 'MMA': 'Man1Me(a', '2F8': 'GlcNAc1Me(a',
                 'FUC': 'Fuc(a', 'FUL': 'Fuc(b', 'FCA': 'D-Fuc(a', 'FCB': 'D-Fuc(b', '0FA': 'D-Fuc(a', 'GYE': 'D-Fucf(b', 'M6P': 'Man6P(a', 'MAG': 'GlcNAc1Me(b', 'SGA': 'Gal3S(b', 'SEJ': 'D-Ara(b', '64K': 'D-Ara(a',
-                'GAL': 'Gal(b', 'GLA': 'Gal(a', 'GIV': 'L-Gal(b', 'GZL': 'Galf(b', '2kA': 'L-Gul(a', '0mA': 'L-Man(a', 'GYP': 'Glc1Me(a', 'MFU': 'Fuc1Me(a', 'MFB': 'Fuc1Me(b', 'MNA': 'Neu2Me5Ac(a',
+                'GAL': 'Gal(b', 'GLA': 'Gal(a', 'GIV': 'L-Gal(b', 'GZL': 'Galf(b', '2kA': 'L-Gul(a', '2kB': 'L-Gul(b', '0mA': 'L-Man(a', 'GYP': 'Glc1Me(a', 'MFU': 'Fuc1Me(a', 'MFB': 'Fuc1Me(b', 'MNA': 'Neu2Me5Ac(a',
                 'GLC': 'Glc(a', '0WB': 'ManNAc(b', 'ZAD': 'Ara(b', '0aD': 'Ara(a', '2aD': 'Ara(a', '3aD': 'Ara(a', 'YIO': 'Gal1S(b', 'BDF': 'Fru(b', 'RIP': 'Rib(b',
                 'IDR': 'IdoA(a', 'RAM': 'Rha(a', 'RHM': 'Rha(b', 'RM4': 'Rha(b', 'XXR': 'D-Rha(a', '0aU': 'Araf(b', '2aU': 'Araf(b', '3aU': 'Araf(b', 'ZaU': 'Araf(a', 'TYV': 'Tyv(a', 'ABE': 'Abe(a', 'ARW': 'D-Ara1Me(b',
-                '0AU': 'Ara(b', '2AU': 'Ara(b', '3AU': 'Ara(b', '0AD': 'Ara(a', '2AD': 'Ara(a', '3AD': 'Ara(a', '3HA': 'D-Rha(a', 'ARB': 'D-Ara(b', 'MUR': 'MurNAc(b', 'MGC': 'GalNAc1Me(a', 'GXL': 'L-Gal(a',
+                '0AU': 'Ara(b', '2AU': 'Ara(b', '3AU': 'Ara(b', '0AD': 'Ara(a', '2AD': 'Ara(a', '3AD': 'Ara(a', '5AD': 'Ara(a', '3HA': 'D-Rha(a', 'ARB': 'D-Ara(b', 'MUR': 'MurNAc(b', 'MGC': 'GalNAc1Me(a', 'GXL': 'L-Gal(a',
                 'A2G': 'GalNAc(a', 'NGA': 'GalNAc(b', 'YYQ': 'L-GlcNAc(a', 'XYP': 'Xyl(b', 'XYS': 'Xyl(a', 'WOA': 'GalA(b', '3OA': 'GalA(a', 'TOA': 'GalA(a', 'GCV': 'GlcA4Me(a', 'VDV': 'Allf(a', 'VDS': 'Allf(b',
                 'XYZ': 'Xylf(b', '1CU': 'Fru(b', '0CU': 'Fru(b', '4CD': 'Fru(a', '1CD': 'Fru(a', 'LXC': 'L-Xyl(b', 'HSY': 'L-Xyl(a', 'SIA': 'Neu5Ac(a', 'SLB': 'Neu5Ac(b', 'FRU': 'Fru(b', 'AHR': 'Araf(a', '2GS': 'Gal2Me(a',
                 'NGC': 'Neu5Gc(a', 'NGE': 'Neu5Gc(b', 'BDP': 'GlcA(b', 'GCU': 'GlcA(a', 'VYS': 'GlcNS(a', '0YS': 'GlcNS(a', '4YS': 'GlcNS(a', '6YS': 'GlcNS(a', 'UYS': 'GlcNS(a', 'QYS': 'GlcNS(a', 'GCS': 'GlcN(b',
-                'PA1': 'GlcN(a', 'ROH': ' ', 'BGC': 'Glc(b', '0OA': 'GalA(a', '4OA': 'GalA(a', 'BCA': '2-4-diacetimido-2-4-6-trideoxyhexose(a', 'ASO': '1,5-Anhydro-Glc-ol(?', 'L6N': 'Glc6Me(?', 'BM3': 'ManNAc(a',
+                'PA1': 'GlcN(a', 'ROH': ' ', 'BGC': 'Glc(b', '0OA': 'GalA(a', '4OA': 'GalA(a', '4OB': 'GalA(b', 'ZOA': 'GalA(a', 'BCA': '2-4-diacetimido-2-4-6-trideoxyhexose(a', 'BTR': 'QuiNAc4NAc(b', 'ASO': '1,5-Anhydro-Glc-ol(?', 'L6N': 'Glc6Me(?', 'BM3': 'ManNAc(a',
                 "NAG6SO3": "GlcNAc6S(b", "NDG6SO3": "GlcNAc6S(a", "GLC4SO3": "Glc4S(a", "NGA4SO3": "GalNAc4S(b", 'A2G4SO3': 'GalNAc4S(a', "IDR2SO3": "IdoA2S(a", '289': 'DDManHep(a',
                 "BDP3SO3": "GlcA3S(b", "BDP2SO3": "GlcA2S(b", "GCU2SO3": "GlcA2S(a", "SIA9ACX": "Neu5Ac9Ac(a", "MAN2MEX": "Man2Me(a", "MAN3MEX": "Man3Me(a", '5N6': 'Neu5Ac9Ac(a', 'PKM': 'Neu4Ac5Ac(a', 'GMH': 'LDManHep(a',
-                "SIA9MEX": "Neu5Ac9Me(a", "NGC9MEX": "Neu5Gc9Me(a", "BDP4MEX": "GlcA4Me(b", "GAL6SO3": "Gal6S(b", "NDG3SO3": "GlcNAc3S(a", "TOA2SO3": "GalA2S(a", 'GN1': 'GlcNAc1P(a',
+                "SIA9MEX": "Neu5Ac9Me(a", "NGC9MEX": "Neu5Gc9Me(a", "BDP4MEX": "GlcA4Me(b", "GAL6SO3": "Gal6S(b", "NDG3SO3": "GlcNAc3S(a", "TOA2SO3": "GalA2S(a", "ZOA2SO3": "GalA2S(a", 'GN1': 'GlcNAc1P(a',
                 "NAG6PCX": "GlcNAc6PCho(b", "UYS6SO3": "GlcNS6S(a", 'VYS3SO3': 'GlcNS3S6S(a', 'VYS6SO3': 'GlcNS3S6S(a', "QYS3SO3": "GlcNS3S6S(a", "QYS6SO3": "GlcNS3S6S(a", "4YS6SO3": "GlcNS6S(a", "6YS6SO3": "GlcNS6S(a",
                 "FUC2MEX3MEX4MEX": "Fuc2Me3Me4Me(a", "QYS3SO36SO3": "GlcNS3S6S(a", "VYS3SO36SO3": "GlcNS3S6S(a", "NDG3SO36SO3": "GlcNAc3S6S(a", "RAM2MEX3MEX": "Rha2Me3Me(a", "RAM2ACX": "Rha2Ac(a",
                 "SIO": "Neu4Ac5Ac9Ac(a", "1GN": "GalN(b", "KD5": "4,7-Anhydro-Kdof(a", "BDR": "Ribf(b", "G1P": "Glc1P(a", "3LJ": "GlcN6S(a", "SGN": "GlcNS6S(a", "95Z": "ManN(a", "ADA": "GalA(a",
