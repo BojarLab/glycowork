@@ -1171,6 +1171,7 @@ def glycan_to_glycoct(glycan: str # Glycan in IUPAC-condensed format
     from glycowork.motif.graph import glycan_to_nxGraph
     if '{' in glycan or glycan.startswith('['):
         raise ValueError(f"'{glycan}' has floating parts or is a repeating unit, which glycan_to_glycoct does not write.")
+    glycan = sanitize_iupac(glycan)
     graph = glycan_to_nxGraph(glycan)
     labels = dict(graph.nodes(data = 'string_labels'))
     res, lin, ids = [], [], {}
@@ -1486,6 +1487,7 @@ def glycan_to_wurcs(glycan: str # Glycan in IUPAC-condensed format
     from glycowork.motif.smiles import _split_token, ENANTIOMER, SKELETONS, GlycanSMILESError
     if '{' in glycan or glycan.startswith('['):
         raise ValueError(f"'{glycan}' has floating parts or is a repeating unit, which glycan_to_wurcs does not write.")
+    glycan = sanitize_iupac(glycan)
     default_dl = lambda skeleton: ENANTIOMER.get(skeleton) or ENANTIOMER.get(skeleton.removesuffix('f'), 'D')
     if not _WURCS_SKELETONS:  # each skeleton's backbone, by majority over the wurcs_tokens.json entries built on it, its own unmodified entry first; relative (3/4) or unknown configurations and ring sizes are left out
         votes, bare = Counter(), set()
@@ -2395,9 +2397,52 @@ def check_nomenclature(glycan: str # Glycan string to check
             raise ValueError(f"Each alternative of an anchored floating bit needs exactly one '^': {bit}")
 
 
-def sanitize_iupac(glycan: str # Glycan string to check
+@lru_cache(maxsize = 4096)
+def _last_carbon(residue: str # Monosaccharide token, such as 'GlcNAc6S', 'Neu5Gc' or 'Ara-ol'
+                 ) -> int | None: # Highest position a linkage can use, or None if the residue has no defined skeleton
+    "Number of carbons in a residue's backbone, plus the two of an N-glycolyl group, whose O-11 links oligo-Neu5Gc"
+    from glycowork.motif.smiles import _split_token, GlycanSMILESError
+    try:
+        skeleton, mods, _, form, _ = _split_token(residue)
+        return len(_wurcs_backbone(skeleton, form = form)[0]) + (2 if any(m.endswith('Gc') for _, m in mods) else 0)
+    except (GlycanSMILESError, ValueError, KeyError):  # wildcards (Sia, HexN), cyclitols (Ins), and anything else without a plain backbone
+        return None
+
+
+def _clear_impossible_positions(glycan: str, # Glycan in IUPAC-condensed format
+                                verbose: bool = False # Whether to print each position that is cleared
+                                ) -> str: # Glycan with every acceptor position past the last carbon of its residue set to ?
+    "Sets acceptor positions that their residue does not have, as in Gal(b1-9)Glc, to ?"
+    if '{' in glycan or not re.search(r'-\d+[)/]', glycan):
+        return glycan
+    from glycowork.motif.graph import glycan_to_edges
+    try:
+        nodes, edges = glycan_to_edges(glycan)
+    except Exception:  # whatever cannot become a graph is reported by the function that needs one
+        return glycan
+    parts = re.split(r'([()\[\]])', glycan)
+    tokens = [i for i, part in enumerate(parts) if part and part not in '()[]']
+    if [parts[i] for i in tokens] != list(nodes.values()):  # node k is the k-th token of the string
+        return glycan
+    for parent, child in edges:
+        if not (link := re.fullmatch(r'([ab?]?(?:\d+|\?)-)([\d?/]+)', nodes[child])) or not (last := _last_carbon(nodes[parent])):
+            continue  # child is a residue, or the linkage's acceptor has no defined skeleton
+        kept = [p for p in link.group(2).split('/') if not p.isdigit() or 1 <= int(p) <= last]
+        if len(kept) < len(link.group(2).split('/')):
+            label = link.group(1) + ('/'.join(kept) or '?')
+            if verbose:
+                print(f"Linkage ({nodes[child]}) in '{glycan}' uses a position that {nodes[parent]} does not have (it has positions 1 to {last}), so it is set to ({label}); "
+                      "there may be a typo or an error, please re-check the input.")
+            parts[tokens[child]] = label
+    return ''.join(parts)
+
+
+def sanitize_iupac(glycan: str, # Glycan string to check
+                   verbose: bool = False # Whether to print the linkage positions that were set to ? because their residue does not have them
                    ) -> str: # Sanitized glycan string
     """Sanitize IUPAC glycan sequence by identifying and correcting chemical impossibilities."""
+    # Handle positions past the last carbon of a residue, as in Gal(b1-9)Glc
+    glycan = _clear_impossible_positions(glycan, verbose = verbose)
     # Handle NAc special case (any sugar with NAc can't have linkage at position 2)
     glycan = re.sub(r'([A-Za-z]+\^?)\(([ab?][1-2])-2\)(?=[A-Za-z]+NAc\^?)', r'\1(\2-?)', glycan)
     # Handle modifications (can't have a linkage to a position that's modified, except through a phosphate, as in the phosphodiesters GlcNAc(b1-6)Man6P or Rib5P-ol(1-5)Rib5P-ol)

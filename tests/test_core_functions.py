@@ -41,7 +41,7 @@ from glycowork.motif.processing import (
     canonicalize_composition, parse_glycoform, glycoworkbench_to_iupac, pglyco_to_iupac, strucgp_to_iupac,
     presence_to_matrix, process_for_glycoshift, linearcode_to_iupac, iupac_extended_to_condensed,
     in_lib, get_class, enforce_class, equal_repeats, get_matching_indices, is_composition,
-    bracket_removal, check_nomenclature, IUPAC_to_SMILES, get_mono, iupac_to_smiles,
+    bracket_removal, check_nomenclature, sanitize_iupac, IUPAC_to_SMILES, get_mono, iupac_to_smiles,
     max_specify_glycan, parse_floating_bit, rescue_compositions, rescue_glycans, split_glycoform_id, glycan_to_oxford,
     glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf, glycan_to_csdb, csdb_to_iupac, glycan_to_glycoworkbench,
     glycan_to_linearcode
@@ -2989,6 +2989,26 @@ def test_check_nomenclature():
     assert "must be formatted as strings" in str(exc_info.value)
     # Test valid IUPAC format
     assert check_nomenclature("Gal(b1-4)GlcNAc") is None
+
+
+def test_sanitize_iupac_out_of_range_positions():
+    # A position past the last carbon of its residue is almost always a typo; it becomes ?, so that WURCS gets no 'a9-b1' (or 'a0' for an alditol)
+    assert sanitize_iupac('Gal(b1-9)Glc') == 'Gal(b1-?)Glc'
+    assert sanitize_iupac('Gal(b1-6)Xyl') == 'Gal(b1-?)Xyl'
+    assert sanitize_iupac('Fuc(a1-3)[Gal(b1-6)]Ara') == 'Fuc(a1-3)[Gal(b1-?)]Ara'  # the acceptor sits behind a branch
+    assert sanitize_iupac('Man(a1-3/6)Xyl') == 'Man(a1-3)Xyl'  # only the impossible alternative goes
+    assert canonicalize_iupac('Gal(b1-9)Man') == 'Gal(b1-?)Man'
+    assert glycan_to_wurcs('Gal(b1-6)Ara-ol') == glycan_to_wurcs('Gal(b1-?)Ara-ol')
+    assert glycan_to_glycoct('Gal(b1-9)Glc') == glycan_to_glycoct('Gal(b1-?)Glc')
+    # Only printed when asked for
+    with patch('builtins.print') as printed:
+        sanitize_iupac('Gal(b1-9)Glc')
+        printed.assert_not_called()
+        sanitize_iupac('Gal(b1-9)Glc', verbose = True)
+        assert 'please re-check the input' in printed.call_args[0][0]
+    # Positions that exist stay: C9 of a sialic acid, C11 at the glycolyl group of Neu5Gc, C7 of a heptose, C5 of an alditol, residues without a defined skeleton, and unknown positions
+    for glycan in ['Neu5Ac(a2-9)Neu5Ac', 'Neu5Gc(a2-11)Neu5Gc(a2-6)Glc', 'Glc(a1-7)LDManHep', 'Gal(b1-5)Ara-ol', 'Hex(?1-6)HexNAc', 'Gal(b1-?)GlcNAc']:
+        assert sanitize_iupac(glycan) == glycan
 
 
 def test_IUPAC_to_SMILES():
