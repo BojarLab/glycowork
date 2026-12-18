@@ -1269,8 +1269,15 @@ def get_mono(token: str # WURCS monosaccharide token
             if not base and (m := re.fullmatch(r'([^-_]+)(?:-\dx_(\d)-(\d))?', stem)):  # skeletons wurcs_tokens.json lacks (Leg, Dha, Ko), first with every amine position as the skeleton's (Pse5Ac7Fo, written as on Neu5Ac)
                 ring = (int(m.group(2)), int(m.group(3))) if m.group(2) else None
                 positions = tuple(sorted(int(p) for p, _, chem in (c.partition('*') for c in chunks[1:]) if chem[:1] == 'N' and p.isdigit()))
-                base = _WURCS_BACKBONES.get((m.group(1), ring, positions)) or _WURCS_BACKBONES.get((m.group(1), ring, ()))
-                amines = [str(p) for p in positions] if base and (m.group(1), ring, positions) in _WURCS_BACKBONES else []
+                code = m.group(1)
+                lookup = lambda c: _WURCS_BACKBONES.get((c, ring, positions)) or _WURCS_BACKBONES.get((c, ring, ()))
+                # an acid the table lacks (D-2dAraHexA, ad122A) is read from its skeleton with the primary alcohol; not an alditol, nor a skeleton of unknown configuration (axxxxA), which stays HexA
+                if not lookup(code) and code.endswith('A') and 'x' not in code and (alcohol := lookup(code[:-1] + 'h')) and not alcohol.endswith('-ol'):
+                    code = code[:-1] + 'h'
+                base = lookup(code)
+                amines = [str(p) for p in positions] if base and (code, ring, positions) in _WURCS_BACKBONES else []
+                if base and code != m.group(1):  # the acid of an aldonic acid is the aldaric acid (D-Ara-onic to D-Ara-aric), of a ulosonic acid the ulosaric acid
+                    base = base[:-len('-ulosonic')] + '-ulosaric' if base.endswith('-ulosonic') else base[:-len('-onic')] + '-aric' if base.endswith('-onic') else base + 'A'
             if not base and len(
                     descriptor) == 6:  # dideoxyhexose without a tabulated stereocode, e.g. a12d1m -> 4d6dHex
                 deoxy = sorted([str(i + 1) for i, c in enumerate(descriptor) if c == 'd'] + (
@@ -1282,7 +1289,7 @@ def get_mono(token: str # WURCS monosaccharide token
             if not base and '_1-4' in stem:  # untabulated furanose: derive from the tabulated pyranose
                 pyranose = monosaccharide_mapping.get(stem.replace('_1-4', '_1-5', 1))
                 base = re.sub('[A-Z][a-z]{2}', lambda m: m.group() + 'f', pyranose, count = 1) if pyranose else None
-            tail = next((t for t in ('-ol', '-onic', '-ulosonic') if base and base.endswith(t)), '')
+            tail = next((t for t in ('-ol', '-onic', '-ulosonic', '-aric', '-ulosaric') if base and base.endswith(t)), '')
             base, mods = base[:len(base) - len(tail)] if base and tail else base, []
             for m in (chunks[1:] if base else []):
                 pos, _, chem = m.partition('*')

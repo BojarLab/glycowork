@@ -2602,6 +2602,15 @@ def test_ethanolamine_substituent():
     assert glycan_to_smiles('Man6PEtN') == 'OC1O[C@H](COP(=O)(O)OCCN)[C@@H](O)[C@H](O)[C@@H]1O'  # phosphoethanolamine stays as it was
 
 
+def test_wurcs_deoxy_uronic_acid():
+    # a uronic acid whose skeleton only the backbone table knows, such as 2-deoxy-D-arabino-hexuronic acid (ad122A), was read as a HexA of unknown stereochemistry
+    assert glycan_to_wurcs('Glc(b1-4)D-2dAraHexA(b1-4)Glc') == 'WURCS=2.0/3,3,2/[a2122h-1x_1-5][ad122A-1b_1-5][a2122h-1b_1-5]/1-2-3/a4-b1_b4-c1'
+    for glycan in ['Glc(b1-4)D-2dAraHexA(b1-4)Glc', 'D-2dAraHexA', 'L-2dAraHexA(a1-3)Glc', 'D-2dAraHexA4Me(b1-4)Glc', 'GlcA(b1-3)GlcNAc(b1-3)D-Ara-aric']:
+        assert wurcs_to_iupac(glycan_to_wurcs(glycan)) == glycan
+    assert wurcs_to_iupac('WURCS=2.0/1,1,0/[a21FFA-1x_1-5]/1/') == 'HexA'  # a truly unknown stereochemistry stays HexA
+    assert wurcs_to_iupac('WURCS=2.0/1,1,0/[axxxxA-1x_1-4]/1/') == 'HexfA'  # as does an unknown configuration
+
+
 def test_wurcs_l_arabinitol_round_trip():
     # glycan_to_wurcs numbers L-arabinitol from C5 (h221h), so wurcs_to_iupac has to number it back from C1 to keep the name Ara-ol
     assert glycan_to_wurcs("Man(b1-5)Ara-ol") == "WURCS=2.0/2,2,1/[h221h][a1122h-1b_1-5]/1-2/a1-b1"
