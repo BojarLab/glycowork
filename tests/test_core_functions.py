@@ -1362,7 +1362,7 @@ def test_uronic_derivatives_leave_other_carboxyls_alone():
 
 @pytest.mark.parametrize('glycan', ['GlcNAc1N', 'Glc1NAc', 'Gal6F(b1-4)Glc', 'Glc6SH', 'Vio4NBut', 'GlcNPam',
                                     'Gal(b1-4)GlcNAc1N', 'Fuc(a1-3)[Gal(b1-4)]Glc-ol', 'Gal(b1-3)GlcNAc1N-ol', 'Gal(b1-1)Rib-ol', 'QuiNAc(b1-2)1dEry-ol',
-                                    'GlcA(b1-4)2,5-Anhydro-Tal-ol', '2,5-Anhydro-Man6S', '1,5-Anhydro-GlcNAc-ol', 'Glc(b1-3)1,5-Anhydro-Glc-onic',
+                                    'GlcA(b1-3)2,5-Anhydro-D-Alt-ol', '2,5-Anhydro-Man6S', '1,5-Anhydro-GlcNAc-ol', 'Glc(b1-3)1,5-Anhydro-Glc-onic',
                                     'Gal(a1-4)Glc-onic', 'L-Xyl1N4Me-onic', 'Glc2NAc3NAc-aric', '2,7-Anhydro-Kdo', '4,8-Anhydro-Kdo', '2,3-Anhydro-Man(b1-4)Glc',
                                     '6dAltNAc1PP4N(b1-5)Ribf1N', 'Gal1PGro(a1-4)Gal1PGro', 'Ara1P4N(b1-4)GlcN(a1-6)GlcN1P(b1-1)Ara4N', 'Glc(a1-4)Glc1N(a1-4)Qui',
                                     'Glc4Me(a1-4)Glc1F', 'Man(a1-3)Man(a1-4)GlcN(a1-6)Ins1P', 'Fruf(b2-1)[Gal6ulo(a1-6)]Glc', 'D-6dXylHexNAc4Ulo(a1-4)Glc',
@@ -1371,6 +1371,15 @@ def test_round_trip_of_less_common_groups(glycan):
     smiles = glycan_to_smiles(glycan)
     assert glycan_to_smiles(smiles_to_iupac(
         smiles)) == smiles  # the same molecule, even where the name comes back as a synonym such as Vio4But
+
+
+def test_smiles_d_arabinitol():
+    # D-arabinitol is also D-lyxitol read from C5; IUPAC names it D-arabinitol (2-Carb-19.1), as df_glycan does, and only that numbering puts the phosphodiester of D-Ara1P-ol(1-3)Rha on C1
+    assert smiles_to_iupac(glycan_to_smiles('D-Ara-ol')) == 'D-Ara-ol'
+    for glycan in ['Man(a1-5)D-Ara-ol', 'Gal(b1-1)D-Ara-ol', 'D-Ara1P-ol(1-3)Rha', 'Rha(a1-2)D-Ara1P-ol(1-3)Rha']:  # df_glycan glycans, the last two crashed
+        assert smiles_to_iupac(glycan_to_smiles(glycan)) == glycan
+    assert smiles_to_iupac(glycan_to_smiles('Xyl(b1-3)Lyx-ol')) == 'Xyl(b1-3)D-Ara-ol'  # the same molecule
+    assert smiles_to_iupac(glycan_to_smiles('Ara-ol')) == 'Ara-ol' and smiles_to_iupac(glycan_to_smiles('Gal-ol')) == 'Gal-ol'
 
 
 def test_reading_does_not_depend_on_atom_order():
