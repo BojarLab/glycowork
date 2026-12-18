@@ -7,9 +7,10 @@ import warnings
 import pandas as pd
 import numpy as np
 from collections import Counter
+from itertools import combinations
 from math import comb
 from typing import Any, Callable
-from scipy.special import fdtrc, ncfdtr, stdtr
+from scipy.special import fdtrc, ncfdtr, stdtr, stdtrit
 
 from glycowork.glycan_data import loader
 from glycowork.glycan_data.loader import strip_suffixes, download_model, GlycoDataFrame, nx
@@ -24,7 +25,7 @@ from glycowork.glycan_data.stats import (LogisticModel, _logistic_fit, _roc_curv
                                          omega_squared, moderated_variance, dag_neighbors, context_terms, manova_wilks,
                                          get_glycoform_diff, process_glm_results, partial_corr,
                                          estimate_technical_variance,
-                                         perform_tests_monte_carlo, cosinor_fit, detection_test, _covariate_fit)
+                                         perform_tests_monte_carlo, cosinor_fit, detection_test, censored_interaction_test, _covariate_fit)
 from glycowork.motif.processing import enforce_class, process_for_glycoshift, split_glycoform_id, is_composition, GLYCOFORM_ID
 from glycowork.glycan_data.data_entry import read_abundances
 from glycowork.motif.annotate import (annotate_dataset, quantify_motifs, create_correlation_network,
@@ -141,7 +142,7 @@ def preprocess_data(
     if spare.any():
         df, floored, detected, absent = df[~spare].reset_index(drop = True), floored[~spare].reset_index(drop = True), detected[~spare].reset_index(drop = True), absent[~spare]
     reference = df.index[~absent].tolist() if absent.any() and not absent.all() else None
-    absent_rows, constant = None, []
+    absent_rows, constant, seen_all = None, [], None
     df_org = df.copy(deep = True)
     if transform is None:
         transform = "CLR" if glycoproteomics or monte_carlo or motifs else "ALR" if (isinstance(df.iloc[0, 0], str) and enforce_class(
@@ -189,7 +190,7 @@ def preprocess_data(
             df_org, detected = both[samples], both[seen.columns].set_axis(samples, axis = 1) > 0
             absent = np.logical_or.reduce([(df_org[g] == 0).all(axis = 1).to_numpy() for g in split if len(g)])
             reference = df_org.index[~absent].tolist() if absent.any() and not absent.all() else None
-            absent_rows = detected[absent] if absent.any() else None
+            absent_rows, seen_all = (detected[absent], detected) if absent.any() else (None, None)
         else:
             per_glycan = df_org.iloc[:, 1:].to_numpy(dtype = float)
             df_org, counts = quantify_motifs(df_org, feature_set = feature_set, custom_motifs = custom_motifs, return_counts = True)
@@ -234,7 +235,8 @@ def preprocess_data(
         if absent.any():
             labels = df_org.iloc[:, 0].to_numpy()
             gone = pd.Series(absent).groupby(labels).all()
-            absent_rows = detected.set_axis(labels).groupby(level = 0).any()[gone]
+            seen_all = detected.set_axis(labels).groupby(level = 0).any()
+            absent_rows = seen_all[gone]
         df = df.set_index(df.columns[0])
         df = df.groupby(df.index).sum() if glycoproteomics else df.groupby(
             df.index).mean()  # duplicate glycoproteomics rows are charge states/repeat identifications of one part, so they amalgamate by summation before closure
@@ -287,6 +289,10 @@ def preprocess_data(
     df_org.attrs['scale_var'] = gamma ** 2 if transform != "Nothing" else 0  # the scale uncertainty of every sample's log-ratio, which the tests add to their variance instead of a random draw
     if absent_rows is not None:
         df_org.attrs['absent'] = absent_rows  # detection per sample of the features absent from a whole group
+        if experiment == "anova" and not monte_carlo:  # the bound below which their undetected values lie: the lowest value detected in the sample (within the glycosite, for glycoforms), on the transformed scale
+            low = df.where(seen_all.reindex(index = df.index, columns = df.columns, fill_value = False).to_numpy(dtype = bool))
+            low = low.groupby([split_glycoform_id(k)[0] for k in df.index]).transform('min') if glycoproteomics else pd.DataFrame(np.broadcast_to(low.min().to_numpy(), low.shape), index = low.index, columns = low.columns)
+            df_org.attrs['censor'] = low.reindex(absent_rows.index)
     df_org.attrs['dataset'], df_org.attrs['provenance'] = prov
     df_org.attrs['transform'] = transform
     return df, df_org, group1, group2
@@ -1064,9 +1070,10 @@ def get_differential_expression(
         monte_carlo: bool = False,  # Use Monte Carlo for technical variation
         random_state: int | np.random.Generator | None = None,  # optional random state for reproducibility
         top_explained: int | None = 5,  # How many contexts to name in 'Explained by', those whose share of the parent moved most; None names all of them
-        covariates: pd.DataFrame | pd.Series | dict | None = None  # per-sample nuisance variables indexed by sample name (e.g., secretor status, sex, age, batch; a dict maps samples to one covariate); each feature is fit as group plus covariates and the group effect is tested within them
-) -> GlycoDataFrame:  # DataFrame with log2FC, p-values, FDR-corrected p-values, and Cohen's d/Mahalanobis distance effect sizes (Cohen's h of the detection rates for features absent from a whole group); with motifs or glycoproteomics, every parent also gets its decomposition: 'Explained by' (its contexts, i.e., the children covering each part of it and 'own' for the part none covers, with their change in share of the parent in percentage points), 'Redistribution p-val' and 'Residual p-val' (FDR-corrected), 'Residual effect size', 'Own share' (the mean share of the parent that no child covers; 0 means purely inherited, with no residual test), and 'Share shift' (the largest change in share of any context, in percentage points)
-    "Performs differential expression analysis using a moderated t-test (Welch's or the paired t-test with moderate_variance = False, Hotelling's T2 for sets, or a linear model with covariates) with multiple testing correction on glycomics abundance data"
+        covariates: pd.DataFrame | pd.Series | dict | None = None,  # per-sample nuisance variables indexed by sample name (e.g., secretor status, sex, age, batch; a dict maps samples to one covariate); each feature is fit as group plus covariates and the group effect is tested within them
+        interaction: tuple[list[str | int], list[str | int]] | None = None  # a second pair of groups, (group3, group4): tests whether the change from group1 to group2 differs from the change from group3 to group4 (their interaction, e.g., a drug's effect without and with a second drug, or a knockout's in two backgrounds), instead of the change itself; with paired, group3 and group4 are paired like group1 and group2
+) -> GlycoDataFrame:  # DataFrame with log2FC (with interaction, the difference in differences, (group4 - group3) - (group2 - group1)), p-values, FDR-corrected p-values, and Cohen's d/Mahalanobis distance effect sizes (Cohen's h of the detection rates for features absent from a whole group); with motifs or glycoproteomics, every parent also gets its decomposition: 'Explained by' (its contexts, i.e., the children covering each part of it and 'own' for the part none covers, with their change in share of the parent in percentage points), 'Redistribution p-val' and 'Residual p-val' (FDR-corrected), 'Residual effect size', 'Own share' (the mean share of the parent that no child covers; 0 means purely inherited, with no residual test), and 'Share shift' (the largest change in share of any context, in percentage points)
+    "Performs differential expression analysis using a moderated t-test (Welch's or the paired t-test with moderate_variance = False, Hotelling's T2 for sets, or a linear model with covariates or an interaction) with multiple testing correction on glycomics abundance data"
     random_state = 0 if random_state is None else random_state
     if glycoproteomics and monte_carlo:
         raise ValueError(
@@ -1085,20 +1092,46 @@ def get_differential_expression(
         raise ValueError(f"Each group needs at least two samples to estimate a variance; got {len(group1)} and {len(group2)}.")
     if covariates is not None and (paired or sets or monte_carlo):
         raise ValueError("covariates go into the two-group linear model, which paired samples (a per-sample covariate cancels within each pair), sets and monte_carlo do not use.")
-    df, df_org, group1, group2 = preprocess_data(df, group1 = group1, group2 = group2, experiment = "diff", motifs = motifs,
-                                                 glycoproteomics = glycoproteomics, impute = impute,
-                                                 min_samples = min_samples, transform = transform,
-                                                 feature_set = feature_set,
-                                                 paired = paired, gamma = gamma, custom_scale = custom_scale,
-                                                 custom_motifs = custom_motifs,
-                                                 monte_carlo = monte_carlo, random_state = random_state)
+    group3, group4 = [], []
+    if interaction is not None:
+        if sets or monte_carlo:
+            raise ValueError("interaction tests one contrast of four group means, which sets (Hotelling's T2 of two groups) and monte_carlo (simulated instances of two groups) do not have.")
+        if not group1 or len(interaction) != 2 or isinstance(interaction[0], (str, int)):
+            raise ValueError("interaction takes a second pair of groups, (group3, group4), each a list of column names or indices, next to group1 and group2.")
+        if custom_scale and not isinstance(custom_scale, dict):
+            raise ValueError("A custom_scale of group2 over group1 has no meaning across four groups; give it as a dict, or leave it at 0.")
+        cols = df.columns.tolist()
+        missing = [c for g in (group1, group2, *interaction) for c in g if (c not in cols if isinstance(c, str) else not 0 < c < len(cols))]
+        if missing:
+            raise ValueError(f"Samples {missing} are not in the input; the groups take sample column names or column indices from 1 to {len(cols) - 1}.")
+        group1, group2, group3, group4 = [[c if isinstance(c, str) else cols[c] for c in g] for g in (group1, group2, *interaction)]
+        if min(len(group3), len(group4)) < 2:
+            raise ValueError(f"Each group needs at least two samples to estimate a variance; got {len(group3)} and {len(group4)} in interaction.")
+        if paired and (len(group1) != len(group2) or len(group3) != len(group4)):
+            raise ValueError("For paired samples, group1 and group2 have to be the same size, and so do group3 and group4.")
+        if len(set(group1 + group2 + group3 + group4)) < len(group1 + group2 + group3 + group4):
+            raise ValueError("A sample is in more than one of the four groups; every sample belongs to one group.")
+    quad = group1 + group2 + group3 + group4
+    if interaction is not None:  # the four groups are imputed and transformed as four groups, and only the tests pair them
+        gcol = GlycoDataFrame(df)._glycan_col or df.columns[0]
+        df, df_org, _, _ = preprocess_data(df[[gcol] + quad], group1 = [1] * len(group1) + [2] * len(group2) + [3] * len(group3) + [4] * len(group4), group2 = [], experiment = "anova",
+                                           motifs = motifs, glycoproteomics = glycoproteomics, impute = impute, min_samples = min_samples, transform = transform,
+                                           feature_set = feature_set, gamma = gamma, custom_scale = custom_scale, custom_motifs = custom_motifs, random_state = random_state)
+    else:
+        df, df_org, group1, group2 = preprocess_data(df, group1 = group1, group2 = group2, experiment = "diff", motifs = motifs,
+                                                     glycoproteomics = glycoproteomics, impute = impute,
+                                                     min_samples = min_samples, transform = transform,
+                                                     feature_set = feature_set,
+                                                     paired = paired, gamma = gamma, custom_scale = custom_scale,
+                                                     custom_motifs = custom_motifs,
+                                                     monte_carlo = monte_carlo, random_state = random_state)
     dag = df_org.attrs.pop('motif_dag', None)  # pandas deep-copies attrs into every frame derived from df_org, which for a glycoproteomics composition DAG cost 0.3 s per copy
     motif_parts = df_org.attrs.pop('motif_parts', {})
-    absent_rows = df_org.attrs.pop('absent', None)
+    absent_rows, censor = df_org.attrs.pop('absent', None), df_org.attrs.pop('censor', None)
     constant = df_org.attrs.pop('constant', [])
     scale_var = df_org.attrs.pop('scale_var', 0)
     # Sample-size aware alpha via Bayesian-Adaptive Alpha Adjustment
-    alpha = get_alphaN(len(group1 + group2))
+    alpha = get_alphaN(len(quad))
     if not monte_carlo:
         df_org = df_org.loc[df.index]
     glycans = df.index.tolist()
@@ -1150,6 +1183,62 @@ def get_differential_expression(
             significance = [cp < alpha for cp in corrpvals]
             equivalence_pvals = [1.0] * len(pvals)
             levene_pvals = [1.0] * len(pvals)
+        elif interaction is not None:
+            # The interaction: whether the change from group1 to group2 differs from the change from group3 to group4, one contrast of the four group means (their difference in differences) against the variance pooled within the groups
+            a_lab, b_lab = [0] * len(group1) + [1] * len(group2) + [0] * len(group3) + [1] * len(group4), [0] * len(group1 + group2) + [1] * len(group3 + group4)
+            if paired:  # the change of each pair, and the changes of the two pairs of groups as two groups, each change holding two log-ratios
+                U, V = df_b.values - df_a.values, df[group4].values - df[group3].values
+                nu, nv = np.isfinite(U).sum(axis = 1), np.isfinite(V).sum(axis = 1)
+                log2fc = np.nanmean(V, axis = 1) - np.nanmean(U, axis = 1)
+                with np.errstate(divide = 'ignore', invalid = 'ignore'):
+                    resid, dfr, factor, sv, n_all = ((nu - 1) * np.nanvar(U, axis = 1, ddof = 1) + (nv - 1) * np.nanvar(V, axis = 1, ddof = 1)) / (nu + nv - 2), (nu + nv - 2).astype(float), 1 / nu + 1 / nv, 2 * scale_var, nu + nv
+            else:  # one mean per group, given the covariates if any
+                adj, ssr, dfr, _, factor, _ = _covariate_fit(df[quad].values, a_lab, covariates, quad, factor = b_lab)
+                M = [np.nanmean(x, axis = 1) for x in np.split(adj, np.cumsum([len(group1), len(group2), len(group3)]), axis = 1)]
+                log2fc, resid, sv, n_all = (M[3] - M[2]) - (M[1] - M[0]), ssr / dfr, scale_var, np.isfinite(adj).sum(axis = 1)
+            fit = np.isfinite(resid) & (dfr > 0)  # a feature the model cannot fit (a group without measurements) has no test
+            s2, dfp = resid.copy(), dfr.copy()
+            if moderate_variance and fit.sum() > 1:
+                s2[fit], dfp[fit] = moderated_variance(resid[fit], df_resid = dfr[fit], neighbors = dag_neighbors(np.asarray(glycans)[fit].tolist(), dag))
+            se = np.sqrt((s2 + sv) * factor)
+            pvals = list(stdtr(dfp, -(np.abs(log2fc) - min_change) / se) + stdtr(dfp, -(np.abs(log2fc) + min_change) / se) if motifs and not glycoproteomics and min_change and min(len(g) for g in (group1, group2, group3, group4)) >= 6
+                         else 2 * stdtr(dfp, -np.abs(log2fc / se)))
+            # A floor has no spread and no log-ratio to compare, so an absent feature is tested with its undetected values censored below their sample's lowest detected one (as unpaired samples), with no equivalence or variance test
+            absent = np.isin(glycans, absent_rows.index) if absent_rows is not None else np.zeros(len(glycans), bool)
+            if absent.any():
+                gone = np.array(glycans)[absent]
+                p_det, _, h_det = censored_interaction_test(df.loc[gone, quad].to_numpy(), absent_rows.loc[gone, quad].to_numpy(), censor.loc[gone, quad].to_numpy(), a_lab, b_lab)
+                for i, p in zip(np.flatnonzero(absent), p_det):
+                    pvals[i] = p
+            for i in np.flatnonzero(const):
+                pvals[i] = 1.0
+            # Equivalence: two one-sided tests of the difference in differences against 0.2 pooled standard deviations, as get_equivalence_test does for one difference
+            equivalence_pvals = np.full(len(glycans), np.nan)
+            todo = (np.array(pvals) > alpha) & ~absent & ~const & fit
+            if todo.any():
+                margin, se_e = 0.2 * np.sqrt(resid[todo]), np.maximum(np.sqrt((resid[todo] + sv) * factor[todo]), 1e-300)
+                equivalence_pvals[todo] = np.maximum(stdtr(dfr[todo], -(log2fc[todo] + margin) / se_e), stdtr(dfr[todo], (log2fc[todo] - margin) / se_e))
+            valid = ~np.isnan(equivalence_pvals)
+            equivalence_pvals[valid] = correct_multiple_testing(equivalence_pvals[valid], alpha)[0] if valid.any() else []
+            equivalence_pvals[np.isnan(equivalence_pvals)] = 1.0
+            if paired:
+                levene_pvals = _levene_pvalues(V, U)
+            else:  # Levene's test across the four groups: a one-way ANOVA on absolute deviations from the group medians
+                X4 = df[quad].values
+                dev = np.hstack([np.abs(x - np.nanmedian(x, axis = 1, keepdims = True)) for x in np.split(X4, np.cumsum([len(group1), len(group2), len(group3)]), axis = 1)])
+                _, ssr_l, dfr_l, ssb_l, _, _ = _covariate_fit(dev, [1] * len(group1) + [2] * len(group2) + [3] * len(group3) + [4] * len(group4), None, quad)
+                flat = ~(ssr_l > 1e-12 * np.maximum(np.nanmax(np.abs(X4), axis = 1), 1.0) ** 2)  # deviations that are flat, or differ only by floating-point noise, would make F infinite and p exactly 0
+                with np.errstate(divide = 'ignore', invalid = 'ignore'):
+                    levene_pvals = np.where(flat, 1.0, fdtrc(3, dfr_l, ssb_l / 3 / (ssr_l / dfr_l)))
+            levene_pvals[absent | const] = 1.0
+            # The effect size is the difference in differences over the pooled within-group standard deviation, with the variance of Cohen's d for a contrast of the groups
+            sd = np.sqrt(resid)
+            with np.errstate(divide = 'ignore', invalid = 'ignore'):
+                effect_sizes = np.where(sd < 1e-6, np.where(np.abs(log2fc) <= 1e-6, 0.0, np.copysign(np.inf, log2fc)), log2fc / np.where(sd < 1e-6, 1, sd))
+                variances = np.where(sd < 1e-6, 0.0, factor + np.where(sd < 1e-6, 0, effect_sizes) ** 2 / (2 * n_all))
+            if absent.any():
+                effect_sizes[absent], variances[absent] = h_det, sum(1 / len(g) for g in (group1, group2, group3, group4))
+            effect_sizes[const], variances[const] = 0.0, 0.0
         else:
             A, B = df_a.values, df_b.values
             if covariates is not None:
@@ -1220,7 +1309,7 @@ def get_differential_expression(
     # Multiple testing correction
     if not monte_carlo and pvals:
         if grouped_BH:
-            grouped_glycans, grouped_pvals = select_grouping(df_b, df_a, glycans, pvals, paired = paired,
+            grouped_glycans, grouped_pvals = select_grouping(df[group2 + group4], df[group1 + group3], glycans, pvals, paired = paired,
                                                              grouped_BH = grouped_BH, dag = dag if motifs or glycoproteomics else None)
             corrpvals, significance_dict = TST_grouped_benjamini_hochberg(grouped_glycans, grouped_pvals, alpha)
             corrpvals = [corrpvals[g] for g in glycans]
@@ -1254,6 +1343,7 @@ def get_differential_expression(
         pos, F = {m: i for i, m in enumerate(full.index)}, full.values
         g1i = [full.columns.get_loc(c) for c in group1]
         g2i = [full.columns.get_loc(c) for c in group2]
+        g3i, g4i = [full.columns.get_loc(c) for c in group3], [full.columns.get_loc(c) for c in group4]
         for p in [m for m in full.index if m in dag and dag.out_degree(m)]:
             kids = [c for c in dag.successors(p) if c in pos]
             kv = F[[pos[c] for c in kids]]
@@ -1267,21 +1357,22 @@ def get_differential_expression(
             with np.errstate(invalid = 'ignore', divide = 'ignore'), warnings.catch_warnings():
                 warnings.simplefilter('ignore', RuntimeWarning)
                 shares = np.vstack([others, resid]) / (others.sum(axis = 0) + resid)
-                shift = ((np.nanmean(shares[:, g2i], axis = 1) - np.nanmean(shares[:, g1i], axis = 1)) * 100)[:len(names) + int(usable.any())]  # a parent without an own context in any sample has no own share to move
+                shift = ((np.nanmean(shares[:, g2i], axis = 1) - np.nanmean(shares[:, g1i], axis = 1) if interaction is None else  # with interaction, the difference in differences of the shares
+                          (np.nanmean(shares[:, g4i], axis = 1) - np.nanmean(shares[:, g3i], axis = 1)) - (np.nanmean(shares[:, g2i], axis = 1) - np.nanmean(shares[:, g1i], axis = 1))) * 100)[:len(names) + int(usable.any())]  # a parent without an own context in any sample has no own share to move
                 stats = (np.nanmean(np.where(usable, resid, 0.0) / (others.sum(axis = 0) + resid)), np.nanmax(np.abs(shift)))
             # A balance is only defined in a sample where every part was measured; a structurally missing cell is not a zero, and leaving it in makes the whole row's std NaN, fails the variance filter, and empties bal
             obs = ~np.isnan(parts).any(axis = 0)
-            cols_b = [c for k in range(len(g1i)) if obs[g1i[k]] and obs[g2i[k]] for c in
-                      (g1i[k], g2i[k])] if paired else [c for c in g1i + g2i if obs[c]]
-            b1, b2 = [k for k, c in enumerate(cols_b) if c in g1i], [k for k, c in enumerate(cols_b) if c in g2i]
+            cols_b = [c for x, y in ((g1i, g2i), (g3i, g4i)) for k in range(len(x)) if obs[x[k]] and obs[y[k]] for c in
+                      (x[k], y[k])] if paired else [c for c in g1i + g2i + g3i + g4i if obs[c]]
+            b1, b2 = [k for k, c in enumerate(cols_b) if c in g1i + g3i], [k for k, c in enumerate(cols_b) if c in g2i + g4i]
             # The parts sum to the parent, so they are a genuine sub-composition; subtracting one part gives its additive logratio, which is the isometric test in disguise (Hotelling's T2 is affine-invariant) and drops the evenness direction that dividing by the parent leaves behind
             bal = np.log2(parts[:, cols_b] + 0.0000001)
             bal = bal[1:] - bal[0] if len(bal) > 1 else bal[:0]
             bal = bal[bal.std(axis = 1, ddof = 1) > 1e-9] if len(bal) and len(cols_b) > 1 else bal[:0]
             bal_p = hotellings_t2(bal[:, b1].T, bal[:, b2].T, paired = paired)[1] if 0 < len(bal) < min(len(b1),
-                                                                                                        len(b2)) else np.nan
+                                                                                                        len(b2)) and interaction is None else np.nan
             # More parts than samples leave T2 undefined; a permutation test on the Aitchison distances, which needs no covariance, still answers, and so do the contexts, which _decomposition_columns joins with either
-            if np.isnan(bal_p) and len(bal) and min(len(b1), len(b2)) > 1 and covariates is None:
+            if np.isnan(bal_p) and len(bal) and min(len(b1), len(b2)) > 1 and covariates is None and interaction is None:
                 lr = np.log2(parts[:, cols_b] + 0.0000001)
                 lr = lr - lr.mean(axis = 0)
                 if paired:
@@ -1292,20 +1383,41 @@ def get_differential_expression(
                 else:
                     from scipy.spatial.distance import pdist, squareform
                     bal_p = permanova_with_permutation(squareform(pdist(lr.T, metric = 'euclidean')), group_labels = [0 if k in b1 else 1 for k in range(len(cols_b))], permutations = 999, random_state = random_state)[1]
-            if covariates is not None and len(bal):  # the group coefficient of the multivariate linear model, which is Hotelling's T2 without covariate columns
+            if interaction is not None and paired and len(bal):  # whether the paired changes of the two pairs of groups differ: Hotelling's T2 of two groups of changes, one of which has to hold more changes than there are balances
+                late = np.isin(np.asarray(cols_b)[b1], g3i)
+                U, V = (bal[:, b2] - bal[:, b1])[:, ~late], (bal[:, b2] - bal[:, b1])[:, late]
+                bal_p = hotellings_t2(U.T, V.T)[1] if len(bal) < min(U.shape[1], V.shape[1]) else np.nan
+            elif interaction is not None and len(bal):  # the interaction term of the multivariate linear model, given the covariates if any; a design whose measured samples miss a group leaves it untested
+                try:
+                    bal_p = manova_wilks(bal, np.isin(cols_b, g2i + g4i).astype(int), covariates = covariates, samples = full.columns[cols_b].tolist(), factor = np.isin(cols_b, g3i + g4i).astype(int))[1]
+                except ValueError:
+                    bal_p = np.nan
+            elif covariates is not None and len(bal):  # the group coefficient of the multivariate linear model, which is Hotelling's T2 without covariate columns
                 # The model already fit every sample, so a refusal here comes from the few samples that measured every part, which then leave the redistribution untested
                 try:
                     bal_p = manova_wilks(bal, [0 if k in b1 else 1 for k in range(len(cols_b))], covariates = covariates, samples = full.columns[cols_b].tolist())[1]
                 except ValueError:
                     bal_p = np.nan
-            stats = (*stats, context_terms(parts[:, g1i + g2i], [0] * len(g1i) + [1] * len(g2i), paired = paired, covariates = covariates, samples = group1 + group2))
+            stats = (*stats, context_terms(parts[:, g1i + g2i + g3i + g4i], [0] * len(g1i) + [1] * len(g2i) + [0] * len(g3i) + [1] * len(g4i), paired = paired, covariates = covariates, samples = quad,
+                                           factor = None if interaction is None else [0] * len(g1i + g2i) + [1] * len(g3i + g4i)))
             explained = _explained_by((names + ['own'])[:len(shift)], shift, top = top_explained)
-            ok1, ok2 = usable[g1i], usable[g2i]
+            ok1, ok2, ok3, ok4 = usable[g1i], usable[g2i], usable[g3i], usable[g4i]
             pair_ok = ok1 & ok2 if paired else None
-            if (pair_ok.sum() if paired else min(ok1.sum(), ok2.sum())) < 2:
+            if (pair_ok.sum() if paired else min(ok1.sum(), ok2.sum())) < 2 or (interaction is not None and ((ok3 & ok4).sum() if paired else min(ok3.sum(), ok4.sum())) < 2):
                 rows[p] = (explained, np.nan, np.nan, bal_p, *stats)  # a parent that occurs only inside its children is purely inherited (Own share 0), and one whose own context is too rare in a group is untested: neither has a residual test
                 continue
             r = np.log2(np.maximum(resid, 0.0000001)) - ref
+            if interaction is not None and paired:  # the residual part through the same comparison of paired changes as the marginal values
+                U, V = (r[g2i] - r[g1i])[pair_ok], (r[g4i] - r[g3i])[ok3 & ok4]
+                s2_r = ((len(U) - 1) * U.var(ddof = 1) + (len(V) - 1) * V.var(ddof = 1)) / (len(U) + len(V) - 2)
+                rows[p] = (explained, 2 * stdtr(len(U) + len(V) - 2, -abs(V.mean() - U.mean()) / np.sqrt((s2_r + 2 * scale_var) * (1 / len(U) + 1 / len(V)))), cohen_d(V, U)[0], bal_p, *stats)
+                continue
+            if interaction is not None:  # the residual part through the same contrast of four group means as the marginal values
+                ar, ssr_r, dfr_r, _, c_r, _ = _covariate_fit(np.where(usable, r, np.nan)[None, g1i + g2i + g3i + g4i], a_lab, covariates, quad, factor = b_lab)
+                M_r = [np.nanmean(x) for x in np.split(ar[0], np.cumsum([len(g1i), len(g2i), len(g3i)]))]
+                did, sd_r = (M_r[3] - M_r[2]) - (M_r[1] - M_r[0]), np.sqrt(ssr_r[0] / dfr_r[0])
+                rows[p] = (explained, 2 * stdtr(dfr_r[0], -abs(did) / np.sqrt((sd_r ** 2 + scale_var) * c_r[0])), did / max(sd_r, 1e-6), bal_p, *stats) if np.isfinite(ssr_r[0]) else (explained, np.nan, np.nan, bal_p, *stats)
+                continue
             r_a, r_b = (r[g1i][pair_ok], r[g2i][pair_ok]) if paired else (r[g1i][ok1], r[g2i][ok2])
             if covariates is not None:  # the residual part through the same group-plus-covariates model as the marginal test, where it can be fit
                 ar, ssr_r, dfr_r, _, c_r, _ = _covariate_fit(np.where(usable, r, np.nan)[None, g1i + g2i], [0] * len(g1i) + [1] * len(g2i), covariates, group1 + group2)
@@ -1317,7 +1429,7 @@ def get_differential_expression(
         for k, v in _decomposition_columns(rows, df_out['Glycan'].tolist(), alpha).items():
             df_out[k] = v
     df_out.attrs.update(
-        {'alpha': alpha, 'n': len(group1) + len(group2), 'test': "Hotelling's T2" if sets else ("moderated " if moderate_variance and not monte_carlo and len(glycans) > 1 else "Welch's " if not paired and covariates is None else "") + ("paired t-test" if paired else "t-test") + (" with covariates" if covariates is not None else ""),
+        {'alpha': alpha, 'n': len(quad), 'test': ('moderated ' if moderate_variance and len(glycans) > 1 else '') + 't-test of the interaction' + (' of paired changes' if paired else '') + (' with covariates' if covariates is not None else '') if interaction is not None else "Hotelling's T2" if sets else ("moderated " if moderate_variance and not monte_carlo and len(glycans) > 1 else "Welch's " if not paired and covariates is None else "") + ("paired t-test" if paired else "t-test") + (" with covariates" if covariates is not None else ""),
          'transform': df_org.attrs.get('transform', transform), 'paired': paired, 'dataset': in_name, 'provenance': in_prov})
     if glycoproteomics:
         df_site = get_glycoform_diff(df_out, alpha = alpha, level = level)
@@ -1470,9 +1582,10 @@ def get_glycanova(
         min_change: float = 0.03,  # log2 change a motif's moderated F test (or ANCOVA) is held against (TREAT, McCarthy and Smyth 2009) when the two largest groups have 6 samples or more; Welch's ANOVA (moderate_variance = False) takes none; 0 tests against no change
         random_state: int | np.random.Generator | None = None,  # optional random state for reproducibility
         top_explained: int | None = 5,  # How many contexts to name in 'Explained by', those whose share of the parent moved most; None names all of them
-        covariates: pd.DataFrame | pd.Series | dict | None = None  # per-sample nuisance variables indexed by sample name (e.g., secretor status, sex, age, batch); the groups are tested by ANCOVA, post-hoc tests on covariate-adjusted values
-) -> tuple[GlycoDataFrame, dict[str, pd.DataFrame]]:  # (ANOVA results with F-stats and omega-squared effect sizes (Cramer's V for features absent from a whole group), and the decomposition of every parent as in get_differential_expression, with each context's share change as the spread of its group means; post-hoc results)
-    "Performs one-way ANOVA with omega-squared effect size calculation and optional Tukey's HSD post-hoc testing on glycomics data across multiple groups"
+        covariates: pd.DataFrame | pd.Series | dict | None = None,  # per-sample nuisance variables indexed by sample name (e.g., secretor status, sex, age, batch); the groups are tested by ANCOVA, post-hoc tests on covariate-adjusted values
+        interaction: list[Any] | None = None  # labels of a second factor per sample, crossed with groups (e.g., treatment, with timepoints as groups): tests whether the differences between the groups depend on it (the groups-by-factor interaction, given both main effects) instead of the groups themselves; post-hoc tests are then the difference in differences of every two groups between every two factor levels
+) -> tuple[GlycoDataFrame, dict[str, pd.DataFrame]]:  # (ANOVA results with F-stats and omega-squared effect sizes (Cramer's V for features absent from a whole group; with interaction, partial omega squared, and for absent features the largest difference in differences of Cohen's h), and the decomposition of every parent as in get_differential_expression, with each context's share change as the spread of its group means (with interaction, its largest difference in differences); post-hoc results)
+    "Performs one-way ANOVA (or the test of a two-way interaction) with omega-squared effect size calculation and optional Tukey's HSD post-hoc testing on glycomics data across multiple groups"
     if groups is None and isinstance(df, GlycoDataFrame) and df._contrasts:
         groups = list(df.groups)
         df = df[[df._glycan_col or df.columns[0]] + [c for c in df.columns if c in df._contrasts]]  # the labels only cover the contrast columns, and preprocess_data pairs them with columns by position
@@ -1480,21 +1593,27 @@ def get_glycanova(
         raise ValueError(
             "No groups given: pass groups as a list of per-sample labels; groups are only inferred automatically from a GlycoDataFrame that carries contrasts.")
     random_state = 0 if random_state is None else random_state
-    if len(set(groups)) < 3:
+    if interaction is not None:
+        if len(interaction) != len(groups):
+            raise ValueError(f"interaction takes one factor label per sample, like groups; got {len(interaction)} labels for {len(groups)} samples.")
+        gaps = [(a, b) for a in dict.fromkeys(groups) for b in dict.fromkeys(interaction) if not any(g == a and f == b for g, f in zip(groups, interaction))]
+        if len(set(groups)) < 2 or len(set(interaction)) < 2 or gaps:
+            raise ValueError(f"An interaction needs two or more groups, two or more factor levels, and samples for every group at every level{f'; none for (group, level) {gaps[:5]}' if gaps else ''}.")
+    elif len(set(groups)) < 3:
         raise ValueError(
             "You have fewer than three groups. We suggest get_differential_expression for those cases. ANOVA is for >= three groups.")
-    df, df_org, groups, _ = preprocess_data(df, group1 = groups, group2 = [], experiment = "anova", motifs = motifs, impute = impute,
+    df, df_org, _, _ = preprocess_data(df, group1 = groups if interaction is None else [f'{g}\x00{f}' for g, f in zip(groups, interaction)], group2 = [], experiment = "anova", motifs = motifs, impute = impute,
                                        glycoproteomics = glycoproteomics,
                                        min_samples = min_samples, transform = transform, feature_set = feature_set,
                                        gamma = gamma, custom_scale = custom_scale, custom_motifs = custom_motifs,
                                        random_state = random_state)
-    absent_rows = df_org.attrs.pop('absent', None)
+    absent_rows, censor = df_org.attrs.pop('absent', None), df_org.attrs.pop('censor', None)
     scale_var = df_org.attrs.get('scale_var', 0)
     results, posthoc_results = [], {}
     n_cov, df_raw = 0, df  # the residual decomposition reads its per-sample reference off the unadjusted transform
-    if covariates is not None:
-        # Each feature is fit as group means plus covariates: effect sizes and post-hoc tests see the values with the covariate part removed, and the F test the group sum of squares given the covariates
-        adj, cov_ssr, cov_df, cov_ssb, _, n_cov = _covariate_fit(df.values, groups, covariates, df.columns.tolist())
+    if covariates is not None or interaction is not None:
+        # Each feature is fit as group means plus covariates: effect sizes and post-hoc tests see the values with the covariate part removed, and the F test the group sum of squares given the covariates (with interaction, one mean per cell of groups and factor, and the sum of squares of their interaction)
+        adj, cov_ssr, cov_df, cov_ssb, _, n_cov = _covariate_fit(df.values, groups, covariates, df.columns.tolist(), factor = interaction)
         df = df.copy()
         df.iloc[:, :] = np.where(np.isfinite(cov_ssr)[:, None], adj, df.values)
         cov_stats = pd.DataFrame({'ssr': cov_ssr, 'df': cov_df, 'ssb': cov_ssb}, index = df.index)
@@ -1502,7 +1621,24 @@ def get_glycanova(
     alpha = get_alphaN(len(groups))
     effect_sizes = omega_squared(df, groups)
     garr, X = np.asarray(groups), df.values
-    if (moderate_variance and len(X) > 1) or covariates is not None:
+    if interaction is not None:
+        # The interaction: what one mean per cell of groups and factor adds to their additive model (given the covariates), over the residuals of the cell means; a feature the model cannot fit has no test
+        farr = np.asarray(interaction)
+        h = (len(np.unique(garr)) - 1) * (len(np.unique(farr)) - 1)
+        cs = cov_stats.loc[df.index]
+        ssb, ssw, dfr = cs['ssb'].to_numpy(), cs['ssr'].to_numpy(), cs['df'].to_numpy()
+        fit = np.isfinite(ssw) & (dfr > 0)
+        s2, dfp = ssw / dfr, dfr.copy()
+        if moderate_variance and fit.sum() > 1:
+            s2[fit], dfp[fit] = moderated_variance(s2[fit], df_resid = dfr[fit], neighbors = dag_neighbors(df.index[fit].tolist(), df_org.attrs.get('motif_dag')))
+        f_values = (ssb / h) / (s2 + scale_var)
+        cells = sorted(int(((garr == a) & (farr == b)).sum()) for a in np.unique(garr) for b in np.unique(farr))
+        # TREAT for the interaction: a difference in differences of min_change between the four smallest cells
+        p_values = (1 - ncfdtr(h, dfp, min_change ** 2 / sum(1 / n for n in cells[:4]) / (s2 + scale_var), f_values) if motifs and not glycoproteomics and min_change and cells[0] >= 6
+                    else fdtrc(h, dfp, f_values))
+        mse = ssw / dfr
+        effect_sizes = pd.Series((ssb - h * mse) / (ssb + (np.isfinite(X).sum(axis = 1) - h) * mse), index = df.index)  # partial omega squared
+    elif (moderate_variance and len(X) > 1) or covariates is not None:
         # Shrinking each feature's residual variance toward its containment neighborhood stabilizes the F test without touching the reported effect sizes
         ug = np.unique(garr)
         ng = np.stack([np.isfinite(X[:, garr == g]).sum(axis = 1) for g in ug],
@@ -1527,7 +1663,11 @@ def get_glycanova(
     else:  # computed only here, since the moderated F replaces it
         f_values, p_values = _welch_anova([X[:, garr == g] for g in np.unique(garr)], scale_var = scale_var)
     absent = np.isin(df.index, absent_rows.index) if absent_rows is not None else np.zeros(len(df), bool)
-    if absent.any():
+    if absent.any() and interaction is not None:  # on the log-ratio scale, censored below each sample's lowest detected value; partial omega squared from its F, h (F - 1) / (h (F - 1) + N)
+        p_values, f_values = np.array(p_values, dtype = float), np.array(f_values, dtype = float)
+        p_values[absent], f_values[absent], _ = censored_interaction_test(df_raw.loc[df.index[absent]].to_numpy(), absent_rows.loc[df.index[absent], df.columns].to_numpy(), censor.loc[df.index[absent], df.columns].to_numpy(), garr, farr)
+        v_det = h * (f_values[absent] - 1) / (h * (f_values[absent] - 1) + len(garr))
+    elif absent.any():
         p_values = np.array(p_values, dtype = float)
         p_values[absent], v_det = detection_test(absent_rows.loc[df.index[absent], df.columns].to_numpy(), [np.flatnonzero(garr == g).tolist() for g in np.unique(garr)],
                                              random_state = random_state)
@@ -1548,13 +1688,39 @@ def get_glycanova(
         corrpvals[~const], significance[~const] = correct_multiple_testing(df_out['p-val'].to_numpy()[~const], alpha)
         if motifs and not glycoproteomics and dag is not None:
             means = np.column_stack([np.nanmean(X[:, garr == g], axis = 1) for g in np.unique(garr)])
-            significance[~const] = implied_by_containment(df_out['p-val'].to_numpy()[~const], significance[~const], df_out['Glycan'].to_numpy()[~const].tolist(), dag, (means - means.mean(axis = 1, keepdims = True))[~const])
+            moved = means - means.mean(axis = 1, keepdims = True)
+            if interaction is not None:  # the direction of the interaction: the cell means beyond the additive model of groups and factor
+                M = np.stack([np.column_stack([np.nanmean(X[:, (garr == a) & (farr == b)], axis = 1) for b in np.unique(farr)]) for a in np.unique(garr)], axis = 1)
+                moved = (M - M.mean(axis = 2, keepdims = True) - M.mean(axis = 1, keepdims = True) + M.mean(axis = (1, 2), keepdims = True)).reshape(len(X), -1)
+            significance[~const] = implied_by_containment(df_out['p-val'].to_numpy()[~const], significance[~const], df_out['Glycan'].to_numpy()[~const].tolist(), dag, moved[~const])
     df_out['corr p-val'] = corrpvals
     df_out['significant'] = significance
     if posthoc:
         ug_ph, srd = np.unique(garr), {}
         iu = np.triu_indices(len(ug_ph), k = 1)
         for i, glycan in enumerate(df.index):
+            if significance[i] and interaction is not None:
+                # The contrasts the interaction is made of: the difference between two groups at one factor level minus the one at another, t-tests on the variance pooled within cells with
+                # Bonferroni-adjusted p-values and intervals, or for a feature absent from a whole cell the censored test of the four cells, Holm-adjusted, without intervals
+                fl = np.unique(farr)
+                at = {(a, b): np.flatnonzero((garr == a) & (farr == b)) for a in ug_ph for b in fl}
+                quads = [(ug_ph[a1], ug_ph[a2], fl[b1], fl[b2]) for a1, a2 in zip(*iu) for b1, b2 in zip(*np.triu_indices(len(fl), k = 1))]
+                cm = {k: np.nanmean(X[i, v]) for k, v in at.items()}
+                did = np.array([(cm[a2, b2] - cm[a1, b2]) - (cm[a2, b1] - cm[a1, b1]) for a1, a2, b1, b2 in quads])
+                if absent[i]:
+                    sub = [np.concatenate([at[a1, b1], at[a1, b2], at[a2, b1], at[a2, b2]]) for a1, a2, b1, b2 in quads]
+                    pv, rad = np.array([censored_interaction_test(df_raw.loc[[glycan]].to_numpy()[:, q], absent_rows.loc[[glycan], df.columns].to_numpy()[:, q], censor.loc[[glycan], df.columns].to_numpy()[:, q], garr[q], farr[q])[0][0] for q in sub]), np.full(len(quads), np.nan)
+                else:
+                    se_q = np.sqrt((ssw[i] / dfr[i] + scale_var) * np.array([sum(1 / np.isfinite(X[i, at[c]]).sum() for c in ((a1, b1), (a1, b2), (a2, b1), (a2, b2))) for a1, a2, b1, b2 in quads]))
+                    pv = 2 * stdtr(dfr[i], -np.abs(did / se_q))
+                    rad = stdtrit(dfr[i], 1 - alpha / (2 * len(quads))) * se_q
+                padj = np.minimum(len(pv) * pv, 1)
+                if absent[i]:
+                    order = np.argsort(pv)
+                    padj[order] = np.minimum(np.maximum.accumulate((len(pv) - np.arange(len(pv))) * pv[order]), 1)
+                posthoc_results[glycan] = pd.DataFrame([{'group1': a1, 'group2': a2, 'factor1': b1, 'factor2': b2, 'meandiff': did[j], 'p-adj': padj[j], 'lower': did[j] - rad[j], 'upper': did[j] + rad[j],
+                                                         'reject': padj[j] < alpha} for j, (a1, a2, b1, b2) in enumerate(quads)])
+                continue
             if significance[i] and absent[i]:
                 means_ph = np.asarray([np.mean(X[i][garr == g]) for g in ug_ph])
                 pv = np.array([detection_test(absent_rows.loc[[glycan], df.columns].to_numpy(), [np.flatnonzero(garr == ug_ph[a]).tolist(), np.flatnonzero(garr == ug_ph[b]).tolist()])[0][0]
@@ -1610,19 +1776,30 @@ def get_glycanova(
                 shares = np.vstack([others, resid]) / (others.sum(axis = 0) + resid)
                 by_group = np.vstack([np.nanmean(shares[:, garr == g], axis = 1) for g in levels])
                 shift = ((np.nanmax(by_group, axis = 0) - np.nanmin(by_group, axis = 0)) * 100)[:len(names) + int(usable.any())]  # a parent without an own context in any sample has no own share to move
+                if interaction is not None:  # the largest difference in differences of a context's share, between any two groups and any two factor levels
+                    S = {(a, b): np.nanmean(shares[:, (garr == a) & (farr == b)], axis = 1) for a in levels for b in np.unique(farr)}
+                    shift = (np.nanmax(np.abs([S[a2, b2] - S[a1, b2] - S[a2, b1] + S[a1, b1] for (a1, b1), (a2, b2) in combinations(S, 2) if a1 != a2 and b1 != b2]), axis = 0) * 100)[:len(names) + int(usable.any())]
                 stats = (np.nanmean(np.where(usable, resid, 0.0) / (others.sum(axis = 0) + resid)), np.nanmax(shift))
             # A balance is only defined in a sample where every part was measured; a structurally missing cell is not a zero, and leaving it in makes the whole row's std NaN, fails the variance filter, and empties bal
             obs = ~np.isnan(parts).any(axis = 0)
             bal = np.log2(parts[:, obs] + 0.0000001)
             bal = bal[1:] - bal[0] if len(bal) > 1 else bal[:0]
             bal = bal[bal.std(axis = 1, ddof = 1) > 1e-9] if len(bal) and obs.sum() > 1 else bal[:0]
-            bal_p = manova_wilks(bal, garr[obs], covariates = covariates, samples = full.columns[obs].tolist())[1] if len(bal) else np.nan
-            stats = (*stats, context_terms(parts, garr, covariates = covariates, samples = full.columns.tolist()))
+            try:  # as in get_differential_expression: the model already fit every sample, so a refusal comes from the few samples that measured every part, which then leave the redistribution untested
+                bal_p = manova_wilks(bal, garr[obs], covariates = covariates, samples = full.columns[obs].tolist(), factor = None if interaction is None else farr[obs])[1] if len(bal) else np.nan
+            except ValueError:
+                bal_p = np.nan
+            stats = (*stats, context_terms(parts, garr, covariates = covariates, samples = full.columns.tolist(), factor = interaction))
             explained = _explained_by((names + ['own'])[:len(shift)], shift, top = top_explained, signed = False)
-            if min((usable & (garr == g)).sum() for g in levels) < 2:
+            if min((usable & (garr == g)).sum() for g in levels) < 2 or (interaction is not None and min((usable & (garr == a) & (farr == b)).sum() for a in levels for b in np.unique(farr)) < 2):
                 rows[p] = (explained, np.nan, np.nan, bal_p, *stats)  # a parent that occurs only inside its children is purely inherited (Own share 0), and one whose own context is too rare in a group is untested: neither has a residual test
                 continue
             r = np.log2(np.maximum(resid, 0.0000001)) - ref
+            if interaction is not None:  # the interaction of the residual part, as for the marginal values
+                _, ssr_r, dfr_r, ssb_r, _, _ = _covariate_fit(np.where(usable, r, np.nan)[None], groups, covariates, full.columns.tolist(), factor = interaction)
+                mse_r = ssr_r[0] / dfr_r[0]
+                rows[p] = (explained, fdtrc(h, dfr_r[0], ssb_r[0] / h / (mse_r + scale_var)), (ssb_r[0] - h * mse_r) / (ssb_r[0] + (usable.sum() - h) * mse_r), bal_p, *stats) if np.isfinite(ssr_r[0]) else (explained, np.nan, np.nan, bal_p, *stats)
+                continue
             if covariates is not None:  # ANCOVA of the residual part, as for the marginal values, where it can be fit
                 ar, ssr_r, dfr_r, ssb_r, _, _ = _covariate_fit(np.where(usable, r, np.nan)[None], groups, covariates, full.columns.tolist())
                 if np.isfinite(ssr_r[0]):
@@ -1634,7 +1811,8 @@ def get_glycanova(
                        omega_squared(r[usable], garr[usable].tolist()), bal_p, *stats)
         for k, v in _decomposition_columns(rows, df_out['Glycan'].tolist(), alpha).items():
             df_out[k] = v
-    df_out.attrs.update({'alpha': alpha, 'n': len(groups), 'test': ('moderated ' if moderate_variance and len(X) > 1 else '') + 'ANCOVA' if covariates is not None else 'moderated ANOVA' if moderate_variance and len(X) > 1 else "Welch's ANOVA", 'transform': df_org.attrs.get('transform', transform), 'paired': False,
+    df_out.attrs.update({'alpha': alpha, 'n': len(groups), 'test': ('moderated ' if moderate_variance and len(X) > 1 else '') + 'F test of the interaction' + (' with covariates' if covariates is not None else '') if interaction is not None else
+                         ('moderated ' if moderate_variance and len(X) > 1 else '') + 'ANCOVA' if covariates is not None else 'moderated ANOVA' if moderate_variance and len(X) > 1 else "Welch's ANOVA", 'transform': df_org.attrs.get('transform', transform), 'paired': False,
                          'dataset': df_org.attrs.get('dataset', ''), 'provenance': df_org.attrs.get('provenance', {})})
     return df_out.sort_values(by = 'corr p-val'), posthoc_results
 

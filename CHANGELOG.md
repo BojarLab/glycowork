@@ -3,7 +3,7 @@
 ## [1.12.3]
 - The desktop app marks each sample group in the sample list and the Assign menu with the color its points have in the PCA and PCoA (e772034)
 - Bumped `viscose` requirement to `0.4.4` (151c952)
-- The `ml` extra requires `torch<2.16`, as torch 2.16 removed `torch.jit.script`, without which `torch_geometric` fails to import ()
+- The `ml` extra requires `torch<2.16`, as torch 2.16 removed `torch.jit.script`, without which `torch_geometric` fails to import (b98bbf5)
 
 ### motif
 #### tokenization
@@ -18,13 +18,27 @@
 - `sanitize_iupac`, and with it `canonicalize_iupac`, sets linkage positions that their residue does not have to `?`, such as `Gal(b1-9)Glc` to `Gal(b1-?)Glc`, which were passed on as-is (as WURCS `a9-b1`, or `a0` for `Gal(b1-6)Ara-ol`); its new `verbose` keyword (default False) prints each position it sets to `?`. `glycan_to_wurcs` and `glycan_to_glycoct` now run their input through `sanitize_iupac` as well (4e3f0cd)
 
 ##### Fixed 🐛
-- `glycan_to_smiles`, `glycan_to_mass`, `smiles_to_iupac`, `glycan_to_wurcs`, and `wurcs_to_iupac` read `EtN` as ethanolamine (2-aminoethyl, as in df_glycan's `Man1EtN` and `GlcNAc1EtN`), where they read an ethyl group plus an amine on the next free carbon, so that `Glc1EtN` came out as `GlcN1Et`, 16 Da too light ()
-- `smiles_to_iupac` names an alditol that has two names by IUPAC's alphabetical rule (2-Carb-2.2.2: `D-Ara-ol`, not `Lyx-ol`; `L-Glc-ol`, not `Gul-ol`; `D-Alt-ol`, not `Tal-ol`), keeps the numbering of an amino alditol's amino sugar (`TalNAc-ol`), and numbers an alditol from the end whose phosphate links it to the rest of the glycan, so that `D-Ara1P-ol(1-3)Rha` and the df_glycan glycans with it no longer fail with 'found 2 reducing ends', and `Man(b1-5)D-Ara-ol` no longer comes back as `Man(b1-1)Lyx-ol` ()
+- `glycan_to_smiles`, `glycan_to_mass`, `smiles_to_iupac`, `glycan_to_wurcs`, and `wurcs_to_iupac` read `EtN` as ethanolamine (2-aminoethyl, as in df_glycan's `Man1EtN` and `GlcNAc1EtN`), where they read an ethyl group plus an amine on the next free carbon, so that `Glc1EtN` came out as `GlcN1Et`, 16 Da too light (dd51821)
+- `smiles_to_iupac` names an alditol that has two names by IUPAC's alphabetical rule (2-Carb-2.2.2: `D-Ara-ol`, not `Lyx-ol`; `L-Glc-ol`, not `Gul-ol`; `D-Alt-ol`, not `Tal-ol`), keeps the numbering of an amino alditol's amino sugar (`TalNAc-ol`), and numbers an alditol from the end whose phosphate links it to the rest of the glycan, so that `D-Ara1P-ol(1-3)Rha` and the df_glycan glycans with it no longer fail with 'found 2 reducing ends', and `Man(b1-5)D-Ara-ol` no longer comes back as `Man(b1-1)Lyx-ol` (1879e85)
 - `linearcode_to_iupac`, and with it `canonicalize_iupac`, reads LinearCode residues better now (1a7c4b8)
 - `PDB_TO_IUPAC` maps `MFU` (methyl alpha-L-fucopyranoside) to `Fuc1Me(a`, with its anomer like every other code (1a7c4b8)
 - `PDB_TO_IUPAC` reads six more residue names that GlycoShape writes in its structures, in GLYCAM's notation where the PDB has no code: `5AD` (alpha-D-Araf linked at O5), `ZOA` (alpha-D-GalA linked at O2 and O3, and `ZOA2SO3` for its 2-sulfate), `4OB` (beta-D-GalA linked at O4), `2kB` (beta-L-Gul linked at O2), and `BTR` (QuiNAc4NAc) (151c952)
-- `wurcs_to_iupac`, and with it `canonicalize_iupac`, reads uronic acids that `wurcs_tokens.json` lacks from their skeleton, so that 2-deoxy-D-arabino-hexuronic acid (WURCS `ad122A`, written by `glycan_to_wurcs` for `D-2dAraHexA`) comes back as `D-2dAraHexA`, where it was read as `HexA` of unknown stereochemistry ()
-- `wurcs_to_iupac`, and with it `canonicalize_iupac`, keeps the anhydro bridge of 1,5-anhydro-N-acetylglucosaminitol (WURCS `h2122h_1-5_2*NCC/3=O`), which it read as `GlcNAc-ol`, so that `GlcNAc(b1-4)1,5-Anhydro-GlcNAc-ol` and the other df_glycan glycans ending in it came back from WURCS as a different molecule ()
+- `wurcs_to_iupac`, and with it `canonicalize_iupac`, reads uronic acids that `wurcs_tokens.json` lacks from their skeleton, so that 2-deoxy-D-arabino-hexuronic acid (WURCS `ad122A`, written by `glycan_to_wurcs` for `D-2dAraHexA`) comes back as `D-2dAraHexA`, where it was read as `HexA` of unknown stereochemistry (c1e8a75)
+- `wurcs_to_iupac`, and with it `canonicalize_iupac`, keeps the anhydro bridge of 1,5-anhydro-N-acetylglucosaminitol (WURCS `h2122h_1-5_2*NCC/3=O`), which it read as `GlcNAc-ol`, so that `GlcNAc(b1-4)1,5-Anhydro-GlcNAc-ol` and the other df_glycan glycans ending in it came back from WURCS as a different molecule (5d0314c)
 - `wurcs_to_iupac`, and with it `canonicalize_iupac`, numbers L-arabinitol (`Ara-ol`, WURCS `h221h`) from C1 again, so its linkage and substituent positions are no longer mirrored: `glycan_to_wurcs` writes it from C5, as WURCS does, and `Man(b1-5)Ara-ol` came back as `Man(b1-1)Ara-ol`; `glytoucan_to_glycan` returns G49912TC as `Rha(a1-2)Ara-ol` (df_glycan's G15645HT), where it gave `Rha(a1-4)Ara-ol` (1172c85)
 
 ##### Deprecated ⚠️
+
+#### analysis
+##### Added ✨
+- `get_differential_expression` takes `interaction = (group3, group4)` and tests whether the change from group1 to group2 differs from the change from group3 to group4 (a drug's effect without and with a second drug, a knockout's in two backgrounds): the difference in differences on the log-ratio scale, by a moderated t-test of one contrast of the four group means (with covariates and TREAT too), or with `paired = True` of the paired changes; motif decompositions test the interaction as well ()
+- `get_glycanova` takes `interaction`, a second factor label per sample, and tests the groups-by-factor interaction by a moderated F test of the additive model against one mean per cell, with partial omega squared and post-hoc differences in differences of every two groups between every two levels ()
+- A feature absent from a whole group (cell) is tested for the interaction on the log-ratio scale, with its non-detections censored below the lowest value detected in their sample, since tests of detection alone never call a glycan lost only in a double knockout; a call also needs its detection to differ beyond chance within the groups and within the levels (exact stratified Fisher tests), so that glycans present in some samples only, which empty a cell by chance, are not called, and a glycan lost in one cell of three samples is not called, like one lost in a group of three ()
+
+##### Fixed 🐛
+- `get_glycanova` with `motifs = True` and `covariates` no longer fails with 'The covariates are confounded with the groups' when the few samples that measured every part of a parent motif cannot tell a covariate from the groups (any continuous covariate on `human_colorectal_O_PMC9254241`); that motif's redistribution is left untested, as in `get_differential_expression` ()
+
+### glycan_data
+#### stats
+##### Added ✨
+- `censored_interaction_test`, the interaction test of features absent from a whole cell; `manova_wilks`, `context_terms` and `_covariate_fit` take `factor`, for the interaction of the groups with a second factor ()

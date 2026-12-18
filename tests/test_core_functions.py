@@ -3914,6 +3914,21 @@ def test_detection_test_is_exact():
     # paired: McNemar on the discordant pairs
     paired = np.array([1, 1, 1, 0, 0, 0], dtype = bool)
     assert np.isclose(detection_test(paired[None], [[0, 1, 2], [3, 4, 5]], paired = True)[0][0], 0.25)
+    # the censored interaction test: without non-detections the F test of the interaction; a glycan lost in one of four cells of three samples, well above the detection limit
+    # elsewhere, is held to the detection test within its group and level (3 of 3 against 0 of 3, p = 0.1), as a glycan lost in a group of three is
+    from glycowork.glycan_data.stats import censored_interaction_test
+    rng = np.random.default_rng(0)
+    a, b = np.repeat([0, 1], 6), np.tile(np.repeat([0, 1], 3), 2)
+    Y = rng.normal(size = (3, 12)) + a
+    p, F, h = censored_interaction_test(Y, np.ones((3, 12), bool), np.full((3, 12), -np.inf), a, b)
+    D_add, D_full = np.column_stack([np.ones(12), a, b]).astype(float), ((a * 2 + b)[:, None] == np.arange(4)).astype(float)
+    for i in range(3):
+        ssr_add, ssr_full = [np.linalg.lstsq(D, Y[i], rcond = None)[1][0] for D in (D_add, D_full)]
+        assert np.isclose(F[i], (ssr_add - ssr_full) / (ssr_full / 8))
+    assert np.allclose(h, 0)
+    y = np.array([3.5, 3.8, 3.3, 3.6, 3.2, 3.9, 3.4, 3.7, 3.1, -9, -9, -9])
+    p, F, h = censored_interaction_test(y[None], (y > 0)[None], np.zeros((1, 12)), a, b)
+    assert np.isclose(p[0], 0.1) and np.isclose(h[0], -np.pi)
 
 
 def test_get_BF_small_p():
@@ -6932,6 +6947,43 @@ def test_get_differential_expression():
     assert decomposed.any() and adjusted.loc[decomposed, ['Residual p-val', 'Redistribution p-val']].stack().between(0, 1).all()
     with pytest.raises(ValueError, match = 'more than once'):
         _covariate_fit(np.ones((4, 8)), [0] * 4 + [1] * 4, pd.Series(range(9), index = list('abcdefgh') + ['a']), list('abcdefgh'))
+    # Interaction: the difference in differences of a 2 x 2 design is the A:B coefficient of the two-factor linear model (unmoderated, without scale uncertainty), and
+    # its paired form the pooled t-test of the paired changes; a glycan up 4-fold in the fourth group alone is the call
+    from scipy.special import stdtr
+    from scipy.stats import ttest_ind
+    rng = np.random.default_rng(5)
+    glycans_i, samples_i = [f'Hex{i + 3}HexNAc{2 + i % 3}' for i in range(20)], [f's{i}' for i in range(24)]
+    X_i = 2 ** rng.normal(4, 0.5, (20, 24))
+    X_i[0, 18:] *= 4
+    df_i = pd.DataFrame(X_i, columns = samples_i)
+    df_i.insert(0, 'glycan', glycans_i)
+    q = [samples_i[i:i + 6] for i in range(0, 24, 6)]
+    kw = dict(impute = False, moderate_variance = False, gamma = 0)
+    res = get_differential_expression(df_i, group1 = q[0], group2 = q[1], interaction = (q[2], q[3]), **kw).set_index('Glycan')
+    clr = preprocess_data(df_i, group1 = [1] * 6 + [2] * 6 + [3] * 6 + [4] * 6, group2 = [], experiment = 'anova', impute = False, gamma = 0)[0]
+    a_i, b_i = np.tile(np.repeat([0.0, 1.0], 6), 2), np.repeat([0.0, 1.0], 12)
+    D = np.column_stack([np.ones(24), a_i, b_i, a_i * b_i])
+    for g in glycans_i[:5]:
+        beta, ssr = np.linalg.lstsq(D, clr.loc[g].to_numpy(), rcond = None)[:2]
+        se = np.sqrt(ssr[0] / 20 * np.linalg.inv(D.T @ D)[3, 3])
+        assert np.isclose(res.loc[g, 'Log2FC'], beta[3]) and np.isclose(res.loc[g, 'p-val'], 2 * stdtr(20, -abs(beta[3] / se)))
+    assert res.index[res['significant']].tolist() == [glycans_i[0]] and res.loc[glycans_i[0], 'Log2FC'] > 1.5 and res.attrs['test'] == 't-test of the interaction'
+    paired_i = get_differential_expression(df_i, group1 = q[0], group2 = q[1], interaction = (q[2], q[3]), paired = True, **kw).set_index('Glycan')
+    assert np.allclose(paired_i.loc[clr.index, 'p-val'], ttest_ind(clr[q[3]].to_numpy() - clr[q[2]].to_numpy(), clr[q[1]].to_numpy() - clr[q[0]].to_numpy(), axis = 1).pvalue)
+    # a glycan lost in the fourth group alone is tested with its non-detections censored below each sample's lowest detected value (tests of detection alone fit three
+    # detected cells and an empty one by the additive model and never call it), and held to the detection test within its group and level, 2 / C(12, 6) for 6 of 6
+    # against 0 of 6; its effect size is the difference in differences of Cohen's h
+    from math import comb
+    lost = df_i.copy()
+    lost.loc[1, samples_i] *= 8
+    lost.loc[1, q[3]] = 0
+    res = get_differential_expression(lost, group1 = q[0], group2 = q[1], interaction = (q[2], q[3])).set_index('Glycan')
+    assert np.isclose(res.loc[glycans_i[1], 'p-val'], 2 / comb(12, 6)) and res.loc[glycans_i[1], 'significant'] and np.isclose(res.loc[glycans_i[1], 'Effect size'], -np.pi)
+    for bad, msg in ((dict(interaction = (q[2], q[3]), sets = True), 'sets'), (dict(interaction = (q[2], q[3]), monte_carlo = True), 'monte_carlo'), (dict(interaction = q[2]), 'second pair'),
+                     (dict(interaction = (q[2], ['x', 'y'])), 'not in the input'), (dict(interaction = (q[2], q[3][:1])), 'at least two'), (dict(interaction = (q[2], q[3][:4]), paired = True), 'same size'),
+                     (dict(interaction = (q[2], q[0][:3])), 'more than one'), (dict(interaction = (q[2], q[3]), custom_scale = 2.0), 'custom_scale')):
+        with pytest.raises(ValueError, match = msg):
+            get_differential_expression(df_i, group1 = q[0], group2 = q[1], impute = False, **bad)
     # Monte Carlo samples the CLR: motifs get their instances too (both crashed in the reshape), explicit ALR and sets are refused
     mc = pd.DataFrame(2 ** np.random.default_rng(0).normal(3, 0.3, (6, 8)), columns = [f's{i}' for i in range(8)])
     mc.insert(0, 'glycan', ['Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc', 'Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc', 'Fuc(a1-2)Gal(b1-3)GalNAc',
@@ -7067,6 +7119,13 @@ def test_redistribution_hybrid():
     assert 0 <= manova_wilks(bal, three)[1] <= 1
     rng = np.random.default_rng(1)
     assert all(np.isclose(manova_wilks(np.hstack([a, a[:, ::-1]]), [0] * 8 + [1] * 8)[1], 1) for a in (rng.normal(size = (2, 8)) for _ in range(200)))  # equal means: lambda rounded above 1 and gave NaN
+    # with factor, the groups-by-factor interaction: on one balance the univariate interaction F, and no test where a cell has no sample
+    two_f = np.array([0, 1] * 8)
+    D_add, D_full = np.column_stack([np.ones(16), groups, two_f]).astype(float), ((groups * 2 + two_f)[:, None] == np.arange(4)).astype(float)
+    ssr_add, ssr_full = [np.linalg.lstsq(D, bal[0], rcond = None)[1][0] for D in (D_add, D_full)]
+    assert np.isclose(manova_wilks(bal[:1], groups, samples = samples, factor = two_f)[0], (ssr_add - ssr_full) / (ssr_full / 12))
+    keep = ~((groups == 1) & (two_f == 1))
+    assert np.isnan(manova_wilks(bal[:, keep], groups[keep], samples = [s for s, k in zip(samples, keep) if k], factor = two_f[keep])[1])
     # one context per part, free of each sample's scale; two parts are one context, whose F is the t-test on their log-ratio; one part has none
     terms = context_terms(parts, groups)
     assert terms.shape == (4, 5) and np.allclose(terms[:, :4], context_terms(parts * rng.random(16), groups)[:, :4])
@@ -7076,6 +7135,13 @@ def test_redistribution_hybrid():
     assert np.isclose(f.sf(one[0, 0] / (one[0, 1] / one[0, 2]), one[0, 3], one[0, 2]), ttest_ind(lr[groups == 1], lr[groups == 0]).pvalue)
     pair = context_terms(parts[:2], groups, paired = True)[0]
     assert np.isclose(f.sf(pair[0] / (pair[1] / pair[2]), pair[3], pair[2]), ttest_rel(lr[groups == 1], lr[groups == 0]).pvalue)
+    # with factor, each context's interaction: the F of its additive model against one mean per cell, or, paired, the change within pairs compared between factor levels
+    inter = context_terms(parts[:2], groups, samples = samples, factor = two_f)[0]
+    ssr_add, ssr_full = [np.linalg.lstsq(D, lr, rcond = None)[1][0] for D in (D_add, D_full)]
+    assert np.allclose(inter[:4], [ssr_add - ssr_full, ssr_full, 12, 1])
+    pair = context_terms(parts[:2], groups, paired = True, samples = samples, factor = two_f)[0]
+    change = lr[8:] - lr[:8]
+    assert np.isclose(f.sf(pair[0] / (pair[1] / pair[2]), pair[3], pair[2]), ttest_ind(change[two_f[8:] == 1], change[two_f[8:] == 0]).pvalue)
     # a context measured in too few samples keeps its weight without a test, and a rare part weighs little
     gaps = parts.copy()
     gaps[3, 1:8] = np.nan
@@ -7259,6 +7325,42 @@ def test_get_glycanova():
     adjusted = get_glycanova(skin, groups = labels_s, motifs = True, random_state = 0, covariates = cov_s)[0]
     decomposed = adjusted['Residual p-val'].notna()
     assert decomposed.any() and adjusted.loc[decomposed, ['Residual p-val', 'Redistribution p-val']].stack().between(0, 1).all()
+    # Interaction: the F of the additive model of groups and factor against one mean per cell, which for two groups and two levels is the square of the DE interaction t;
+    # the post-hoc tests are the differences in differences of every two groups at every two levels
+    from scipy.special import fdtrc
+    rng = np.random.default_rng(5)
+    glycans_i, samples_i = [f'Hex{i + 3}HexNAc{2 + i % 3}' for i in range(20)], [f's{i}' for i in range(24)]
+    X_i = 2 ** rng.normal(4, 0.5, (20, 24))
+    X_i[0, [14, 17, 20, 23]] *= 4
+    df_i = pd.DataFrame(X_i, columns = samples_i)
+    df_i.insert(0, 'glycan', glycans_i)
+    a3, b3, kw = [0, 1, 2] * 8, [0] * 12 + [1] * 12, dict(impute = False, moderate_variance = False, gamma = 0)
+    res, posthoc_i = get_glycanova(df_i, groups = a3, interaction = b3, **kw)
+    res = res.set_index('Glycan')
+    clr = preprocess_data(df_i, group1 = [f'{a}{b}' for a, b in zip(a3, b3)], group2 = [], experiment = 'anova', impute = False, gamma = 0)[0]
+    D_add, D_full = np.column_stack([np.array(a3)[:, None] == np.arange(3), b3]).astype(float), ((np.array(a3) * 2 + np.array(b3))[:, None] == np.arange(6)).astype(float)
+    for g in glycans_i[:5]:
+        ssr_add, ssr_full = [np.linalg.lstsq(D, clr.loc[g].to_numpy(), rcond = None)[1][0] for D in (D_add, D_full)]
+        F = (ssr_add - ssr_full) / 2 / (ssr_full / 18)
+        assert np.isclose(res.loc[g, 'F statistic'], F) and np.isclose(res.loc[g, 'p-val'], fdtrc(2, 18, F))
+    assert res.loc[glycans_i[0], 'significant'] and list(posthoc_i) == res.index[res['significant']].tolist() and res.attrs['test'] == 'F test of the interaction'
+    assert list(posthoc_i[glycans_i[0]].columns) == ['group1', 'group2', 'factor1', 'factor2', 'meandiff', 'p-adj', 'lower', 'upper', 'reject'] and len(posthoc_i[glycans_i[0]]) == 3
+    a2 = [0] * 6 + [1] * 6 + [0] * 6 + [1] * 6
+    two = get_glycanova(df_i, groups = a2, interaction = b3, posthoc = False, **kw)[0].set_index('Glycan')
+    de = get_differential_expression(df_i, group1 = samples_i[:6], group2 = samples_i[6:12], interaction = (samples_i[12:18], samples_i[18:]), **kw).set_index('Glycan')
+    assert np.allclose(two.loc[de.index, 'p-val'], de['p-val'])
+    for bad, msg in (([0] * 24, 'two or more factor levels'), ([0 if a == 2 else b for a, b in zip(a3, b3)], 'none for'), (b3[:-1], 'interaction')):
+        with pytest.raises(ValueError, match = msg):
+            get_glycanova(df_i, groups = a3, interaction = bad, impute = False)
+    # a glycan lost at 24 days under butyrate alone, in three samples, is held to the detection test of 3 of 3 against 0 of 3 within that time point (p = 0.1), however large its censored F
+    bu = glycomics_data_loader.human_colorectal_butyrate_O_PMID36669592
+    labs = [c.rsplit('_', 1)[0] for c in bu.columns[1:]]
+    res_bu = get_glycanova(bu, groups = [lab.replace('_bu', '') for lab in labs], interaction = ['bu' if lab.endswith('_bu') else 'ctrl' for lab in labs])[0].set_index('Glycan')
+    assert np.isclose(res_bu.loc['Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc', 'p-val'], 0.1) and res_bu.loc['Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc', 'F statistic'] > 100
+    # a covariate that the few samples measuring every part of a parent cannot tell from the groups leaves that redistribution untested, as in get_differential_expression, instead of failing the call
+    crc = glycomics_data_loader.human_colorectal_O_PMC9254241
+    res_crc = get_glycanova(crc, groups = list(crc.groups), motifs = True, covariates = pd.Series(np.random.default_rng(0).normal(size = len(crc.columns) - 1), index = crc.columns[1:]))[0]
+    assert not res_crc.empty
 
 
 def test_select_grouping():
