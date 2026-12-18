@@ -19,6 +19,7 @@
 
 ##### Fixed 🐛
 - `glycan_to_smiles`, `glycan_to_mass`, `smiles_to_iupac`, `glycan_to_wurcs`, and `wurcs_to_iupac` read `EtN` as ethanolamine (2-aminoethyl, as in df_glycan's `Man1EtN` and `GlcNAc1EtN`), where they read an ethyl group plus an amine on the next free carbon, so that `Glc1EtN` came out as `GlcN1Et`, 16 Da too light ()
+- `smiles_to_iupac` names an alditol that has two names by IUPAC's alphabetical rule (2-Carb-2.2.2: `D-Ara-ol`, not `Lyx-ol`; `L-Glc-ol`, not `Gul-ol`; `D-Alt-ol`, not `Tal-ol`), keeps the numbering of an amino alditol's amino sugar (`TalNAc-ol`), and numbers an alditol from the end whose phosphate links it to the rest of the glycan, so that `D-Ara1P-ol(1-3)Rha` and the df_glycan glycans with it no longer fail with 'found 2 reducing ends', and `Man(b1-5)D-Ara-ol` no longer comes back as `Man(b1-1)Lyx-ol` ()
 - `linearcode_to_iupac`, and with it `canonicalize_iupac`, reads LinearCode residues better now (1a7c4b8)
 - `PDB_TO_IUPAC` maps `MFU` (methyl alpha-L-fucopyranoside) to `Fuc1Me(a`, with its anomer like every other code (1a7c4b8)
 - `PDB_TO_IUPAC` reads six more residue names that GlycoShape writes in its structures, in GLYCAM's notation where the PDB has no code: `5AD` (alpha-D-Araf linked at O5), `ZOA` (alpha-D-GalA linked at O2 and O3, and `ZOA2SO3` for its 2-sulfate), `4OB` (beta-D-GalA linked at O4), `2kB` (beta-L-Gul linked at O2), and `BTR` (QuiNAc4NAc) (151c952)
