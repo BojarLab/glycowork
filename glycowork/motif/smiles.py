@@ -905,18 +905,6 @@ def _chain_table() -> dict: # {(carbons, chirality of each carbon): [(alditol, p
     return _CHAINS
 
 
-def _carbon_chain(start: int, # Carbon atom to start from
-                  elements: list, # Element of each atom
-                  adjacency: dict # {atom: set of bonded atoms}
-                  ) -> set: # Carbons connected to it through carbon-carbon bonds
-    "The carbon skeleton an atom belongs to, so that a sugar chain can be told from the two carbons of an ethanolamine or the three of a glycerol"
-    chain, stack = {start}, [start]
-    while stack:
-        stack += [other for other in adjacency[stack.pop()] if elements[other] == 'C' and other not in chain]
-        chain |= set(stack)
-    return chain
-
-
 def _adjacency(atoms: list, # Atoms of the molecule
                bonds: list # Bonds of the molecule
                ) -> dict: # {atom: set of bonded atoms}
@@ -1111,11 +1099,7 @@ def smiles_to_iupac(smiles: str, # SMILES string of a glycan
                          'ring_size': ring_size, 'anomeric': number[anomeric], 'holders': {p: h for p, h in holders.items() if not any(p in pair for pair in anhydro)},
                          'carbons': carbons, 'extra': {holders[q] for p, q in anhydro}, 'mods': [], 'children': [], 'suffix': ''})
     seen, best, taken = {atom for residue in residues for atom in residue['number']}, {}, {holder for residue in residues for holder in residue['holders'].values()}
-    sugar = {atom for residue in residues for atom in residue['number']} | {atom for atom, element in enumerate(elements) if element == 'C' and len(_carbon_chain(atom, elements, adjacency)) >= 4}
-
-    def bridges_out(holder, chain):  # whether this oxygen leads through a phosphate or sulfate to another sugar, as the O1 of D-Ara1P-ol(1-3)Rha does
-        return any(elements[group] in ('P', 'S') and any(other != holder and elements[other] == 'O' and any(c in sugar and c not in chain for c in adjacency[other])
-                                                         for other in adjacency[group]) for group in adjacency[holder])
+    chains = []
     for start in [atom for atom, element in enumerate(elements) if element == 'C' and atom not in seen]:  # then the open chains no ring numbered: alditols, aldonic acids, anhydro alditols
         if start in seen:
             continue
@@ -1124,6 +1108,13 @@ def smiles_to_iupac(smiles: str, # SMILES string of a glycan
             stack += [other for other in adjacency[stack.pop()] if elements[other] == 'C' and other not in seen | chain]
             chain |= set(stack)
         seen |= chain
+        chains.append((start, chain))
+    sugar = {atom for residue in residues for atom in residue['number']} | {atom for start, chain in chains if len(chain) >= 4 for atom in chain}  # not the two carbons of an ethanolamine or the three of a glycerol
+
+    def bridges_out(holder, chain):  # whether this oxygen leads through a phosphate or sulfate to another sugar, as the O1 of D-Ara1P-ol(1-3)Rha does
+        return any(elements[group] in ('P', 'S') and any(other != holder and elements[other] == 'O' and any(c in sugar and c not in chain for c in adjacency[other])
+                                                         for other in adjacency[group]) for group in adjacency[holder])
+    for start, chain in chains:
         if len(chain) == 6 and all(len(adjacency[atom] & chain) == 2 for atom in chain):  # a carbocycle: inositol, numbered like the 1D-myo template wherever that fits with the lowest locants
             ring, inositol = [start], _chain_table()['Ins']
             while len(ring) < 6:
