@@ -2598,6 +2598,15 @@ def test_wurcs_l_arabinitol_round_trip():
     assert canonicalize_iupac(glycan_to_wurcs("Man(b1-5)D-Ara-ol")) == "Man(b1-5)D-Ara-ol"  # D-arabinitol keeps its numbering
 
 
+def test_wurcs_1_5_anhydro_glcnac_ol_round_trip():
+    # h2122h_1-5 is 1,5-anhydro-D-glucitol: C1 is a CH2 inside the ring, so the 1-5 bridge is an anhydro bridge, not a reducing ring, and must not be dropped
+    assert glycan_to_wurcs("GlcNAc(b1-4)1,5-Anhydro-GlcNAc-ol") == "WURCS=2.0/2,2,1/[h2122h_1-5_2*NCC/3=O][a2122h-1b_1-5_2*NCC/3=O]/1-2/a4-b1"
+    assert wurcs_to_iupac("WURCS=2.0/2,2,1/[h2122h_1-5_2*NCC/3=O][a2122h-1b_1-5_2*NCC/3=O]/1-2/a4-b1") == "GlcNAc(b1-4)1,5-Anhydro-GlcNAc-ol"
+    for glycan in ["Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)1,5-Anhydro-GlcNAc-ol", "GlcNAc(b1-4)[Fuc(b1-6)]1,5-Anhydro-GlcNAc-ol"]:  # df_glycan glycans
+        assert compare_glycans(wurcs_to_iupac(glycan_to_wurcs(glycan)), glycan)
+    assert wurcs_to_iupac("WURCS=2.0/1,1,0/[h2122h_2*NCC/3=O]/1/") == "GlcNAc-ol"  # the plain alditol, without the bridge, stays as it is
+
+
 def test_oxford_to_iupac():
     # Test basic N-glycan
     assert "GlcNAc" in oxford_to_iupac("M3")

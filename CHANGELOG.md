@@ -20,6 +20,7 @@
 - `linearcode_to_iupac`, and with it `canonicalize_iupac`, reads LinearCode residues better now (1a7c4b8)
 - `PDB_TO_IUPAC` maps `MFU` (methyl alpha-L-fucopyranoside) to `Fuc1Me(a`, with its anomer like every other code (1a7c4b8)
 - `PDB_TO_IUPAC` reads six more residue names that GlycoShape writes in its structures, in GLYCAM's notation where the PDB has no code: `5AD` (alpha-D-Araf linked at O5), `ZOA` (alpha-D-GalA linked at O2 and O3, and `ZOA2SO3` for its 2-sulfate), `4OB` (beta-D-GalA linked at O4), `2kB` (beta-L-Gul linked at O2), and `BTR` (QuiNAc4NAc) ()
+- `wurcs_to_iupac`, and with it `canonicalize_iupac`, keeps the anhydro bridge of 1,5-anhydro-N-acetylglucosaminitol (WURCS `h2122h_1-5_2*NCC/3=O`), which it read as `GlcNAc-ol`, so that `GlcNAc(b1-4)1,5-Anhydro-GlcNAc-ol` and the other df_glycan glycans ending in it came back from WURCS as a different molecule ()
 - `wurcs_to_iupac`, and with it `canonicalize_iupac`, numbers L-arabinitol (`Ara-ol`, WURCS `h221h`) from C1 again, so its linkage and substituent positions are no longer mirrored: `glycan_to_wurcs` writes it from C5, as WURCS does, and `Man(b1-5)Ara-ol` came back as `Man(b1-1)Ara-ol`; `glytoucan_to_glycan` returns G49912TC as `Rha(a1-2)Ara-ol` (df_glycan's G15645HT), where it gave `Rha(a1-4)Ara-ol` (1172c85)
 
 ##### Deprecated ⚠️
