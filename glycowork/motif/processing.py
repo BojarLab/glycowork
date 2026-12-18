@@ -1269,8 +1269,13 @@ def get_mono(token: str # WURCS monosaccharide token
             if not base and (m := re.fullmatch(r'([^-_]+)(?:-\dx_(\d)-(\d))?', stem)):  # skeletons wurcs_tokens.json lacks (Leg, Dha, Ko), first with every amine position as the skeleton's (Pse5Ac7Fo, written as on Neu5Ac)
                 ring = (int(m.group(2)), int(m.group(3))) if m.group(2) else None
                 positions = tuple(sorted(int(p) for p, _, chem in (c.partition('*') for c in chunks[1:]) if chem[:1] == 'N' and p.isdigit()))
-                base = _WURCS_BACKBONES.get((m.group(1), ring, positions)) or _WURCS_BACKBONES.get((m.group(1), ring, ()))
-                amines = [str(p) for p in positions] if base and (m.group(1), ring, positions) in _WURCS_BACKBONES else []
+                code = m.group(1)
+                known = lambda c: (c, ring, positions) in _WURCS_BACKBONES or (c, ring, ()) in _WURCS_BACKBONES
+                if not known(code) and code.endswith('A') and known(code[:-1] + 'h'):
+                    code = code[:-1] + 'h'  # a uronic acid the table lacks (D-2dAraHexA, ad122A) is read from its skeleton with the primary alcohol
+                base = _WURCS_BACKBONES.get((code, ring, positions)) or _WURCS_BACKBONES.get((code, ring, ()))
+                amines = [str(p) for p in positions] if base and (code, ring, positions) in _WURCS_BACKBONES else []
+                base = base + 'A' if base and code != m.group(1) else base
             if not base and len(
                     descriptor) == 6:  # dideoxyhexose without a tabulated stereocode, e.g. a12d1m -> 4d6dHex
                 deoxy = sorted([str(i + 1) for i, c in enumerate(descriptor) if c == 'd'] + (
