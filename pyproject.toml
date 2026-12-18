@@ -43,7 +43,8 @@ Changelog = "https://github.com/BojarLab/glycowork/blob/master/CHANGELOG.md"
 Issues = "https://github.com/BojarLab/glycowork/issues"
 
 [project.optional-dependencies]
-ml = ["torch_geometric", "torch", "xgboost", "huggingface_hub>=0.16.0", "scikit-learn"]
+# torch 2.16 removed torch.jit.script, which torch_geometric (up to at least 2.8.1) calls on import
+ml = ["torch_geometric", "torch<2.16", "xgboost", "huggingface_hub>=0.16.0", "scikit-learn"]
 chem = ["rdkit>=2021.9.2", "py3Dmol"]
 all = ["glycowork[ml,chem]"]
 # nbdev's notebook runner (execnb) is its 'exec' extra since nbdev 3.3.32; the network tests display through IPython, which execnb brought
