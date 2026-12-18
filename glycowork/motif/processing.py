@@ -118,7 +118,7 @@ _GLYCOCT_BASETYPE = {'Glc': ('dglc', 'HEX', 1, ''), 'Gal': ('dgal', 'HEX', 1, ''
                      'Hex': ('', 'HEX', 1, '')}  # stem: (stereocode, superclass, anomeric carbon, ring-independent modifications) for writing GlycoCT
 _GLYCOCT_SUB = {'n-acetyl': 'NAc', 'n-sulfate': 'NS', 'sulfate': 'OS', 'phosphate': 'OP', 'n-glycolyl': 'NGc', 'glycolyl': 'OGc', 'acetyl': 'OAc', 'methyl': 'OMe', 'amino': 'N'}  # applied in order, so n-acetyl and n-glycolyl go before acetyl and glycolyl
 _WURCS_MOD = {'Br': 'Br', 'C': 'CMe', 'Cl': 'Cl', 'F': 'F', 'I': 'I', 'N': 'N', 'NC': 'NMe', 'NC=O': 'NFo',
-              'NCC/3=O': 'NAc', 'NCCO/3=O': 'NGc', 'NCN/3=N': 'NAm', 'NSO/3=O/3=O': 'NS', 'OC': 'Me', 'OC/2C': 'Et',
+              'NCC/3=O': 'NAc', 'NCCO/3=O': 'NGc', 'NCN/3=N': 'NAm', 'NSO/3=O/3=O': 'NS', 'OC': 'Me', 'OC/2C': 'Et', 'OCCN': 'EtN',
               'OC=O': 'Fo', 'OCC/3=O': 'Ac', 'OCCO': 'Gc', 'OCCO/3=O': 'Gc', 'OCC^RC/4O/3=O': 'Lac', 'OCC^SC/4O/3=O': 'Lac', 'OC^RCO/4=O/3C': 'Lac',
               'OPO/3O/3=O': 'P', 'PO/2O/2=O': 'P', 'OP^XOCCN/3O/3=O': 'PEtN', 'OP^XOCCNC/7C/7C/3O/3=O': 'PCho', 'OP^XOPO/5O/5=O/3O/3=O': 'PP',
               'OP^XOP^XOCCN/5O/5=O/3O/3=O': 'PPEtN', 'OSO/3=O/3=O': 'S', 'S': 'SH'}
@@ -126,7 +126,7 @@ _WURCS_MODSPLIT = re.compile(r'_(?=(?:\?|\d+(?:\|\d+)*)\*)')
 _WURCS_SIA_N = {'N': 'Neu', 'NCC/3=O': 'Neu5Ac', 'NCCO/3=O': 'Neu5Gc'}
 _WURCS_HLOSE = str.maketrans('5678', '1234')
 _WURCS_FROM_C5 = {'h221h': 'h211h'}  # alditols that WURCS numbers from C5, where its backbone score is lower, but whose glycowork name numbers them from C1: L-Ara-ol
-_WURCS_MAPS = {'Ac': 'OCC/3=O', 'Me': 'OC', 'Et': 'OC/2C', 'S': 'OSO/3=O/3=O', 'P': 'OPO/3O/3=O', 'PEtN': 'OP^XOCCN/3O/3=O', 'PCho': 'OP^XOCCNC/7C/7C/3O/3=O',
+_WURCS_MAPS = {'Ac': 'OCC/3=O', 'Me': 'OC', 'Et': 'OC/2C', 'EtN': 'OCCN', 'S': 'OSO/3=O/3=O', 'P': 'OPO/3O/3=O', 'PEtN': 'OP^XOCCN/3O/3=O', 'PCho': 'OP^XOCCNC/7C/7C/3O/3=O',
                'PP': 'OP^XOPO/5O/5=O/3O/3=O', 'PPEtN': 'OP^XOP^XOCCN/5O/5=O/3O/3=O', 'Gc': 'OCCO/3=O', 'Fo': 'OC=O', 'N': 'N', 'NAc': 'NCC/3=O', 'NGc': 'NCCO/3=O',
                'NS': 'NSO/3=O/3=O', 'NMe': 'NC', 'NFo': 'NC=O', 'NAm': 'NCN/3=N', 'F': 'F', 'Cl': 'Cl', 'Br': 'Br', 'I': 'I', 'SH': 'S', 'Lac': 'OC^RCO/4=O/3C'}  # glycowork modification: the MAP GlyTouCan writes for it in place of the hydroxyl
 _WURCS_SCORE = ({'m': 4, 'M': 10, 'h': 6, 'c': 8, 'C': 10, '1': 10, '2': 9, '3': 10, '4': 9, 'x': 8, '5': 12, '6': 11, '7': 12, '8': 11, 'X': 10, 'o': 17, 'A': 14, 'n': 4,

@@ -18,6 +18,7 @@
 - `sanitize_iupac`, and with it `canonicalize_iupac`, sets linkage positions that their residue does not have to `?`, such as `Gal(b1-9)Glc` to `Gal(b1-?)Glc`, which were passed on as-is (as WURCS `a9-b1`, or `a0` for `Gal(b1-6)Ara-ol`); its new `verbose` keyword (default False) prints each position it sets to `?`. `glycan_to_wurcs` and `glycan_to_glycoct` now run their input through `sanitize_iupac` as well (4e3f0cd)
 
 ##### Fixed 🐛
+- `glycan_to_smiles`, `glycan_to_mass`, `smiles_to_iupac`, `glycan_to_wurcs`, and `wurcs_to_iupac` read `EtN` as ethanolamine (2-aminoethyl, as in df_glycan's `Man1EtN` and `GlcNAc1EtN`), where they read an ethyl group plus an amine on the next free carbon, so that `Glc1EtN` came out as `GlcN1Et`, 16 Da too light ()
 - `linearcode_to_iupac`, and with it `canonicalize_iupac`, reads LinearCode residues better now (1a7c4b8)
 - `PDB_TO_IUPAC` maps `MFU` (methyl alpha-L-fucopyranoside) to `Fuc1Me(a`, with its anomer like every other code (1a7c4b8)
 - `PDB_TO_IUPAC` reads six more residue names that GlycoShape writes in its structures, in GLYCAM's notation where the PDB has no code: `5AD` (alpha-D-Araf linked at O5), `ZOA` (alpha-D-GalA linked at O2 and O3, and `ZOA2SO3` for its 2-sulfate), `4OB` (beta-D-GalA linked at O4), `2kB` (beta-L-Gul linked at O2), and `BTR` (QuiNAc4NAc) (151c952)
