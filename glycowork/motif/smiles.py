@@ -161,7 +161,7 @@ ENANTIOMER = {'4eLeg': 'D', '6dAlt': 'L', '6dAltf':
 SUBSTITUENTS = {  # modification: (form replacing a hydroxyl, form replacing an amine)
     'S': ('OS(=O)(=O)O', 'NS(=O)(=O)O'), 'P': ('OP(=O)(O)O', 'NP(=O)(O)O'), 'PP': ('OP(=O)(O)OP(=O)(O)O', None),
     'Me': ('OC', 'NC'), 'Ac': ('OC(C)=O', 'NC(C)=O'), 'Gc': ('OC(=O)CO', 'NC(=O)CO'), 'Fo': ('OC=O', 'NC=O'),
-    'Et': ('OCC', 'NCC'), 'Am': ('OC(C)=N', 'NC(C)=N'), 'Gro': ('OCC(O)CO', None), 'SH': ('S', None),
+    'Et': ('OCC', 'NCC'), 'EtN': ('OCCN', None), 'Am': ('OC(C)=N', 'NC(C)=N'), 'Gro': ('OCC(O)CO', None), 'SH': ('S', None),
     'PEtN': ('OP(=O)(O)OCCN', None), 'PCho': ('OP(=O)([O-])OCC[N+](C)(C)C', None), 'PGro': ('OP(=O)(O)OCC(O)CO', None),
     'PPEtN': ('OP(=O)(O)OP(=O)(O)OCCN', None), 'Aep': ('OP(=O)(O)CCN', None), 'Cm': ('OCC(=O)O', 'NCC(=O)O'),
     'Lac': ('O[C@H](C)C(=O)O', 'N[C@H](C)C(=O)O'), 'Pyr': ('OC(=O)C(C)=O', None), 'Cer': (CERAMIDE, None),
@@ -182,7 +182,7 @@ SUBSTITUENTS |= {  # acyl chains as in lipid A or Glc1Ole6Ac, and halogens that 
 }
 SUBSTITUENTS |= {'N' + name: (SUBSTITUENTS[name][1],) * 2 for name in ('Dco', 'Lau', 'Myr', 'Pam', 'Mar', 'Ste', 'Ole')}  # also written without a position, as in GlcNPam
 ANOMERIC = {  # what a modification on the anomeric position replaces that whole anomeric oxygen with
-    'S': 'OS(=O)(=O)O', 'P': 'OP(=O)(O)O', 'PP': 'OP(=O)(O)OP(=O)(O)O', 'Me': 'CO', 'Ac': 'CC(=O)O', 'Et': 'CCO',
+    'S': 'OS(=O)(=O)O', 'P': 'OP(=O)(O)O', 'PP': 'OP(=O)(O)OP(=O)(O)O', 'Me': 'CO', 'Ac': 'CC(=O)O', 'Et': 'CCO', 'EtN': 'NCCO',
     'Gc': 'OCC(=O)O', 'Fo': 'C(=O)O', 'Gro': 'OCC(O)CO', 'PEtN': 'NCCOP(=O)(O)O', 'PCho': 'C[N+](C)(C)CCOP(=O)([O-])O',
     'PGro': 'OCC(O)COP(=O)(O)O', 'PPEtN': 'NCCOP(=O)(O)OP(=O)(O)O', 'Cer': 'CCCCCCCCCCCCC/C=C/[C@@H](O)[C@@H](NC(=O)CCCCCCCCCCCCCCC)CO',
     'N': 'N', 'NAc': 'CC(=O)N', 'NMe': 'CN', 'NGc': 'OCC(=O)N', 'NS': 'OS(=O)(=O)N', 'NFo': 'C(=O)N',

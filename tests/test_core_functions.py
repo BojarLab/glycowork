@@ -2589,6 +2589,19 @@ def test_wurcs_to_iupac():
         wurcs_to_iupac("WURCS=2.0/2,2,2/[a2122h-1b_1-5][a2112h-1b_1-5]/1-2/a4-b1_a?|b?}*OCCCCCCCC")
 
 
+def test_ethanolamine_substituent():
+    # EtN is ethanolamine (2-aminoethyl), as in df_glycan's Man1EtN and GlcNAc1EtN, not an ethyl group plus an amine on C2 (GlcN1Et), which weighs 16 Da less
+    assert glycan_to_smiles('Glc1EtN') == 'NCCOC1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O'
+    assert glycan_to_smiles('Gal6EtN') == 'OC1O[C@H](COCCN)[C@H](O)[C@H](O)[C@H]1O'
+    assert abs(glycan_to_mass('Glc1EtN') - 223.1056) < 0.001  # C8H17NO6
+    for glycan in ['Gal6EtN', 'Man(b1-2)Man1EtN']:
+        assert smiles_to_iupac(glycan_to_smiles(glycan)) == glycan
+    assert glycan_to_wurcs('Man1EtN') == 'WURCS=2.0/1,1,0/[a1122h-1x_1-5_1*OCCN]/1/'
+    for glycan in ['Man1EtN', 'Man2PEtN(b1-2)Man(b1-2)Man1EtN']:  # a df_glycan glycan
+        assert wurcs_to_iupac(glycan_to_wurcs(glycan)) == glycan
+    assert glycan_to_smiles('Man6PEtN') == 'OC1O[C@H](COP(=O)(O)OCCN)[C@@H](O)[C@H](O)[C@@H]1O'  # phosphoethanolamine stays as it was
+
+
 def test_wurcs_l_arabinitol_round_trip():
     # glycan_to_wurcs numbers L-arabinitol from C5 (h221h), so wurcs_to_iupac has to number it back from C1 to keep the name Ara-ol
     assert glycan_to_wurcs("Man(b1-5)Ara-ol") == "WURCS=2.0/2,2,1/[h221h][a1122h-1b_1-5]/1-2/a1-b1"
