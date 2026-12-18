@@ -10,7 +10,7 @@ from collections import Counter
 from itertools import combinations
 from math import comb
 from typing import Any, Callable
-from scipy.special import fdtrc, ncfdtr, stdtr, stdtrit
+from scipy.special import fdtrc, stdtr, stdtrit
 
 from glycowork.glycan_data import loader
 from glycowork.glycan_data.loader import strip_suffixes, download_model, GlycoDataFrame, nx
@@ -22,7 +22,7 @@ from glycowork.glycan_data.stats import (LogisticModel, _logistic_fit, _roc_curv
                                          get_equivalence_test, clr_transformation, anosim, permanova_with_permutation,
                                          alpha_biodiversity_stats, get_additive_logratio_transformation,
                                          correct_multiple_testing, implied_by_containment, meta_analysis, bh_adjust,
-                                         omega_squared, moderated_variance, dag_neighbors, context_terms, manova_wilks,
+                                         omega_squared, moderated_variance, _moderated_test, dag_neighbors, context_terms, manova_wilks,
                                          get_glycoform_diff, process_glm_results, partial_corr,
                                          estimate_technical_variance,
                                          perform_tests_monte_carlo, cosinor_fit, detection_test, censored_interaction_test, _covariate_fit)
@@ -435,10 +435,7 @@ def get_pvals_motifs(
     if moderate_variance and len(Al) > 1 and na > 1 and nb > 1:
         # Shrinking each motif's variance toward its containment neighborhood stabilizes the many rare motifs an exhaustive feature set produces
         resid = ((na - 1) * Al.var(axis = 1, ddof = 1) + (nb - 1) * Bl.var(axis = 1, ddof = 1)) / (na + nb - 2)
-        s2, dfp = moderated_variance(resid, df_resid = na + nb - 2,
-                                     neighbors = dag_neighbors([m for m, k in zip(motif_names, live) if k], dag))
-        se = np.maximum(np.sqrt(s2 * (1 / na + 1 / nb)), 1e-300)
-        ttests[live] = 2 * stdtr(dfp, -np.abs((Bl.mean(axis = 1) - Al.mean(axis = 1)) / se))
+        ttests[live] = _moderated_test(resid, na + nb - 2, est = Bl.mean(axis = 1) - Al.mean(axis = 1), var = 1 / na + 1 / nb, neighbors = dag_neighbors([m for m, k in zip(motif_names, live) if k], dag))[0]
     elif len(Al):
         ttests[live] = _ttest_pvalue(Bl, Al)
     ttests = [1.0 if not np.isfinite(p) else float(p) for p in ttests]
@@ -1197,12 +1194,8 @@ def get_differential_expression(
                 M = [np.nanmean(x, axis = 1) for x in np.split(adj, np.cumsum([len(group1), len(group2), len(group3)]), axis = 1)]
                 log2fc, resid, sv, n_all = (M[3] - M[2]) - (M[1] - M[0]), ssr / dfr, scale_var, np.isfinite(adj).sum(axis = 1)
             fit = np.isfinite(resid) & (dfr > 0)  # a feature the model cannot fit (a group without measurements) has no test
-            s2, dfp = resid.copy(), dfr.copy()
-            if moderate_variance and fit.sum() > 1:
-                s2[fit], dfp[fit] = moderated_variance(resid[fit], df_resid = dfr[fit], neighbors = dag_neighbors(np.asarray(glycans)[fit].tolist(), dag))
-            se = np.sqrt((s2 + sv) * factor)
-            pvals = list(stdtr(dfp, -(np.abs(log2fc) - min_change) / se) + stdtr(dfp, -(np.abs(log2fc) + min_change) / se) if motifs and not glycoproteomics and min_change and min(len(g) for g in (group1, group2, group3, group4)) >= 6
-                         else 2 * stdtr(dfp, -np.abs(log2fc / se)))
+            pvals = list(_moderated_test(resid, dfr, est = log2fc, var = factor, neighbors = dag_neighbors(glycans, dag), moderate = moderate_variance, scale_var = sv,
+                                         treat = min_change if motifs and not glycoproteomics and min(len(g) for g in (group1, group2, group3, group4)) >= 6 else None)[0])
             # A floor has no spread and no log-ratio to compare, so an absent feature is tested with its undetected values censored below their sample's lowest detected one (as unpaired samples), with no equivalence or variance test
             absent = np.isin(glycans, absent_rows.index) if absent_rows is not None else np.zeros(len(glycans), bool)
             if absent.any():
@@ -1258,16 +1251,12 @@ def get_differential_expression(
                 resid = (np.nanvar(D, axis = 1, ddof = 1) if paired else
                          ((na - 1) * np.nanvar(A, axis = 1, ddof = 1) + (nb - 1) * np.nanvar(B, axis = 1, ddof = 1)) / (
                                      na + nb - 2))
-                dfr, factor = (nd - 1) if paired else (na + nb - 2), 1 / na + 1 / nb
+                dfr, factor = (nd - 1, 1 / nd) if paired else (na + nb - 2, 1 / na + 1 / nb)
                 if covariates is not None:
                     resid, dfr, factor = np.where(fit, cov_ssr / cov_df, resid), np.where(fit, cov_df, dfr), np.where(fit, cov_c, factor)
-                s2, dfp = moderated_variance(resid, df_resid = dfr,
-                                             neighbors = dag_neighbors(glycans, dag)) if moderate_variance and len(A) > 1 else (resid, dfr)
-                s2 = s2 + (2 if paired else 1) * scale_var
-                se = np.sqrt(s2 / nd) if paired else np.sqrt(s2 * factor)
                 delta = np.nanmean(D, axis = 1) if paired else (np.nanmean(B, axis = 1) - np.nanmean(A, axis = 1))
-                pvals = list(stdtr(dfp, -(np.abs(delta) - min_change) / se) + stdtr(dfp, -(np.abs(delta) + min_change) / se) if motifs and not glycoproteomics and min_change and min(len(group1), len(group2)) >= 6
-                             else 2 * stdtr(dfp, -np.abs(delta / se)))
+                pvals = list(_moderated_test(resid, dfr, est = delta, var = factor, neighbors = dag_neighbors(glycans, dag), moderate = moderate_variance, scale_var = (2 if paired else 1) * scale_var,
+                                             treat = min_change if motifs and not glycoproteomics and min(len(group1), len(group2)) >= 6 else None)[0])
             else:
                 with np.errstate(divide = 'ignore', invalid = 'ignore'):
                     if paired:
@@ -1627,15 +1616,10 @@ def get_glycanova(
         h = (len(np.unique(garr)) - 1) * (len(np.unique(farr)) - 1)
         cs = cov_stats.loc[df.index]
         ssb, ssw, dfr = cs['ssb'].to_numpy(), cs['ssr'].to_numpy(), cs['df'].to_numpy()
-        fit = np.isfinite(ssw) & (dfr > 0)
-        s2, dfp = ssw / dfr, dfr.copy()
-        if moderate_variance and fit.sum() > 1:
-            s2[fit], dfp[fit] = moderated_variance(s2[fit], df_resid = dfr[fit], neighbors = dag_neighbors(df.index[fit].tolist(), df_org.attrs.get('motif_dag')))
-        f_values = (ssb / h) / (s2 + scale_var)
         cells = sorted(int(((garr == a) & (farr == b)).sum()) for a in np.unique(garr) for b in np.unique(farr))
         # TREAT for the interaction: a difference in differences of min_change between the four smallest cells
-        p_values = (1 - ncfdtr(h, dfp, min_change ** 2 / sum(1 / n for n in cells[:4]) / (s2 + scale_var), f_values) if motifs and not glycoproteomics and min_change and cells[0] >= 6
-                    else fdtrc(h, dfp, f_values))
+        p_values, f_values, _ = _moderated_test(ssw / dfr, dfr, ssh = ssb, q = h, neighbors = dag_neighbors(df.index.tolist(), df_org.attrs.get('motif_dag')), moderate = moderate_variance, scale_var = scale_var,
+                                             treat = min_change ** 2 / sum(1 / n for n in cells[:4]) if motifs and not glycoproteomics and min_change and cells[0] >= 6 else None)
         mse = ssw / dfr
         effect_sizes = pd.Series((ssb - h * mse) / (ssb + (np.isfinite(X).sum(axis = 1) - h) * mse), index = df.index)  # partial omega squared
     elif (moderate_variance and len(X) > 1) or covariates is not None:
@@ -1653,13 +1637,10 @@ def get_glycanova(
             cs = cov_stats.loc[df.index]
             fit = np.isfinite(cs['ssr'].to_numpy())
             ssb, ssw, dfr = np.where(fit, cs['ssb'], ssb), np.where(fit, cs['ssr'], ssw), np.where(fit, cs['df'], dfr)
-        s2, dfp = moderated_variance(ssw / dfr, df_resid = dfr,
-                                     neighbors = dag_neighbors(df.index.tolist(), df_org.attrs.get('motif_dag'))) if moderate_variance and len(X) > 1 else (ssw / dfr, dfr)
-        f_values = (ssb / (len(ug) - 1)) / (s2 + scale_var)
         sizes = sorted(int((garr == g).sum()) for g in ug)
         # TREAT for several groups: the two smallest groups min_change apart and the rest midway, which for two groups is the two-sided test
-        p_values = (1 - ncfdtr(len(ug) - 1, dfp, (sizes[0] + sizes[1]) * (min_change / 2) ** 2 / (s2 + scale_var), f_values) if motifs and not glycoproteomics and min_change and sizes[-2] >= 6
-                    else fdtrc(len(ug) - 1, dfp, f_values))
+        p_values, f_values, _ = _moderated_test(ssw / dfr, dfr, ssh = ssb, q = len(ug) - 1, neighbors = dag_neighbors(df.index.tolist(), df_org.attrs.get('motif_dag')), moderate = moderate_variance, scale_var = scale_var,
+                                             treat = (sizes[0] + sizes[1]) * (min_change / 2) ** 2 if motifs and not glycoproteomics and min_change and sizes[-2] >= 6 else None)
     else:  # computed only here, since the moderated F replaces it
         f_values, p_values = _welch_anova([X[:, garr == g] for g in np.unique(garr)], scale_var = scale_var)
     absent = np.isin(df.index, absent_rows.index) if absent_rows is not None else np.zeros(len(df), bool)

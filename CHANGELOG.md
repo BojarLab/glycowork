@@ -31,14 +31,20 @@
 
 #### analysis
 ##### Added ✨
-- `get_differential_expression` takes `interaction = (group3, group4)` and tests whether the change from group1 to group2 differs from the change from group3 to group4 (a drug's effect without and with a second drug, a knockout's in two backgrounds): the difference in differences on the log-ratio scale, by a moderated t-test of one contrast of the four group means (with covariates and TREAT too), or with `paired = True` of the paired changes; motif decompositions test the interaction as well ()
-- `get_glycanova` takes `interaction`, a second factor label per sample, and tests the groups-by-factor interaction by a moderated F test of the additive model against one mean per cell, with partial omega squared and post-hoc differences in differences of every two groups between every two levels ()
-- A feature absent from a whole group (cell) is tested for the interaction on the log-ratio scale, with its non-detections censored below the lowest value detected in their sample, since tests of detection alone never call a glycan lost only in a double knockout; a call also needs its detection to differ beyond chance within the groups and within the levels (exact stratified Fisher tests), so that glycans present in some samples only, which empty a cell by chance, are not called, and a glycan lost in one cell of three samples is not called, like one lost in a group of three ()
+- `get_differential_expression` takes `interaction = (group3, group4)` and tests whether the change from group1 to group2 differs from the change from group3 to group4 (a drug's effect without and with a second drug, a knockout's in two backgrounds): the difference in differences on the log-ratio scale, by a moderated t-test of one contrast of the four group means (with covariates and TREAT too), or with `paired = True` of the paired changes; motif decompositions test the interaction as well (3b7f608)
+- `get_glycanova` takes `interaction`, a second factor label per sample, and tests the groups-by-factor interaction by a moderated F test of the additive model against one mean per cell, with partial omega squared and post-hoc differences in differences of every two groups between every two levels (3b7f608)
+- A feature absent from a whole group (cell) is tested for the interaction on the log-ratio scale, with its non-detections censored below the lowest value detected in their sample, since tests of detection alone never call a glycan lost only in a double knockout; a call also needs its detection to differ beyond chance within the groups and within the levels (exact stratified Fisher tests), so that glycans present in some samples only, which empty a cell by chance, are not called, and a glycan lost in one cell of three samples is not called, like one lost in a group of three (3b7f608)
 
 ##### Fixed 🐛
-- `get_glycanova` with `motifs = True` and `covariates` no longer fails with 'The covariates are confounded with the groups' when the few samples that measured every part of a parent motif cannot tell a covariate from the groups (any continuous covariate on `human_colorectal_O_PMC9254241`); that motif's redistribution is left untested, as in `get_differential_expression` ()
+- `get_glycanova` with `motifs = True` and `covariates` no longer fails with 'The covariates are confounded with the groups' when the few samples that measured every part of a parent motif cannot tell a covariate from the groups (any continuous covariate on `human_colorectal_O_PMC9254241`); that motif's redistribution is left untested, as in `get_differential_expression` (3b7f608)
 
 ### glycan_data
 #### stats
 ##### Added ✨
-- `censored_interaction_test`, the interaction test of features absent from a whole cell; `manova_wilks`, `context_terms` and `_covariate_fit` take `factor`, for the interaction of the groups with a second factor ()
+- `censored_interaction_test`, the interaction test of features absent from a whole cell; `manova_wilks`, `context_terms` and `_covariate_fit` take `factor`, for the interaction of the groups with a second factor (3b7f608)
+- `_covariate_fit` takes `contrast`, hypotheses about the cell means (one row each, over the groups and, with `factor`, its levels within each group), and then returns their sum of squares and, for a single one, its variance factor ()
+
+### network
+#### biosynthesis
+##### Fixed 🐛
+- `get_differential_biosynthesis` and `get_biosynthetic_coherence` no longer moderate the variance of a lone tested feature toward a prior made of itself, which only added an eighth to its degrees of freedom ()

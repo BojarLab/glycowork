@@ -7007,6 +7007,48 @@ def test_get_differential_expression_monte_carlo_glycoproteomics():
         get_differential_expression(df, group1=['a'], group2=['b'], glycoproteomics=True, monte_carlo=True)
 
 
+def test_linear_model_core():
+    # Contrasts of the cell means hold every design the comparisons use: the default sums of squares of the groups and of the 2 x 2 interaction, one contrast
+    # as Student's t, pairs as subjects among the covariates as the paired t, and every group against the first as the one-way ANOVA
+    from scipy.special import stdtr, fdtrc
+    from scipy.stats import ttest_ind, ttest_rel, f_oneway
+    from glycowork.glycan_data.stats import _covariate_fit, _moderated_test, moderated_variance
+    rng = np.random.default_rng(11)
+    X = rng.normal(0, 1, (6, 16))
+    X[3, 2] = np.nan
+    samples = [f's{i}' for i in range(16)]
+    g2, g3, fac = [0] * 8 + [1] * 8, [0] * 5 + [1] * 5 + [2] * 6, [0, 1] * 8
+    age = pd.Series(rng.normal(50, 10, 16), index = samples)
+    for groups, factor, C in ((g2, None, [[-1, 1]]), (g3, None, [[-1, 1, 0], [-1, 0, 1]]), (g2, fac, [[1, -1, -1, 1]])):
+        for cov in (None, age):
+            _, ssr, dfr, ssb, cvar, _ = _covariate_fit(X, groups, cov, samples, factor = factor)
+            _, ssr_c, dfr_c, ssb_c, cvar_c, _ = _covariate_fit(X, groups, cov, samples, factor = factor, contrast = C)
+            assert np.allclose(ssb_c, ssb) and np.array_equal(ssr_c, ssr) and np.array_equal(dfr_c, dfr) and np.allclose(cvar_c, cvar, equal_nan = True)
+    _, ssr, dfr, ssb, _, _ = _covariate_fit(X[:1], g2, None, samples, contrast = [[-1, 1]])
+    assert np.isclose(ssb[0] / (ssr[0] / dfr[0]), ttest_ind(X[0, 8:], X[0, :8])[0] ** 2)
+    _, ssr, dfr, ssb, _, _ = _covariate_fit(X[:1], g2, pd.Series([f'p{i % 8}' for i in range(16)], index = samples), samples, contrast = [[-1, 1]])
+    assert dfr[0] == 7 and np.isclose(ssb[0] / (ssr[0] / dfr[0]), ttest_rel(X[0, 8:], X[0, :8])[0] ** 2)
+    _, ssr, dfr, ssb, _, _ = _covariate_fit(X[:1], g3, None, samples, contrast = [[-1, 1, 0], [-1, 0, 1]])
+    assert np.isclose(ssb[0] / 2 / (ssr[0] / dfr[0]), f_oneway(X[0, :5], X[0, 5:10], X[0, 10:])[0])
+    with pytest.raises(ValueError, match = 'one column per cell'):
+        _covariate_fit(X, g2, None, samples, contrast = [[1, -1, 0]])
+    with pytest.raises(ValueError, match = 'linearly independent'):
+        _covariate_fit(X, g3, None, samples, contrast = [[-1, 1, 0], [2, -2, 0]])
+    # The shared test: unmoderated the t (or F) of its terms, moderated with the posterior variances and df, a feature the model cannot fit left out of the
+    # moderation, and a lone feature not moderated toward a prior made of itself
+    s2, dfr, est = rng.gamma(4, 0.25, 30), np.full(30, 6.0), rng.normal(0, 1, 30)
+    p, t, _ = _moderated_test(s2, dfr, est = est, var = 0.5, moderate = False)
+    assert np.allclose(t, est / np.sqrt(s2 * 0.5)) and np.allclose(p, 2 * stdtr(6, -np.abs(t)))
+    s2_m, dfp = moderated_variance(s2, df_resid = dfr)
+    assert np.allclose(_moderated_test(s2, dfr, est = est, var = 0.5)[0], 2 * stdtr(dfp, -np.abs(est / np.sqrt(s2_m * 0.5))))
+    s2[3] = np.nan
+    p = _moderated_test(s2, dfr, est = est, var = 0.5)[0]
+    assert np.isnan(p[3]) and np.isfinite(np.delete(p, 3)).all()
+    assert np.isclose(_moderated_test(s2[:1], 6.0, est = est[:1], var = 0.5)[0][0], 2 * stdtr(6, -abs(est[0]) / np.sqrt(s2[0] * 0.5)))
+    p, F, _ = _moderated_test(s2[4:], 6.0, ssh = 3 * s2[4:], q = 2, moderate = False)
+    assert np.allclose(F, 1.5) and np.allclose(p, fdtrc(2, 6, 1.5))
+
+
 def test_absent_in_a_group_stays_out_of_the_reference():
     # Replicates of one condition: every glycan detected everywhere is the same in both groups, while three glycans are missing from every sample of
     # group 2 (one of them seen in a single sample of group 1). Their floors used to enter each sample's log-ratio reference and shift group 2 as a whole

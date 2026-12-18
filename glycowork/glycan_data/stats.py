@@ -5,7 +5,7 @@ from functools import lru_cache
 from itertools import permutations as iter_permutations
 from math import comb, factorial
 from collections import Counter
-from scipy.special import digamma, polygamma, expit, log_expit, fdtrc, stdtr, stdtrit, chdtr, chdtrc, entr, erf, erfc, gammaln, gammaincc, ndtr, ndtri, log_ndtr
+from scipy.special import digamma, polygamma, expit, log_expit, fdtrc, ncfdtr, stdtr, stdtrit, chdtr, chdtrc, entr, erf, erfc, gammaln, gammaincc, ndtr, ndtri, log_ndtr
 rng = np.random.default_rng(42)
 _log_sqrt_2pi = np.log(np.sqrt(2 * np.pi))  # what scipy's norm.logpdf subtracts, so log densities stay bit-identical
 np.random.seed(0)
@@ -1504,6 +1504,31 @@ def dag_neighbors(index: list[str], # feature labels in the order they are teste
             for g in index]
 
 
+def _moderated_test(s2: np.ndarray, # residual variance per feature
+                    dfr: np.ndarray | float, # its degrees of freedom, per feature or shared
+                    est: np.ndarray | None = None, # one contrast's estimate per feature, for a t test
+                    var: np.ndarray | float | None = None, # with est, its variance factor (its variance over the residual variance)
+                    ssh: np.ndarray | None = None, # instead of est, the hypothesis sum of squares of q contrasts per feature, for an F test
+                    q: int = 1, # number of contrasts in ssh
+                    neighbors: list[list[int]] | None = None, # per-feature positions of containment neighbors, as from dag_neighbors, for a local variance prior
+                    moderate: bool = True, # whether to moderate the residual variances, over the features with a finite variance and residual df
+                    scale_var: float = 0.0, # scale uncertainty added to each residual variance (gamma^2, twice that for paired changes)
+                    treat: float | None = None # TREAT (McCarthy and Smyth 2009): for a t test the least change of interest, for an F test the noncentrality it implies times the residual variance
+                    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]: # (p-value, t or F statistic, moderated residual variance) per feature
+    "The t test of one contrast of a linear model, or the F test of several, against residual variances moderated toward their containment neighborhoods (a feature the model cannot fit takes no part); with treat, against a least change of interest instead of none"
+    s2, dfp = np.array(s2, dtype = float), np.array(np.broadcast_to(dfr, np.shape(s2)), dtype = float)
+    ok = np.isfinite(s2) & (dfp > 0)
+    if moderate and ok.sum() > 1:
+        pos = np.cumsum(ok) - 1
+        s2[ok], dfp[ok] = moderated_variance(s2[ok], df_resid = dfp[ok], neighbors = None if neighbors is None else [[int(pos[j]) for j in neighbors[i] if ok[j]] for i in np.flatnonzero(ok)])
+    v = s2 + scale_var
+    if ssh is not None:
+        stat = ssh / q / v
+        return (1 - ncfdtr(q, dfp, treat / v, stat) if treat else fdtrc(q, dfp, stat)), stat, s2
+    se = np.sqrt(v * var)
+    return (stdtr(dfp, -(np.abs(est) - treat) / se) + stdtr(dfp, -(np.abs(est) + treat) / se) if treat else 2 * stdtr(dfp, -np.abs(est / se))), est / se, s2
+
+
 def context_terms(parts: np.ndarray, # a parent's parts x samples, NaN where a part has no measurement
                   groups: np.ndarray | list, # group label of each sample, in column order
                   paired: bool = False, # whether the two groups are pairs, in the same order
@@ -1556,9 +1581,10 @@ def _covariate_fit(X: np.ndarray, # features x samples, NaN where a cell was nev
                    groups: np.ndarray | list, # group label of each sample, in column order
                    covariates: pd.DataFrame | pd.Series | dict, # per-sample nuisance variables indexed by sample name (a dict maps sample name to the value of one covariate)
                    samples: list, # sample names in column order
-                   factor: np.ndarray | list | None = None # labels of a second factor crossed with the groups, in column order: the model is then one mean per cell of the two, and the group SS their interaction given both main effects
-                   ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]: # (adjusted values, residual SS, residual df, group SS given the covariates, variance factor of group 2 - group 1 or of the interaction contrast of a 2 x 2 design, covariate columns)
-    "Fits every feature as group means plus covariates (y = G.beta + Z.gamma) and returns the values with the covariate part removed, so group means of the adjusted values are the adjusted group effects, together with what a t or F test of the groups needs"
+                   factor: np.ndarray | list | None = None, # labels of a second factor crossed with the groups, in column order: the model is then one mean per cell of the two, and the group SS their interaction given both main effects
+                   contrast: np.ndarray | list | None = None # hypotheses about the cell means, one row each, over the cells in sorted order (groups, and with factor its levels within each group): the group SS is then theirs, and with one row the variance factor its own
+                   ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]: # (adjusted values, residual SS, residual df, group SS given the covariates, variance factor of group 2 - group 1, of the interaction contrast of a 2 x 2 design or of a single contrast, covariate columns)
+    "Fits every feature as group means plus covariates (y = G.beta + Z.gamma) and returns the values with the covariate part removed, so group means of the adjusted values are the adjusted group effects, together with what a t or F test of the groups, or of any contrasts of the cell means, needs"
     cov = pd.DataFrame(index = list(samples)) if covariates is None else covariates.copy() if isinstance(covariates, pd.DataFrame) else pd.Series(covariates).to_frame()
     if cov.index.duplicated().any():
         raise ValueError(f"covariates lists samples more than once ({cov.index[cov.index.duplicated()].unique().tolist()[:5]}); give one value per sample.")
@@ -1588,6 +1614,9 @@ def _covariate_fit(X: np.ndarray, # features x samples, NaN where a cell was nev
         reduced = np.hstack([reduced[:, :1], G[:, 1:], (fcodes[:, None] == np.arange(1, fcodes.max() + 1)).astype(float), Z])
         G = (ccodes[:, None] == np.arange(len(cells))).astype(float)
         full = np.hstack([G, Z])
+    C = None if contrast is None else np.atleast_2d(np.asarray(contrast, dtype = float))
+    if C is not None and (C.shape[1] != G.shape[1] or np.linalg.matrix_rank(C) < len(C)):
+        raise ValueError(f"contrast needs one column per cell ({G.shape[1]}: the groups, and with factor its levels within each group, in sorted order) and rows that are linearly independent.")
     if np.linalg.matrix_rank(full) < full.shape[1]:
         raise ValueError("The covariates are confounded with the groups or with each other (a covariate is constant within each group, repeats the grouping, or repeats another covariate), so their effects cannot be told apart.")
     n, p = X.shape[0], Z.shape[1]
@@ -1600,12 +1629,16 @@ def _covariate_fit(X: np.ndarray, # features x samples, NaN where a cell was nev
         Xf, Xr, Y = full[cols], reduced[cols], X[np.ix_(rows, np.flatnonzero(cols))].T
         if not Xf[:, :G.shape[1]].any(axis = 0).all() or Xf.shape[0] <= Xf.shape[1] or np.linalg.matrix_rank(Xf) < Xf.shape[1]:
             continue  # a group without measured samples, too few samples for the model, or the covariates confounded with the groups among them
-        bf, br = np.linalg.lstsq(Xf, Y, rcond = None)[0], np.linalg.lstsq(Xr, Y, rcond = None)[0]
+        bf = np.linalg.lstsq(Xf, Y, rcond = None)[0]
         res = Y - Xf @ bf
         ssr[rows] = (res ** 2).sum(axis = 0)
-        ssb[rows] = ((Y - Xr @ br) ** 2).sum(axis = 0) - ssr[rows]
         dfr[rows] = Xf.shape[0] - Xf.shape[1]
         adj[np.ix_(rows, np.flatnonzero(cols))] = (Y - Z[cols] @ bf[Xf.shape[1] - p:]).T
+        if C is not None:  # the Wald form of the contrasts' sum of squares, (C.b)' (C V C')^-1 C.b, with V the cell means' part of (X'X)^-1
+            W, est = C @ np.linalg.inv(Xf.T @ Xf)[:G.shape[1], :G.shape[1]] @ C.T, C @ bf[:G.shape[1]]
+            ssb[rows], cvar[rows] = (est * np.linalg.solve(W, est)).sum(axis = 0), W[0, 0] if len(C) == 1 else np.nan
+            continue
+        ssb[rows] = ((Y - Xr @ np.linalg.lstsq(Xr, Y, rcond = None)[0]) ** 2).sum(axis = 0) - ssr[rows]
         if len(levels) == 2 and factor is None:
             V = np.linalg.inv(Xf.T @ Xf)
             cvar[rows] = V[0, 0] + V[1, 1] - 2 * V[0, 1]
