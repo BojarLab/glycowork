@@ -77,9 +77,12 @@ _CLASS_POOLS = {
     'lipid': 'Glc|GlcOS|Glc3S|GlcNAc|GlcNAcOS|Gal|GalOS|Gal3S|Ins'
 }
 _N_CORE_BRANCHED = re.compile(r'Man\(b1-4\)GlcNAc\(b1-4\)(?:\[[^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*\])+GlcNAc$')  # a chitobiose core whose reducing-end GlcNAc carries branches: Fuc(a1-3/6), Gal(b1-4)Fuc(a1-6), two fucoses
-_WILDCARD_MONO = {'Hex': Hex, 'HexNAc': HexNAc, 'dHex': dHex, 'Sia': Sia, 'HexA': HexA, 'Pen': Pen,
-                  'HexOS': HexOS, 'HexNAcOS': HexNAcOS,
-                  'Monosaccharide': set().union(*[Hex, HexOS, HexNAc, HexNAcOS, dHex, Sia, HexA, Pen])}
+# a class holds its members written with a D-/L- prefix too, as the rarer enantiomer (L-Gal, D-Rha) is of the class
+_WILDCARD_MONO = {k: frozenset(m for x in v for m in (x, f'D-{x}', f'L-{x}')) for k, v in {
+    'Hex': Hex, 'HexNAc': HexNAc, 'HexN': loader.HexN, 'dHex': dHex, 'Sia': Sia, 'HexA': HexA, 'Pen': Pen, 'HexOS': HexOS, 'HexNAcOS': HexNAcOS,
+    'Monosaccharide': set().union(*[Hex, HexOS, HexNAc, HexNAcOS, dHex, Sia, HexA, Pen])}.items()}
+# a class with a modification or as an alditol (HexOP, HexA2S, Hexf, HexNAc-ol), as map_to_basic writes it, stands for its members modified alike
+CLASS_FORM = re.compile(r'(HexNAc|HexN|HexA|Hex|dHex|Sia|Pen)(.*)')
 OXFORD_MANN_ONLY = re.compile(r"\A(?:M|Man)-?\d+\Z", re.IGNORECASE)
 OXFORD_HAS_NONZERO_DIGIT = re.compile(r"[1-9]")
 OXFORD_FORBIDDEN_IUPAC = re.compile(r"\([a-z]?\d-\d\)")
@@ -328,13 +331,15 @@ def get_possible_linkages(wildcard: str, # Pattern to match, ? can be wildcard
     return _possible_linkages(wildcard, _LINKAGES_TUPLE if linkage_list is linkages else tuple(linkage_list))
 
 
-def get_possible_monosaccharides(wildcard: str # Monosaccharide type; options: Hex, HexNAc, dHex, Sia, HexA, Pen, HexOS, HexNAcOS
+def get_possible_monosaccharides(wildcard: str # Monosaccharide type; options: Hex, HexNAc, HexN, dHex, Sia, HexA, Pen, HexOS, HexNAcOS, or one of them with a modification or as an alditol (HexOP, HexNAc-ol)
                                  ) -> frozenset[str]: # Matching monosaccharides
     "Retrieves all matching common monosaccharides of a type"
     if '/' in wildcard:
         if m := re.fullmatch(r'(\D*)(\d+(?:/\d+)+)(\D*)', wildcard):
             return frozenset(f"{m.group(1)}{p}{m.group(3)}" for p in m.group(2).split('/'))
         return frozenset(wildcard.split('/'))
+    if wildcard not in _WILDCARD_MONO and (m := CLASS_FORM.fullmatch(wildcard)):
+        return frozenset(x + m[2] for x in _WILDCARD_MONO[m[1]])
     return frozenset(_WILDCARD_MONO.get(wildcard, ()))
 
 
@@ -344,8 +349,10 @@ def de_wildcard_glycoletter(glycoletter: str # Monosaccharide or linkage with wi
     if ('?' in glycoletter or '/' in glycoletter) and '-' in glycoletter:
         return choice(
             sorted(k for k in get_possible_linkages(glycoletter) if '?' not in k and '/' not in k) or [glycoletter])
-    elif monos := get_possible_monosaccharides(glycoletter) - {glycoletter}:
-        return choice(sorted(monos))
+    elif (glycoletter in _WILDCARD_MONO or '/' in glycoletter) and (monos := get_possible_monosaccharides(glycoletter) - {glycoletter}):
+        # a class wildcard draws one of its common members as written, as the rare stereoisomers (Tal for Hex) and the rarer enantiomers (L-Gal) only count to it; alternatives (Tal/Gul) draw any;
+        # a class with a modification or as an alditol (HexOP, Hex-ol) stays as it is
+        return choice(sorted(m for m in monos if '/' in glycoletter or (m[:2] not in ('D-', 'L-') and m.removesuffix('OS') not in loader.RARE_STEREOISOMERS)))
     else:
         return glycoletter
 

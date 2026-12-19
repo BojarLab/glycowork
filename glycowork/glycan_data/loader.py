@@ -229,12 +229,15 @@ linkages = {
     'a2-11', 'a2-?', 'b1-1', 'b1-2', 'b1-3', 'b1-4', 'b1-5', 'b1-6', 'b1-7', 'b1-8', 'b1-9', 'b1-?', 'b2-1', 'b2-2', 'b2-3', 'b2-4', 'b2-5', 'b2-6', 'b2-7', 'b2-8', '?1-?',
     '?2-?', '?1-2', '?1-3', '?1-4', '?1-6', '?2-3', '?2-6', '?2-8'
 }
-Hex = {'Glc', 'Gal', 'Man', 'Ins', 'Galf', 'Hex'}
+# allose, altrose, gulose, idose and talose with their uronic acids, amines, N-acetylamines and 6-deoxy forms count to their mass class, but de_wildcard_glycoletter draws none of them
+RARE_STEREOISOMERS = {'All', 'Alt', 'Gul', 'Ido', 'Tal', '6dAll', '6dAlt', '6dGul', '6dTal', 'AllA', 'AltA', 'GulA', 'TalA', 'AllN', 'AltN', 'GulN', 'IdoN', 'TalN', 'AllNAc',
+                      'AltNAc', 'GulNAc', 'IdoNAc', 'TalNAc'}
+Hex = {'Glc', 'Gal', 'Man', 'All', 'Alt', 'Gul', 'Ido', 'Tal', 'Ins', 'Galf', 'Hex'}
 HexOS = {f"{h}OS" for h in Hex}
-dHex = {'Fuc', 'Qui', 'Rha', 'dHex'}
-HexA = {'GlcA', 'ManA', 'GalA', 'IdoA', 'HexA'}
-HexN = {'GlcN', 'ManN', 'GalN', 'HexN'}
-HexNAc = {'GlcNAc', 'GalNAc', 'ManNAc', 'HexNAc'}
+dHex = {'Fuc', 'Qui', 'Rha', '6dAll', '6dAlt', '6dGul', '6dTal', 'dHex'}
+HexA = {'GlcA', 'ManA', 'GalA', 'IdoA', 'AllA', 'AltA', 'GulA', 'TalA', 'HexA'}
+HexN = {'GlcN', 'ManN', 'GalN', 'AllN', 'AltN', 'GulN', 'IdoN', 'TalN', 'HexN'}
+HexNAc = {'GlcNAc', 'GalNAc', 'ManNAc', 'AllNAc', 'AltNAc', 'GulNAc', 'IdoNAc', 'TalNAc', 'HexNAc'}
 HexNAcOS = {f"{h}OS" for h in HexNAc}
 Pen = {'Ara', 'Xyl', 'Rib', 'Lyx', 'Pen'}
 Sia = {'Neu5Ac', 'Neu5Gc', 'Kdn', 'Sia'}

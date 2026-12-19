@@ -1626,7 +1626,13 @@ def test_glycan_to_composition():
     assert glycan_to_composition(canonicalize_iupac('D2S6')) == {'HexA': 1, 'HexN': 1, 'S': 3, '-H2O': 1}
     assert glycan_to_composition("3,6-Anhydro-Gal2S(a1-3)Gal4S") == {'Hex': 2, 'S': 2, '-H2O': 1}
     assert round(glycan_to_mass("3,6-Anhydro-Gal(a1-3)Gal4S"), 4) == 404.0625
-    assert glycan_to_composition("L-4dThrHexA4en6N(a1-4)GlcNAc") == glycan_to_composition("Gal(b1-4)3,6-Anhydro-L-Gal2Me(a1-3)Gal") == {}
+    assert glycan_to_composition("L-4dThrHexA4en6N(a1-4)GlcNAc") == {}
+    # a residue lib lacks whose substituents are all counted has the composition of its core plus them, and an anhydro one that minus water: the 2,5-anhydrotalitol that deaminative cleavage leaves of a GalNAc (GlycoPOST GPST000068's fucosylated chondroitin sulfates)
+    assert glycan_to_composition("Gal(b1-4)3,6-Anhydro-L-Gal2Me(a1-3)Gal") == {'Hex': 3, 'Me': 1, '-H2O': 1}
+    assert glycan_to_composition('GalNAc3S4S6S') == {'HexNAc': 1, 'S': 3} and glycan_to_composition('Tal(a1-3)Gal') == {'Hex': 2}
+    fcs = 'Fuc2S4S(a1-3)GlcA(b1-3)GalNAc4S6S(b1-4)[Fuc2S4S(a1-3)]GlcA(b1-3)2,5-Anhydro-Tal4S6S-ol'
+    assert glycan_to_composition(fcs) == {'Hex': 1, 'HexA': 2, 'HexNAc': 1, 'dHex': 2, 'S': 8, '-H2O': 1}
+    assert abs(composition_to_mass(glycan_to_composition(fcs), modification = 'reduced') - glycan_to_mass(fcs)) < 1e-6
     result = glycan_to_composition("{Fuc(a1-2/3)}{HexNAc4/6S(b1-4/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc")
     assert result == {'Hex': 4, 'HexNAc': 5, 'dHex': 2, 'S': 1}
     # An anchored bit carries more information than the merged form but exactly the same atoms
@@ -1811,6 +1817,10 @@ def test_map_to_basic():
     assert map_to_basic("Man6P") == "HexOP"
     assert map_to_basic("GlcNAc6P") == "HexNAcOP"
     assert map_to_basic("a2-3/6/8/9") == "?1-?"
+    assert [map_to_basic(x) for x in ("Tal", "Ido", "6dTal", "GulA", "IdoNAc", "AltA2S")] == ["Hex", "Hex", "dHex", "HexA", "HexNAc", "HexAOS"]
+    # the rarer enantiomer is of the same class, and a residue without a class keeps its prefix
+    assert [map_to_basic(x) for x in ("D-Rha", "L-Gal", "L-IdoA2S", "D-Neu5Ac")] == ["dHex", "Hex", "HexAOS", "D-Neu5Ac"] and map_to_basic("L-IdoA2S", obfuscate_ptm = False) == "HexA2S"
+    assert structure_to_basic("D-Rha(a1-3)D-Rha(a1-2)D-Fuc") == "dHex(?1-?)dHex(?1-?)dHex"
 
 
 def test_mask_rare_glycoletters():
@@ -2198,6 +2208,13 @@ def test_composition_to_mass():
     assert abs(composition_to_mass('H3N2', modification = 'aminoxyTMT') - composition_to_mass('H3N2') - 296.2212) < 1e-3
     # Girard's P carries its own charge: its [M]+ is the glycan plus C7H8N3+, which the mode's proton completes
     assert abs(composition_to_mass('H3N2', modification = 'GirardP') + PROTON_MASS - composition_to_mass('H3N2') - calculate_adduct_mass('C7H8N3') + 0.00054858) < 1e-6
+    # RapiFluor-MS and InstantPC label the glycosylamine as a urea: FA2 with RFMS is the [M+2H]2+ at 887.8698 of GPST000705
+    assert abs(composition_to_mass('H3N2', modification = 'RFMS') - composition_to_mass('H3N2') - 311.17461) < 1e-5 and abs(composition_to_mass('H3N2', modification = 'InstantPC') - composition_to_mass('H3N2') - 261.14773) < 1e-5
+    assert mz_to_composition(887.8698, max_charge = 2, glycan_class = 'N', modification = 'RFMS') == [{'Hex': 3, 'HexNAc': 4, 'dHex': 1}]
+    for kwargs in [{'sample_prep': 'permethylated', 'modification': 'RFMS'}, {'sample_prep': 'peracetylated', 'modification': 'InstantPC'}]:
+        assert abs(calculate_adduct_mass(get_formula('H3N2', **kwargs)) - composition_to_mass('H3N2', **kwargs)) < 1e-9
+    # RFMS keeps the ring and caps its urea's NH on the dye and its amide: two methyls above the free glycan's, as its NH at C1 takes the C1-OH's
+    assert abs(composition_to_mass('H3N2', sample_prep = 'permethylated', modification = 'RFMS') - composition_to_mass('H3N2', sample_prep = 'permethylated') - calculate_adduct_mass('C19H25N5O')) < 1e-9
     for mz, charge, kwargs, comp in [(1646.2839, 1, {'sample_prep': 'deuteropermethylated', 'modification': 'reduced'}, {'Hex': 5, 'HexNAc': 2}), (1112.8001, -2, {'modification': 'APTS'}, {'Hex': 5, 'HexNAc': 4, 'dHex': 1}),
                                      (1774.6635, 1, {'modification': 'GirardP'}, {'Hex': 5, 'HexNAc': 4}), (1260.5094, 2, {'modification': 'aminoxyTMT'}, {'Hex': 5, 'HexNAc': 4, 'Neu5Ac': 2}),
                                      (1788.6647, -1, {'modification': 'reduced_D'}, {'Hex': 5, 'HexNAc': 4, 'dHex': 1})]:
@@ -2440,6 +2457,16 @@ def test_get_possible_monosaccharides():
     hexnac_result = get_possible_monosaccharides('HexNAc')
     assert 'GlcNAc' in hexnac_result
     assert 'GalNAc' in hexnac_result
+    # a class wildcard matches the rarer enantiomer of its members (L-Gal, D-Rha), and counts it in annotation, while a named residue does not
+    assert 'L-Gal' in hex_result and 'D-Rha' in get_possible_monosaccharides('dHex')
+    assert subgraph_isomorphism('L-Gal(a1-3)Gal', 'Hex(?1-?)Gal') and compare_glycans('Hex(?1-?)Gal', 'L-Gal(a1-3)Gal', subsumes = True)
+    assert not subgraph_isomorphism('L-Gal(a1-3)Gal', 'Gal(?1-?)Gal') and not compare_glycans('Gal/Glc(?1-?)Gal', 'L-Gal(a1-3)Gal', subsumes = True)
+    assert get_k_saccharides(['D-Rha(a1-3)Glc', 'dHex(a1-3)Glc'], size = 2, up_to = True)['dHex'].tolist() == [1, 1]
+    # a class with a modification or as an alditol stands for its members modified alike, and a stated position has to agree
+    assert subgraph_isomorphism('GlcN(b1-4)GlcNAc', 'HexN(?1-?)HexNAc') and subgraph_isomorphism('Man6P(a1-2)Man', 'HexOP(?1-?)Hex') and subgraph_isomorphism('Gal(b1-3)GlcNAc-ol', 'Hex(?1-?)HexNAc-ol')
+    assert subgraph_isomorphism('IdoA2S(a1-4)GlcNAc6S', 'HexA2S(?1-?)HexNAcOS') and not subgraph_isomorphism('IdoA2S(a1-4)GlcNAc', 'HexA6S(?1-?)HexNAc') and not subgraph_isomorphism('Gal(b1-3)GlcNAc-ol', 'Hex(?1-?)HexNAc')
+    glycan = 'Neu5Ac(a2-6)Gal(b1-4)GlcNAc6S(b1-2)Man6P(a1-3)[GlcN(a1-6)]Man(b1-4)GlcNAc'
+    assert compare_glycans(structure_to_basic(glycan), glycan, subsumes = True) and compare_glycans(structure_to_basic(glycan + '-ol') + '-ol', glycan + '-ol', subsumes = True)
 
 
 def test_de_wildcard_glycoletter():
@@ -2451,6 +2478,9 @@ def test_de_wildcard_glycoletter():
     # Test monosaccharide wildcard
     result = de_wildcard_glycoletter('Hex')
     assert result in Hex
+    # a class wildcard draws a common member, as the rare stereoisomers only count to it; alternatives draw any; a class with a modification stays
+    assert {de_wildcard_glycoletter('Hex') for _ in range(200)} <= {'Glc', 'Gal', 'Man', 'Ins', 'Galf'} and de_wildcard_glycoletter('Tal/Gul') in {'Tal', 'Gul'}
+    assert de_wildcard_glycoletter('HexN') in {'GlcN', 'GalN', 'ManN'} and de_wildcard_glycoletter('HexOP') == 'HexOP' and de_wildcard_glycoletter('Hex-ol') == 'Hex-ol'
     # Test quick return
     result = de_wildcard_glycoletter('Man')
     assert result == "Man"
