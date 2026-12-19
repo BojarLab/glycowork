@@ -128,8 +128,12 @@ def preprocess_data(
             sites = pd.Series([split_glycoform_id(k)[0] for k in df.iloc[:, 0]])
         protect = pd.DataFrame(~seen.loc[sites.values].to_numpy(), index = df.index, columns = df.columns[
             1:])  # every glycoform of a site that was never identified in a sample is structurally missing, not below detection
-    df = replace_outliers_winsorization(df)
     split = [group1, group2] if experiment == "diff" else [[df.columns[i + 1] for i, x in enumerate(group1) if x == g] for g in sorted(set(group1))]
+    # Outliers are capped on each sample's shares, since the raw values also carry how much material a sample had; a spare copy of a glycan,
+    # which is dropped below, stays out of the totals, so that listing a glycan twice still changes nothing
+    unseen = np.column_stack([(df[g].fillna(0) == 0).all(axis = 1) for g in split if g]).any(axis = 1)
+    names = df.iloc[:, 0]
+    df = replace_outliers_winsorization(df, relative = ~(unseen & names.isin(names[~unseen]).to_numpy()))
     df, floored, detected = impute_and_normalize(df, split, impute = impute, min_samples = min_samples, protect = protect, circadian = circadian,
                                                  random_state = random_state, return_masks = True)
     # A feature without any detection in a whole group holds a floor there, which is no measurement: in the log-ratio reference it shifted every
@@ -1896,7 +1900,7 @@ def get_time_series(
     col_is_sample, row_is_sample = [len(p) > 1 and p[1][1:].replace('.', '', 1).isdigit() for p in (str(df.columns[0]).split('_'), str(df.index[0]).split('_'))]
     if not glycoproteomics and row_is_sample and not col_is_sample:
         df = df.T  # samples as rows are recognized by their sampleID_timepoint name; testing glycans for a linkage dash transposed compositions (Hex5HexNAc4), and glycoform IDs fit the sample pattern, so they never transpose
-    df = replace_outliers_winsorization(df).reset_index(names = 'glycan')
+    df = replace_outliers_winsorization(df, relative = True).reset_index(names = 'glycan')
     df = impute_and_normalize(df, [df.columns[1:].tolist()], impute = impute, min_samples = min_samples, random_state = random_state)
     if transform is None:
         transform = "CLR" if glycoproteomics or motifs else "ALR" if enforce_class(df.iloc[0, 0], "N") and len(df) > 50 else "CLR"  # as in preprocess_data: a glycoform ID with a sequence passes enforce_class, and one ALR reference glycoform would span every glycosite
@@ -1982,7 +1986,7 @@ def _rhythm_input(df: pd.DataFrame, # glycans in the first column, samples in th
                   random_state: int | np.random.Generator | None # random state for imputation
                   ) -> tuple[pd.DataFrame, nx.DiGraph | None, str]: # (features in the first column and transformed samples, containment DAG, transform applied)
     "Preprocesses the input of get_jtk and get_cosinor, which have to stay identical: winsorization, imputation with a drawn prediction error, optional motif quantification, and the log-ratio transform"
-    df = replace_outliers_winsorization(df)
+    df = replace_outliers_winsorization(df, relative = True)
     annot = df.pop(df.columns[0])
     df = impute_biosynthetic(df, glycans = annot.tolist(), draw = True, random_state = random_state)
     df.insert(0, 'Molecule_Name', annot)
@@ -2334,10 +2338,10 @@ def get_SparCC(
     df2.iloc[:, 0] = strip_suffixes(df2.iloc[:, 0])
     # Drop rows with all zero, followed by outlier removal and imputation & normalization
     df1 = df1.loc[~(df1.iloc[:, 1:] == 0).all(axis = 1)]
-    df1 = replace_outliers_winsorization(df1)
+    df1 = replace_outliers_winsorization(df1, relative = True)
     df1 = impute_and_normalize(df1, [df1.columns.tolist()[1:]], random_state = random_state)
     df2 = df2.loc[~(df2.iloc[:, 1:] == 0).all(axis = 1)]
-    df2 = replace_outliers_winsorization(df2)
+    df2 = replace_outliers_winsorization(df2, relative = True)
     df2 = impute_and_normalize(df2, [df2.columns.tolist()[1:]], random_state = random_state)
     # Sample-size aware alpha via Bayesian-Adaptive Alpha Adjustment
     alpha = get_alphaN(df1.shape[1] - 1)
