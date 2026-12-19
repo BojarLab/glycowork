@@ -3632,6 +3632,9 @@ def test_omega_squared():
         omega_squared(data, ['A', 'A', 'B', 'B'])
     with pytest.raises(ValueError):  # no within-group variance to compare against
         omega_squared(np.array([1.0, 2.0]), ['A', 'B'])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')  # a feature without any variance has no effect, not 0 / 0
+        assert omega_squared(np.zeros(8), groups) == 0
 
 
 def test_anosim():
@@ -4199,6 +4202,31 @@ def test_replace_outliers_winsorization():
     except:
         pass
 
+
+def test_replace_outliers_winsorization_relative():
+    # With relative = True a value is capped by its share of its sample, so a sample that only had more material loaded is not clipped on every glycan
+    data = pd.DataFrame({'glycan': list('abcdef'), **{f's{i}': [10., 20., 30., 40., 50., 60.] for i in range(1, 6)}})
+    data['s6'] = [x * 7 for x in data['s1']]
+    assert replace_outliers_winsorization(data)['s6'].tolist() != data['s6'].tolist()  # on raw values, every glycan of the loaded sample is an outlier
+    assert replace_outliers_winsorization(data, relative = True)['s6'].tolist() == data['s6'].tolist()
+    data.loc[0, 's6'] = 2000.  # a value that is extreme within its sample is still capped
+    assert replace_outliers_winsorization(data, relative = True).loc[0, 's6'] < 2000
+    # a row mask takes the totals from those rows only, so a row outside it does not move the shares of the others
+    extra = pd.concat([data, pd.DataFrame({'glycan': ['g'], **{f's{i}': [i * 100.] for i in range(1, 7)}})], ignore_index = True)
+    mask = np.arange(len(extra)) < len(data)
+    assert replace_outliers_winsorization(extra, relative = mask).iloc[:len(data)].equals(replace_outliers_winsorization(data, relative = True))
+
+
+def test_differential_expression_invariant_to_sample_loading():
+    # Abundances are normalized to percent per sample, so scaling one sample's raw values must not change any result
+    df = sample_comp_glycomics_data()
+    group1 = [k for k in df.columns if 'control' in k]
+    group2 = [k for k in df.columns if 'tumor' in k]
+    loaded = df.copy()
+    loaded['tumor_1'] *= 7
+    res = get_differential_expression(df, group1 = group1, group2 = group2, impute = False).set_index('Glycan').sort_index()
+    res_loaded = get_differential_expression(loaded, group1 = group1, group2 = group2, impute = False).set_index('Glycan').sort_index()
+    assert np.allclose(res[['Log2FC', 'p-val', 'Effect size']], res_loaded[['Log2FC', 'p-val', 'Effect size']])
 
 def test_perform_tests_monte_carlo():
     # Test Monte Carlo testing
@@ -12845,7 +12873,7 @@ def test_get_time_series_covariates(sample_time_series_data):
     res = get_time_series(df, impute = False, transform = "Nothing", covariates = cov).set_index('Glycan')
     assert res.attrs['test'] == 'OLS trend given covariates'
     # The trend given the covariates is the time coefficient of one least-squares fit of each feature on time and the covariates
-    pre = impute_and_normalize(replace_outliers_winsorization(df.copy()), [cols], impute = False).set_index('glycan')
+    pre = impute_and_normalize(replace_outliers_winsorization(df.copy(), relative = True), [cols], impute = False).set_index('glycan')
     time = np.array([float(c.split('_')[1][1:]) for c in cols])
     design = np.column_stack([np.ones(len(cols)), time, (cov['sex'] == 'M').astype(float), cov['batch']])
     for glycan in pre.index:

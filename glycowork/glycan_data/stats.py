@@ -880,13 +880,20 @@ def compare_inter_vs_intra_group(cohort_b: pd.DataFrame, # dataframe of glycans 
 
 
 def replace_outliers_winsorization(df: pd.DataFrame, # features as rows, all but possibly first column numerical
-                                   cap_side: str = 'both' # which side(s) to cap outliers on: 'both', 'lower', or 'upper'
+                                   cap_side: str = 'both', # which side(s) to cap outliers on: 'both', 'lower', or 'upper'
+                                   relative: bool | np.ndarray = False # rank each value as a share of its sample (column) total, for abundances that are normalized afterwards; a boolean row mask sums only those rows
                                    ) -> pd.DataFrame: # dataframe with outliers replaced by Winsorization
     "Replaces outlier values using Winsorization"
     if cap_side not in ('both', 'lower', 'upper'):
         raise ValueError("cap_side must be 'both', 'lower', or 'upper'")
     num = df.set_axis(range(df.shape[1]), axis = 1).select_dtypes('number')  # positional labels, so the numeric columns can be written back by position below
     V = num.to_numpy(float)
+    # Raw abundances also carry how much material a sample had; ranked as they are, a sample with more of everything was capped on every glycan, and the
+    # percent normalization afterwards could not undo it. As shares, a value is capped only when it is extreme within its sample, so scaling a sample changes nothing
+    rel = np.asarray(relative)
+    totals = np.nansum(V[rel] if rel.ndim else V, axis = 0) if rel.ndim or relative else np.ones(V.shape[1])
+    totals = np.where(totals > 0, totals, 1.0)
+    V = V / totals
     n = V.shape[1]
     nan_mask = np.isnan(V) | (V == 0)  # a zero is a missing value: ranked as a measurement, it would be capped up to the k-th smallest one and so imputed before any imputer sees it
     # NaNs are pushed to +inf so they sort to the back, which leaves the k-th slot as the k-th real order statistic; the upper rank still has to be counted from the observed count per row, not from n
@@ -898,7 +905,7 @@ def replace_outliers_winsorization(df: pd.DataFrame, # features as rows, all but
     rows = np.arange(V.shape[0])
     lower = S[rows, kk][:, None] if cap_side in ('both', 'lower') else -np.inf
     upper = S[rows, np.maximum(obs - 1 - kk, 0)][:, None] if cap_side in ('both', 'upper') else np.inf
-    out = np.where(nan_mask, num.to_numpy(float), np.clip(V, lower, upper))  # missing cells come back as they went in, NaN or zero
+    out = np.where(nan_mask, num.to_numpy(float), np.clip(V, lower, upper) * totals)  # missing cells come back as they went in, NaN or zero; the others in their sample's units
     res = df.copy()
     res.isetitem(num.columns.tolist(), out)  # replaces the columns like res[cols] = out did, but as one block instead of one assignment per column, which dominated on wide cohorts
     return res
@@ -1703,7 +1710,8 @@ def omega_squared(row: pd.Series | np.ndarray | pd.DataFrame, # values for one f
     ss_between = (((group_means - grand_mean[:, None]) ** 2) * ns).sum(1)
     ss_total = np.nansum((X - grand_mean[:, None]) ** 2, axis = 1)
     mse_resid = (ss_total - ss_between) / (n_tot - len(ug))
-    out = (ss_between - (len(ug) - 1) * mse_resid) / (ss_total + mse_resid)
+    denom = ss_total + mse_resid
+    out = np.divide(ss_between - (len(ug) - 1) * mse_resid, denom, out = np.where(np.isnan(denom), np.nan, 0.0), where = denom > 0)  # a feature without any variance, such as a glycosite's ALR reference glycoform, has no effect (it was 0 / 0, or noise when rounding left it some)
     return pd.Series(out, index = row.index) if isinstance(row, pd.DataFrame) else (out if np.ndim(row) > 1 else out[0])
 
 

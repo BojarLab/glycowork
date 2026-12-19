@@ -36,13 +36,18 @@
 - A feature absent from a whole group (cell) is tested for the interaction on the log-ratio scale, with its non-detections censored below the lowest value detected in their sample, since tests of detection alone never call a glycan lost only in a double knockout; a call also needs its detection to differ beyond chance within the groups and within the levels (exact stratified Fisher tests), so that glycans present in some samples only, which empty a cell by chance, are not called, and a glycan lost in one cell of three samples is not called, like one lost in a group of three (3b7f608)
 
 ##### Fixed 🐛
+- `get_differential_expression`, `get_glycanova`, `get_biodiversity`, `get_roc`, `get_time_series`, `get_jtk`, `get_cosinor`, `get_SparCC` and the other analyses that go through `preprocess_data` cap outliers on each sample's relative abundances, where they capped the raw abundances before normalizing them to percent: a sample with more material loaded had every glycan capped as an outlier, so its results depended on how much of it was measured (scaling one sample of `human_ovarian_O_PMC4468167` 7x moved the Log2FC of glycans detected in both groups by up to 0.32 and their p-values by up to 0.58, and now by 0.014 and 0.007); datasets that are already percentages are unchanged, except for glycans listed twice ()
 - `get_glycanova` with `motifs = True` and `covariates` no longer fails with 'The covariates are confounded with the groups' when the few samples that measured every part of a parent motif cannot tell a covariate from the groups (any continuous covariate on `human_colorectal_O_PMC9254241`); that motif's redistribution is left untested, as in `get_differential_expression` (3b7f608)
 
 ### glycan_data
 #### stats
 ##### Added ✨
 - `censored_interaction_test`, the interaction test of features absent from a whole cell; `manova_wilks`, `context_terms` and `_covariate_fit` take `factor`, for the interaction of the groups with a second factor (3b7f608)
+- `replace_outliers_winsorization` takes `relative`, which ranks each value as a share of its sample's total (or of the total of the rows in a boolean mask), for abundances that are normalized afterwards ()
 - `_covariate_fit` takes `contrast`, hypotheses about the cell means (one row each, over the groups and, with `factor`, its levels within each group), and then returns their sum of squares and, for a single one, its variance factor ()
+
+##### Fixed 🐛
+- `omega_squared` gives 0 for a feature without any variance, such as a glycosite's ALR reference glycoform, where it divided 0 by 0 ()
 
 ### network
 #### biosynthesis
