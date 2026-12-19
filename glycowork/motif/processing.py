@@ -76,6 +76,7 @@ _CLASS_POOLS = {
     'free': 'Glc|GlcOS|Glc3S|GlcNAc|GlcNAcOS|Gal|GalOS|Gal3S|Ins',
     'lipid': 'Glc|GlcOS|Glc3S|GlcNAc|GlcNAcOS|Gal|GalOS|Gal3S|Ins'
 }
+_N_CORE_BRANCHED = re.compile(r'Man\(b1-4\)GlcNAc\(b1-4\)(?:\[[^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*\])+GlcNAc$')  # a chitobiose core whose reducing-end GlcNAc carries branches: Fuc(a1-3/6), Gal(b1-4)Fuc(a1-6), two fucoses
 _WILDCARD_MONO = {'Hex': Hex, 'HexNAc': HexNAc, 'dHex': dHex, 'Sia': Sia, 'HexA': HexA, 'Pen': Pen,
                   'HexOS': HexOS, 'HexNAcOS': HexNAcOS,
                   'Monosaccharide': set().union(*[Hex, HexOS, HexNAc, HexNAcOS, dHex, Sia, HexA, Pen])}
@@ -402,7 +403,7 @@ def enforce_class(glycan: str, # Glycan in IUPAC-condensed nomenclature
     glycan = glycan[:-3] if glycan.endswith('-ol') else glycan[:-4] if glycan.endswith('1Cer') else glycan
     truth = bool(re.search(f"({_CLASS_POOLS[glycan_class]})$", glycan))
     if truth and glycan_class in {'free', 'lipid', 'O'}:
-        truth = not re.search(r'(GlcNAc\(b1-4\)GlcNAc|\[Fuc\(a1-6\)]GlcNAc|Man\(b1-4\)GlcNAc)$', glycan)
+        truth = not (re.search(r'(GlcNAc\(b1-4\)GlcNAc|\[Fuc\(a1-6\)]GlcNAc|Man\(b1-4\)GlcNAc)$', glycan) or _N_CORE_BRANCHED.search(glycan))
     return conf > extra_thresh if not truth and conf is not None else truth
 
 
@@ -417,7 +418,7 @@ def get_class(glycan: str # Glycan in IUPAC-condensed nomenclature
     if glycan.endswith(('1Cer', 'Ins')):
         return 'lipid'
     # (an N-glycan cut by an endoglycosidase, or freed in the cytosol, keeps one GlcNAc of its chitobiose core: Man(b1-4)GlcNAc, which no O-glycan ends in)
-    if glycan.endswith(('GlcNAc(b1-4)GlcNAc', '[Fuc(a1-6)]GlcNAc', '[Fuc(a1-3)]GlcNAc', 'Man(b1-4)GlcNAc')):
+    if glycan.endswith(('GlcNAc(b1-4)GlcNAc', '[Fuc(a1-6)]GlcNAc', '[Fuc(a1-3)]GlcNAc', 'Man(b1-4)GlcNAc')) or _N_CORE_BRANCHED.search(glycan):
         return 'N'
     if re.search(r'(GalNAc|GalNAcOS|GalNAc[46]S|Man|Fuc|Gal|GlcNAc|GlcNAcOS|GlcNAc6S)$', glycan):
         return 'O'

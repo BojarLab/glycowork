@@ -2943,6 +2943,9 @@ def test_get_class():
     assert get_class("Gal(b1-3)GalNAc1Ser") == "O"  # amino-acid aglycones, as canonicalize_iupac keeps them
     assert get_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc1Asn") == "N"
     assert get_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc") == "N"  # Endo H product / cytosolic free N-glycan, one GlcNAc left
+    assert get_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-3/6)]GlcNAc") == "N"  # core fucose of unknown position
+    assert get_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Gal(b1-4)Fuc(a1-6)]GlcNAc") == "N"  # galactosylated core fucose (invertebrates)
+    assert get_class("GlcNAc(b1-4)GlcNAc(b1-4)GlcNAc(b1-4)[Fuc2Me(a1-6)]GlcNAc") == "O"  # Nod factor backbone, no N-glycan core
 
 
 def test_enforce_class():
@@ -2951,6 +2954,8 @@ def test_enforce_class():
     assert enforce_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc", "N") == True
     assert enforce_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc", "O") == False
     assert enforce_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc-ol", "free") == False
+    assert enforce_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-3/6)]GlcNAc", "O") == False
+    assert enforce_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-3/6)]GlcNAc", "N") == True
     assert enforce_class("GalNAc(b1-3)GalNAc", "N") == False
     # Test O-glycan
     assert enforce_class("GalNAc(b1-3)GalNAc", "O") == True
@@ -4033,7 +4038,13 @@ def test_impute_biosynthetic():
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(stats_module, '_censored_mean', lambda mu, *args: np.full(np.shape(mu), -50.0))
         out = np.log2(impute_biosynthetic(pd.DataFrame(X), unmeasured = unmeasured, random_state = 0).to_numpy(dtype = float))
-    assert (out[unmeasured] > -40).all() and np.isclose(out[np.isnan(X) & ~unmeasured], -50).any()
+    assert (out[unmeasured] > -40).all() and np.isclose((out - np.log2(np.nansum(X, axis = 0) / 100))[np.isnan(X) & ~unmeasured], -50).any()  # each sample is fitted as percent of its measured total
+    # a sample with more material loaded is imputed in its own units and leaves the imputations of the others alone
+    loaded = data.copy()
+    loaded['s0'] *= 7
+    out = impute_biosynthetic(loaded, glycans = glycans)
+    out['s0'] /= 7
+    assert np.allclose(out, imputed, rtol = 1e-9)
 
 
 def test_impute_biosynthetic_edge_cases():
@@ -4055,6 +4066,46 @@ def test_impute_biosynthetic_edge_cases():
     empty = pd.DataFrame(np.zeros((5, 3)))
     with pytest.warns(UserWarning, match = "no observed value"):
         assert impute_biosynthetic(empty).equals(empty)
+
+
+def test_impute_biosynthetic_stable():
+    # A 1e-12 change of one sample moved imputations by up to 5e-4 log2 (0.03 inside get_differential_expression): on human_retina_GSL_PMC5173345 the censored levels stopped
+    # near a hard detection limit at each sample's lowest measured value, and on human_colorectal_N_PMID26085185, rounded to 0.1 %, equally stable partners were ordered by rounding
+    for name in ['human_retina_GSL_PMC5173345', 'human_colorectal_N_PMID26085185']:
+        df = getattr(glycomics_data_loader, name)
+        samples = list(df.group1) + list(df.group2)
+        data = df[samples].astype(float).replace(0, np.nan)
+        keep = data.notna().any(axis = 1).to_numpy()
+        data, glycans = data[keep], df.iloc[:, 0][keep].tolist()
+        base = np.log2(impute_biosynthetic(data, glycans = glycans).to_numpy())
+        for col in samples[:4]:
+            nudged = data.copy()
+            nudged[col] *= 1 + 1e-12
+            assert np.abs(np.log2(impute_biosynthetic(nudged, glycans = glycans).to_numpy()) - base).max() < 1e-8
+
+
+def test_factor_fit_converges():
+    # 30 rounds of alternating least squares stopped short of the optimum (0.064 log2 here, up to 2.3 on shipped tables), since shifting the glycan intercepts against
+    # the sample activities changes no fitted value; at rank 0 the fit is a ridge regression, whose solution it now reaches, and with free factors a tighter tolerance no longer moves it
+    from glycowork.glycan_data.stats import _factor_fit
+    rng = np.random.default_rng(0)
+    n, m, k = 40, 8, 4
+    F = rng.poisson(2, (n, k)).astype(float)
+    F -= F.mean(axis = 0)
+    L = rng.normal(0, 1, n)[:, None] + F @ rng.normal(0, 0.5, (k, m)) + rng.normal(0, 0.3, (n, m))
+    W = (rng.random((n, m)) > 0.3).astype(float)
+    prior = (rng.normal(-1, 1, n), np.where(rng.random(n) < 0.5, 2.0, 0.0))
+    # least squares on the used cells (glycan intercept, sample intercept, step activities), with the ridges and the prior as extra rows
+    i, j = np.nonzero(W)
+    X = np.zeros((len(i) + n + m + m * k, n + m + m * k))
+    X[np.arange(len(i)), i] = X[np.arange(len(i)), n + j] = 1
+    X[np.arange(len(i))[:, None], n + m + j[:, None] * k + np.arange(k)] = F[i]
+    X[len(i) + np.arange(n + m + m * k), np.arange(n + m + m * k)] = np.sqrt(np.r_[1e-6 + prior[1], np.full(m, 1e-6), np.ones(m * k)])
+    theta = np.linalg.lstsq(X, np.r_[L[i, j], prior[1] * prior[0] / np.sqrt(1e-6 + prior[1]), np.zeros(m + m * k)], rcond = None)[0]
+    exact = theta[:n, None] + theta[n:n + m] + F @ theta[n + m:].reshape(m, k).T
+    assert np.abs(_factor_fit(L, W, F, 0, 1.0, prior = prior) - exact).max() < 1e-5
+    for rank in (1, 2):
+        assert np.abs(_factor_fit(L, W, F, rank, 1.0, prior = prior) - _factor_fit(L, W, F, rank, 1.0, tol = 1e-10, prior = prior)).max() < 1e-4
 
 
 def test_impute_and_normalize():
@@ -4218,15 +4269,20 @@ def test_replace_outliers_winsorization_relative():
 
 
 def test_differential_expression_invariant_to_sample_loading():
-    # Abundances are normalized to percent per sample, so scaling one sample's raw values must not change any result
+    # Abundances are normalized to percent per sample, so scaling one sample's raw values must not change any result, also with imputed non-detections
+    # and with a glycan absent from a whole group, whose floor is a share of each sample (added in raw units, it moved these results by up to 0.21)
     df = sample_comp_glycomics_data()
     group1 = [k for k in df.columns if 'control' in k]
     group2 = [k for k in df.columns if 'tumor' in k]
-    loaded = df.copy()
-    loaded['tumor_1'] *= 7
-    res = get_differential_expression(df, group1 = group1, group2 = group2, impute = False).set_index('Glycan').sort_index()
-    res_loaded = get_differential_expression(loaded, group1 = group1, group2 = group2, impute = False).set_index('Glycan').sort_index()
-    assert np.allclose(res[['Log2FC', 'p-val', 'Effect size']], res_loaded[['Log2FC', 'p-val', 'Effect size']])
+    gaps = df.copy()
+    gaps.loc[0, ['control_2', 'tumor_4']] = 0
+    gaps.loc[4, group1] = 0
+    for data, impute in ((df, False), (gaps, False), (gaps, True)):
+        loaded = data.copy()
+        loaded['control_1'] *= 7
+        res = get_differential_expression(data, group1 = group1, group2 = group2, impute = impute).set_index('Glycan').sort_index()
+        res_loaded = get_differential_expression(loaded, group1 = group1, group2 = group2, impute = impute).set_index('Glycan').sort_index()
+        assert np.allclose(res[['Log2FC', 'p-val', 'Effect size']], res_loaded[['Log2FC', 'p-val', 'Effect size']])
 
 def test_perform_tests_monte_carlo():
     # Test Monte Carlo testing

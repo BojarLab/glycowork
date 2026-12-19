@@ -26,6 +26,7 @@
 - `wurcs_to_iupac`, and with it `canonicalize_iupac`, reads uronic acids that `wurcs_tokens.json` lacks from their skeleton, so that 2-deoxy-D-arabino-hexuronic acid (WURCS `ad122A`, written by `glycan_to_wurcs` for `D-2dAraHexA`) comes back as `D-2dAraHexA`, where it was read as `HexA` of unknown stereochemistry (c1e8a75)
 - `wurcs_to_iupac`, and with it `canonicalize_iupac`, keeps the anhydro bridge of 1,5-anhydro-N-acetylglucosaminitol (WURCS `h2122h_1-5_2*NCC/3=O`), which it read as `GlcNAc-ol`, so that `GlcNAc(b1-4)1,5-Anhydro-GlcNAc-ol` and the other df_glycan glycans ending in it came back from WURCS as a different molecule (5d0314c)
 - `wurcs_to_iupac`, and with it `canonicalize_iupac`, numbers L-arabinitol (`Ara-ol`, WURCS `h221h`) from C1 again, so its linkage and substituent positions are no longer mirrored: `glycan_to_wurcs` writes it from C5, as WURCS does, and `Man(b1-5)Ara-ol` came back as `Man(b1-1)Ara-ol`; `glytoucan_to_glycan` returns G49912TC as `Rha(a1-2)Ara-ol` (df_glycan's G15645HT), where it gave `Rha(a1-4)Ara-ol` (1172c85)
+- `get_class` now correctly N-glycans whose reducing-end GlcNAc carries a branch other than a plain `Fuc(a1-6)` or `Fuc(a1-3)`, such as core fucose of unknown position (`GlcNAc(b1-4)[Fuc(a1-3/6)]GlcNAc`) or the galactosylated core fucose of invertebrates; `enforce_class` no longer admits them as O, free, or lipid ()
 
 ##### Deprecated ⚠️
 
@@ -36,20 +37,24 @@
 - A feature absent from a whole group (cell) is tested for the interaction on the log-ratio scale, with its non-detections censored below the lowest value detected in their sample, since tests of detection alone never call a glycan lost only in a double knockout; a call also needs its detection to differ beyond chance within the groups and within the levels (exact stratified Fisher tests), so that glycans present in some samples only, which empty a cell by chance, are not called, and a glycan lost in one cell of three samples is not called, like one lost in a group of three (3b7f608)
 
 ##### Fixed 🐛
-- `get_differential_expression`, `get_glycanova`, `get_biodiversity`, `get_roc`, `get_time_series`, `get_jtk`, `get_cosinor`, `get_SparCC` and the other analyses that go through `preprocess_data` cap outliers on each sample's relative abundances, where they capped the raw abundances before normalizing them to percent: a sample with more material loaded had every glycan capped as an outlier, so its results depended on how much of it was measured (scaling one sample of `human_ovarian_O_PMC4468167` 7x moved the Log2FC of glycans detected in both groups by up to 0.32 and their p-values by up to 0.58, and now by 0.014 and 0.007); datasets that are already percentages are unchanged, except for glycans listed twice ()
+- `get_differential_expression`, `get_glycanova`, `get_biodiversity`, `get_roc`, `get_time_series`, `get_jtk`, `get_cosinor`, `get_SparCC` and the other analyses that go through `preprocess_data` cap outliers on each sample's relative abundances, where they capped the raw abundances before normalizing them to percent: a sample with more material loaded had every glycan capped as an outlier, so its results depended on how much of it was measured (scaling one sample of `human_ovarian_O_PMC4468167` 7x moved the Log2FC of glycans detected in both groups by up to 0.32 and their p-values by up to 0.58, and now by 0.014 and 0.007); datasets that are already percentages are unchanged, except for glycans listed twice (294b2ee)
 - `get_glycanova` with `motifs = True` and `covariates` no longer fails with 'The covariates are confounded with the groups' when the few samples that measured every part of a parent motif cannot tell a covariate from the groups (any continuous covariate on `human_colorectal_O_PMC9254241`); that motif's redistribution is left untested, as in `get_differential_expression` (3b7f608)
 
 ### glycan_data
 #### stats
 ##### Added ✨
 - `censored_interaction_test`, the interaction test of features absent from a whole cell; `manova_wilks`, `context_terms` and `_covariate_fit` take `factor`, for the interaction of the groups with a second factor (3b7f608)
-- `replace_outliers_winsorization` takes `relative`, which ranks each value as a share of its sample's total (or of the total of the rows in a boolean mask), for abundances that are normalized afterwards ()
-- `_covariate_fit` takes `contrast`, hypotheses about the cell means (one row each, over the groups and, with `factor`, its levels within each group), and then returns their sum of squares and, for a single one, its variance factor ()
+- `replace_outliers_winsorization` takes `relative`, which ranks each value as a share of its sample's total (or of the total of the rows in a boolean mask), for abundances that are normalized afterwards (294b2ee)
+- `_covariate_fit` takes `contrast`, hypotheses about the cell means (one row each, over the groups and, with `factor`, its levels within each group), and then returns their sum of squares and, for a single one, its variance factor (a1ce5b9)
 
 ##### Fixed 🐛
-- `omega_squared` gives 0 for a feature without any variance, such as a glycosite's ALR reference glycoform, where it divided 0 by 0 ()
+- `omega_squared` gives 0 for a feature without any variance, such as a glycosite's ALR reference glycoform, where it divided 0 by 0 (294b2ee)
+- `impute_biosynthetic` gives the same imputations for inputs that differ only by rounding: its censored glycan levels keep the detection limit at least 0.1 log2 soft ()
+- `impute_biosynthetic` fits each sample as percent of its measured total and imputes it in its own units, and measured values come back exactly as they went in: its fit was not exactly equivariant to a sample's scale, so a sample with more material loaded moved every imputation ()
+- `impute_and_normalize` sets the floor of a glycan without any detection in a group as a share of each sample (1e-7 %, 1e-5 % beyond two groups), where it added it in raw units, so the floor's share, and through it the other glycans' p-values, depended on how much of a sample was measured ()
+- `impute_biosynthetic` fits its factor model to convergence, where it stopped after 30 rounds of alternating least squares, up to 2.3 log2 short of the optimum: shifts between the glycan intercepts and the sample activities change no fitted value, and each round now solves for the best one, so the fit converges in tens to hundreds of rounds instead of thousands; held-out cells of 38 bundled datasets are imputed about 1% more accurately, and on the 26 contrast datasets with missing values 10 of 185 glycan calls of `get_differential_expression` change, 1 of 202 motif calls and 1 of 57 `get_glycanova` calls ()
 
 ### network
 #### biosynthesis
 ##### Fixed 🐛
-- `get_differential_biosynthesis` and `get_biosynthetic_coherence` no longer moderate the variance of a lone tested feature toward a prior made of itself, which only added an eighth to its degrees of freedom ()
+- `get_differential_biosynthesis` and `get_biosynthetic_coherence` no longer moderate the variance of a lone tested feature toward a prior made of itself, which only added an eighth to its degrees of freedom (a1ce5b9)

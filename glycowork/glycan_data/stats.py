@@ -399,7 +399,8 @@ def _factor_fit(L: np.ndarray, # log2 abundances, glycans as rows and samples as
                 F: np.ndarray, # centered per-glycan counts of each biosynthetic step; may have zero columns
                 rank: int, # number of free latent factors on top of the biosynthetic loadings
                 beta: float, # ridge penalty on the per-sample biosynthetic step activities
-                iters: int = 30, # alternating least squares rounds
+                tol: float = 1e-6, # stop once no fitted value moves by more than this in a round
+                max_iter: int = 1000, # alternating least squares rounds at most
                 prior: tuple[np.ndarray, np.ndarray] | None = None # optional Gaussian prior on each glycan intercept: (mean, weight in units of one fitted cell)
                 ) -> np.ndarray: # fitted log2 abundance for every cell
     "Fits L_ij = mu_i + b_j + F_i.A_j + U_i.V_j by ridge-penalized alternating least squares, with F the known biosynthetic loadings and A_j the step activities of sample j"
@@ -413,7 +414,12 @@ def _factor_fit(L: np.ndarray, # log2 abundances, glycans as rows and samples as
     U, V = U[:, :r] * np.sqrt(s[:r]), Vt[:r].T * np.sqrt(s[:r])
     # a vanishing ridge on the intercepts keeps a glycan or sample without any usable cell solvable
     pen_sample, pen_glycan = np.diag([1e-6] + [beta] * k + [1.0] * r), np.diag([1e-6] + [1.0] * r)
-    for _ in range(iters):
+    # Shifting mu by c - F.a - U.v and b, A, V by -c, a, v (or U by u and b by -V.u) changes no fitted value, only the ridges and the prior see it, and plain rounds
+    # crawled along it: 30 stopped up to 2.3 log2 short of the optimum, which took up to 9,000; every round now also takes the best shift, solved for exactly
+    om = 1e-6 + np.broadcast_to(pw, (n,))
+    q, pen_shift = np.broadcast_to(pw * pm, (n,)) / om, m * np.diag([1e-6] + [beta] * k + [1.0] * r)
+    R = None
+    for _ in range(max_iter):
         D = np.column_stack([np.ones(n), F, U])
         sol = np.linalg.solve((D.T * W.T[:, None]) @ D + pen_sample, (((Lz - mu[:, None]) * W).T @ D)[..., None])[..., 0]
         b, A, V = sol[:, 0], sol[:, 1:1 + k], sol[:, 1 + k:]
@@ -424,7 +430,15 @@ def _factor_fit(L: np.ndarray, # log2 abundances, glycans as rows and samples as
             y[:, 0] += prior[1] * prior[0]
         theta = np.linalg.solve(G, y[..., None])[..., 0]
         mu, U = theta[:, 0], theta[:, 1:]
-    return mu[:, None] + b + F @ A.T + U @ V.T
+        H = np.column_stack([np.ones(n), -F, -U])
+        g = np.linalg.solve((H.T * om) @ H + pen_shift, (H.T * om) @ (q - mu) + np.concatenate([[1e-6 * b.sum()], -beta * A.sum(axis = 0), -V.sum(axis = 0)]))
+        mu, b, A, V = mu + H @ g, b - g[0], A + g[1:1 + k], V + g[1 + k:]
+        u = np.linalg.solve(n * np.eye(r) + 1e-6 * V.T @ V, 1e-6 * V.T @ b - U.sum(axis = 0))
+        U, b = U + u, b - V @ u
+        R_old, R = R, mu[:, None] + b + F @ A.T + U @ V.T
+        if R_old is not None and np.abs(R - R_old).max() < tol:
+            break
+    return R
 
 
 def _detection_fit(L: np.ndarray, # log2 abundances, NaN where missing
@@ -514,7 +528,9 @@ def _censored_levels(L: np.ndarray, # log2 abundances, NaN where missing
     lv = np.where(cnt > 0, S1 / np.maximum(cnt, 1), np.nan)
     start = rows[cnt[rows] > 0]  # the selection model of the observed-only levels as a starting point
     x0 = [np.nanmean(lv) - 1, np.log(np.nanstd(lv) + 0.5), *_detection_fit(L[start], M[start], lv[start, None] + b, sw, lmin)]
-    t = min((minimize(nll, x, jac = True, method = 'L-BFGS-B', bounds = [(None, None), (-5, 5), (None, None), (None, None), (-10, 10)]) for x in (x0, [x0[0] - 2, x0[1] + 0.5, -3, 0, 0])), key = lambda o: o.fun).x
+    # the detection limit is at least 0.1 log2 soft: harder, the likelihood rises towards a threshold at each sample's lowest measured value (d -> 0, s -> 0), where
+    # a measured cell's detection term is a step, and where L-BFGS-B stopped depended on rounding (11 of 26 shipped tables; a 1e-12 change moved imputations 0.03 log2)
+    t = min((minimize(nll, x, jac = True, method = 'L-BFGS-B', bounds = [(None, None), (-5, 5), (None, None), (None, None), (np.log(0.1), 10)]) for x in (x0, [x0[0] - 2, x0[1] + 0.5, -3, 0, 0])), key = lambda o: o.fun).x
     lq, prior = level_terms(t)[:2]
     missed = Mf @ lq.T + prior
     return grid, t, gauss + missed, missed
@@ -547,6 +563,8 @@ def _partner_fit(L: np.ndarray, # log2 abundances, glycans as rows and samples a
         bad |= ~np.isfinite(var)
         bad[np.arange(b.stop - b.start), np.arange(b.start, b.stop)] = True
         var[bad] = np.inf
+        # rounded, so that ratios equally stable in exact arithmetic tie, as on data rounded to 0.1 %, instead of being ordered by the rounding of the sums above
+        np.round(var, 10, out = var)
         # the k most stable partners as a stable argsort would order them (ties by index), from a partition instead of sorting every row in full, which took half of the imputation on large glycoproteomics tables
         kth = np.partition(var, K.shape[1] - 1, axis = 1)[:, K.shape[1] - 1:K.shape[1]]
         less, tie = var < kth, var == kth
@@ -573,8 +591,9 @@ def impute_biosynthetic(df: pd.DataFrame, # glycans as rows, samples as columns;
                         unmeasured: np.ndarray | None = None # boolean mask in the shape of df of cells that were never measured (e.g., a glycosite not covered in a sample): imputed, but not read as non-detections
                         ) -> pd.DataFrame: # dataframe with every missing value imputed
     "Imputes missing glycomics values with a low-rank model whose glycan loadings include each glycan's count of every biosynthetic step, stacked with stable-ratio partner glycans; non-detections are censored observations of a fitted selection model, which sets each glycan's level together with its measured values and gives glycans detected at most once their posterior mean"
+    X = df.to_numpy(dtype = float)
     with np.errstate(divide = 'ignore', invalid = 'ignore'):
-        L = np.log2(df.to_numpy(dtype = float))
+        L = np.log2(X)
     M = ~np.isfinite(L)
     n, m = L.shape
     if not M.any():
@@ -584,6 +603,12 @@ def impute_biosynthetic(df: pd.DataFrame, # glycans as rows, samples as columns;
         return df.copy()
     L[M] = np.nan
     Mi = M & ~np.asarray(unmeasured, dtype = bool) if unmeasured is not None else M  # the non-detections; a cell never measured says nothing about abundance
+    # Each sample is fitted as percent of its measured total and imputed in its own units: the fit is not exactly equivariant to a sample's scale (its starting
+    # values), so a sample with more material loaded moved every imputation (7x on one sample of human_ovarian_O_PMC4468167: median 0.39 log2, up to 2.9)
+    with np.errstate(divide = 'ignore'):
+        off = np.log2(np.where(M, 0, X).sum(axis = 0) / 100)
+    off = np.where(np.isfinite(off), off, np.median(off[np.isfinite(off)]))  # a sample without any measured value takes a typical scale
+    L -= off
     F = np.zeros((n, 0))
     if glycans is not None:
         from glycowork.motif.processing import canonicalize_iupac, canonicalize_composition, is_composition
@@ -650,7 +675,7 @@ def impute_biosynthetic(df: pd.DataFrame, # glycans as rows, samples as columns;
     if draw:
         # a conditional mean carries none of a measurement's noise, so a timepoint with imputed replicates would get a too-small standard error and too much weight in a rhythm test
         R = R + np.random.default_rng(0 if random_state is None else random_state).normal(0, sigma, R.shape)
-    return pd.DataFrame(np.exp2(np.where(M, R, L)), index = df.index, columns = df.columns)
+    return pd.DataFrame(np.where(M, np.exp2(R + off), X), index = df.index, columns = df.columns)
 
 
 def impute_and_normalize(df_in: pd.DataFrame, # dataframe with glycan sequences in first col and abundances in subsequent cols
@@ -689,9 +714,7 @@ def impute_and_normalize(df_in: pd.DataFrame, # dataframe with glycan sequences 
         all_zero_mask = (group_data.fillna(0) == 0).all(axis = 1) & group_data.notna().any(
             axis = 1)  # only a group that was measured as all-zero earns a floor, not one that was never measured
         if all_zero_mask.any():  # an empty selection changes nothing, but assigning to it still costs a column-by-column pass
-            df.loc[all_zero_mask, group] = df.loc[
-                                               all_zero_mask, group] + floor  # observed cells here are exactly 0 so this is the old assignment, but NaN + floor stays NaN
-            floored.loc[all_zero_mask, group] = df.loc[all_zero_mask, group].notna()
+            floored.loc[all_zero_mask, group] = df.loc[all_zero_mask, group].notna()  # the floor itself is set below, as a share of each sample
     old_cols = df.columns if isinstance(colname, int) else []
     if len(old_cols):
         df.columns, floored.columns = df.columns.astype(str), df.columns.astype(str)
@@ -700,10 +723,11 @@ def impute_and_normalize(df_in: pd.DataFrame, # dataframe with glycan sequences 
         df = df.mask(floored).replace(0, np.nan)
         df = impute_biosynthetic(df, glycans = glycans.tolist(), draw = circadian, random_state = random_state,
                                  unmeasured = None if protect is None else protect.to_numpy())
-        df = df.mask(floored, floor)
         if protect is not None:
             df = df.mask(
                 protect)  # re-blank afterwards; these cells still steer the iterative fit, which is the residual approximation of this approach
+    # the floor is a share of its sample, as in data given in percent; added in raw units, it moved with how much material a sample had
+    df = df.mask(floored, df.mask(floored).sum() * (floor / 100), axis = 1)
     df = (df / df.sum(
         axis = 0)) * 100  # pandas sums skip NaN, so an unmeasured cell no longer inflates its sample's total
     if len(old_cols) > 0:
