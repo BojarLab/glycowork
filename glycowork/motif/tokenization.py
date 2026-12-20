@@ -51,7 +51,8 @@ ELECTRON_MASS = 0.000548580
 PROTON_MASS = HYDROGEN_MASS - ELECTRON_MASS  # charge carrier; the H atom is 0.55 mDa heavier
 NEUTRAL_ADDUCTS = {'Acetonitrile', 'Trifluoroacetic acid'}  # mz_to_composition.csv entries that are neutral molecules, so their adduct ions still need the protons of [M+H]+/[M-H]-
 modification_formula_dict = {'reduced': 'H2', 'reduced_D': 'HD', '2AA': 'C7H7NO', '2AB': 'C7H8N2', 'procainamide': 'C13H21N3', 'PA': 'C5H6N2-O', 'APTS': 'C16H11NO9S3-O',
-                           'aminoxyTMT': 'C15H30N4O3-H2O', 'GirardP': 'C7H9N3O-H2O', 'benzyl': 'C7H6', 'glycolate': 'C2H2O2', 'lactate': 'C3H4O2'}  # net gain at the reducing end: H2 by reduction (HD with NaBD4), label minus O by reductive amination (2-aminopyridine has no O, so PA loses one), label minus H2O by oxime (aminoxyTMT0, C15H30N4O3) or hydrazone (Girard's P) formation; Girard's P is a fixed-charge pyridinium (C7H10N3O+), counted as the reagent minus H so that the mode's proton makes its cation; a benzyl glycoside (CORA's Bn-GalNAc primer) replaces the C1-OH hydrogen with C7H7 and keeps its ring, as do the glycolic acid (CH2COOH) and lactic acid (CH(CH3)COOH) glycosides that O-glycans released oxidatively (hypochlorite) keep of their Ser and Thr
+                           'aminoxyTMT': 'C15H30N4O3-H2O', 'GirardP': 'C7H9N3O-H2O', 'benzyl': 'C7H6', 'glycolate': 'C2H2O2', 'lactate': 'C3H4O2',
+                           'RFMS': 'C17H21N5O', 'InstantPC': 'C14H19N3O2'}  # net gain at the reducing end: H2 by reduction (HD with NaBD4), label minus O by reductive amination (2-aminopyridine has no O, so PA loses one), label minus H2O by oxime (aminoxyTMT0, C15H30N4O3) or hydrazone (Girard's P) formation; Girard's P is a fixed-charge pyridinium (C7H10N3O+), counted as the reagent minus H so that the mode's proton makes its cation; a benzyl glycoside (CORA's Bn-GalNAc primer) replaces the C1-OH hydrogen with C7H7 and keeps its ring, as do the glycolic acid (CH2COOH) and lactic acid (CH(CH3)COOH) glycosides that O-glycans released oxidatively (hypochlorite) keep of their Ser and Thr; RapiFluor-MS (RFMS) and InstantPC label the glycosylamine that PNGase F releases as a urea and keep its ring, so their gain is the urea's carbamoyl (RFMS, an aminoquinoline carboxamide of N,N-diethylethylenediamine: C17H21N5O, the 311.1746 of the GPST000114 authors; InstantPC: C14H19N3O2, Agilent's +261.14773) and NH in place of the glycan's OH
 SIALIC_PRODUCTS = {'ethyl ester': ('+C2H4',), 'methyl ester': ('+CH2',), 'lactone': ('-H2O',), 'amide': ('+NH3', '-H2O'), 'methylamide': ('+CH5N', '-H2O'),
                    'dimethylamide': ('+C2H7N', '-H2O'), 'isopropylamide': ('+C3H9N', '-H2O'), 'anilide': ('+C6H7N', '-H2O'), 'd5-anilide': ('+C6H2D5N', '-H2O')}  # what a derivatization makes of a carboxyl, as the formulas it gains and loses
 SIALIC_PRODUCT_CAPS = {'ethyl ester': 0, 'methyl ester': 0, 'lactone': None, 'amide': 2, 'methylamide': 1, 'dimethylamide': 0, 'isopropylamide': 1, 'anilide': 1, 'd5-anilide': 1}  # N-H a product leaves for a later permethylation to cap, in place of the carboxyl's own cap (its methyl ester); a lactone does not survive permethylation
@@ -69,18 +70,18 @@ COMPOSITION_RESIDUES = {'dHex': 'Fuc'}
 AMINO_ACID_FORMULAS = {'G': 'C2H3NO', 'A': 'C3H5NO', 'S': 'C3H5NO2', 'P': 'C5H7NO', 'V': 'C5H9NO', 'T': 'C4H7NO2', 'C': 'C3H5NOS', 'L': 'C6H11NO', 'I': 'C6H11NO', 'N': 'C4H6N2O2',
                        'D': 'C4H5NO3', 'Q': 'C5H8N2O2', 'K': 'C6H12N2O', 'E': 'C5H7NO3', 'M': 'C5H9NOS', 'H': 'C6H7N3O', 'F': 'C9H9NO', 'R': 'C6H12N4O', 'Y': 'C9H9NO2', 'W': 'C11H10N2O'}  # amino acid residues in a chain (free amino acid minus H2O)
 _PEPTIDE = re.compile(r'(?:[A-Z](?:\[[+-][^\[\]]+\])*)+')  # one-letter peptide with signed mass or formula deltas after residues, e.g., 'NC[+C2H3NO]SK', 'M[+15.9949]NGTK' (named modifications are written as their deltas first)
-PEPTIDE_MODIFICATIONS = {'Carbamidomethyl': '+C2H3NO', 'Propionamide': '+C3H5NO', 'Oxidation': '+O', 'Deamidated': '+O-HN', 'Amidated': '+HN-O', 'Acetyl': '+C2H2O', 'Phospho': '+HPO3',
+PEPTIDE_MODIFICATIONS = {'Carbamidomethyl': '+C2H3NO', 'Propionamide': '+C3H5NO', 'Methylthio': '+CH2S', 'Oxidation': '+O', 'Deamidated': '+O-HN', 'Amidated': '+HN-O', 'Acetyl': '+C2H2O', 'Phospho': '+HPO3',
                          'Methyl': '+CH2', 'Dimethyl': '+C2H4', 'Carbamyl': '+CHNO', 'Guanidinyl': '+CH2N2', 'Gln->pyro-Glu': '-NH3', 'Glu->pyro-Glu': '-H2O', 'Ammonia-loss': '-NH3',
                          'Pyro-carbamidomethyl': '+C2O', 'AEBS': '+C8H9NO2S', 'Dioxidation': '+O2',
                          'TMT': '+224.152478', 'TMT2plex': '+225.155833', 'TMT6plex': '+229.162932', 'TMTpro': '+304.207146', 'iTRAQ4plex': '+144.102063', 'iTRAQ8plex': '+304.20536',
                          'Dimethyl:2H(4)': '+32.056407', 'Dimethyl:2H(4)13C(2)': '+34.063117', 'Dimethyl:2H(6)13C(2)': '+36.07567',
                          'Diethyl': '+C4H8', 'Diethyl:13C(4)': '+60.076021'}  # Unimod (PSI-MS) names of peptide modifications, as written in brackets after a residue ('NC[Carbamidomethyl]SK'), with their signed formula deltas; isotope-coded tags (TMT, iTRAQ, the deuterated and 13C dimethyl labels of stable-isotope dimethyl labeling, and diethyl labeling's 13C4 label, which Unimod does not list and which is named here after its pattern) as masses, which have no formula
 RESIDUE_FORMULAS = {'Hex': ('C6H10O5', 3, 3), 'HexNAc': ('C8H13NO5', 3, 2), 'dHex': ('C6H10O4', 2, 2), 'Pen': ('C5H8O4', 2, 2), 'Neu5Ac': ('C11H17NO8', 5, 3), 'Neu5Gc': ('C11H17NO9', 6, 4),
-                    'Kdn': ('C9H14O8', 5, 4), 'HexA': ('C6H8O6', 3, 2), 'HexN': ('C6H11NO4', 4, 3), 'S': ('SO3', -1, -1), 'P': ('HPO3', 1, -1), 'PCho': ('C5H12NO3P', 0, -1),
-                    'HexNAz': ('C8H12N4O5', 3, 2), 'HexNGly': ('C8H14N2O5', 5, 3), 'Neu5Az': ('C11H16N4O8', 5, 3), 'Neu5Gly': ('C11H18N2O8', 7, 4),
-                    'PEtN': ('C2H6NO3P', 3, 0), 'Me': ('CH2', 0, 0), 'red_end': ('H2O', 2, 2)}  # composition key: (underivatized formula in a chain, caps it gains permethylated (CH2 each) and peracetylated (C2H2O each)), which mz_to_composition.csv's masses are computed from
+                    'Kdn': ('C9H14O8', 5, 4), 'HexA': ('C6H8O6', 3, 2), 'HexN': ('C6H11NO4', 5, 3), 'S': ('SO3', -1, -1), 'P': ('HPO3', 1, -1), 'PCho': ('C5H12NO3P', 0, -1),
+                    'HexNAz': ('C8H12N4O5', 3, 2), 'HexNGly': ('C8H14N2O5', 6, 3), 'Neu5Az': ('C11H16N4O8', 5, 3), 'Neu5Gly': ('C11H18N2O8', 8, 4),
+                    'PEtN': ('C2H6NO3P', 3, 0), 'Me': ('CH2', 0, 0), 'red_end': ('H2O', 2, 2)}  # composition key: (underivatized formula in a chain, caps it gains permethylated (CH2 each) and peracetylated (C2H2O each)), which mz_to_composition.csv's masses are computed from; permethylation quaternizes a free amine (HexN, the glycyl of HexNGly and Neu5Gly, PEtN to PCho), three CH2 counted as the trimethylammonium minus H, so that [M+H]+ is that cation
 _DERIV_CAP = {'permethylated': 'CH2', 'peracetylated': 'C2H2O'}  # what derivatization puts on each free OH (and N-H), shared by the mass and formula paths
-_LABEL_CAPS = {'2AA': (2, 1), '2AB': (3, 1), 'procainamide': (2, 1), 'benzyl': (-1, -1), 'glycolate': (0, -1), 'lactate': (0, -1)}  # caps (permethylated, peracetylated) a reducing-end modification adds, (1, 1) if not listed: a ring opening (reduction, every label but the glycosides) frees the C5-OH, permethylation also caps a label's own acid and amides (PA's pyridine nitrogen is not modelled as quaternized), and a glycoside keeps its ring and takes the C1-OH red_end caps (the acid of a glycolate or lactate is methyl-esterified in its place, but not acetylated)
+_LABEL_CAPS = {'2AA': (2, 1), '2AB': (3, 1), 'procainamide': (2, 1), 'benzyl': (-1, -1), 'glycolate': (0, -1), 'lactate': (0, -1), 'RFMS': (2, -1), 'InstantPC': (1, -1)}  # caps (permethylated, peracetylated) a reducing-end modification adds, (1, 1) if not listed: a ring opening (reduction, every label but the glycosides) frees the C5-OH, permethylation also caps a label's own acid and amides (PA's pyridine nitrogen is not modelled as quaternized), and a glycoside keeps its ring and takes the C1-OH red_end caps (the acid of a glycolate or lactate is methyl-esterified in its place, but not acetylated); a urea label (RFMS, InstantPC) keeps the ring too, and its NH at C1 takes the C1-OH cap when permethylated but is not acetylated, while permethylation also caps its NH on the dye and RFMS's amide
 
 
 def constrain_prot(proteins: str | list[str], # Protein sequence(s)
@@ -275,7 +276,7 @@ def get_ion_mzs(mass: float | np.ndarray, # Neutral mass(es), including any redu
 def mz_to_composition(mz_value: float, # m/z value from mass spec
                       max_charge: int = -2, # Signed charge ceiling: sign sets ion mode (negative/positive), magnitude the highest charge state z considered
                       mass_value: str = 'monoisotopic', # Mass type: monoisotopic/average
-                      modification: str | None = None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/aminoxyTMT/GirardP/benzyl/glycolate/lactate
+                      modification: str | None = None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/RFMS/InstantPC/aminoxyTMT/GirardP/benzyl/glycolate/lactate
                       sample_prep: str = 'underivatized', # Sample preparation method: underivatized/permethylated/deuteropermethylated/peracetylated
                       mass_tolerance: float = 0.5, # Mass tolerance for matching
                       tolerance_unit: str = "Da",  # Unit of mass_tolerance: "Da" (absolute) or "ppm"
@@ -443,7 +444,7 @@ def mz_to_structures(mz_list: float | list[float], # Precursor mass(es)
                      sample_prep: str = 'underivatized', # Sample prep: underivatized/permethylated/deuteropermethylated/peracetylated
                      mass_tolerance: float = 0.5, # Mass tolerance for matching
                      tolerance_unit: str = "Da",  # Unit of mass_tolerance: "Da" (absolute) or "ppm"
-                     modification: str | None = None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/aminoxyTMT/GirardP/benzyl/glycolate/lactate
+                     modification: str | None = None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/RFMS/InstantPC/aminoxyTMT/GirardP/benzyl/glycolate/lactate
                      df_use: pd.DataFrame | None = None, # Custom glycan database
                      filter_out: str | set[str] | None = None,  # Monosaccharide(s) to ignore
                      deprioritized: str | set[str] | None = {"Me", "HexA", "PCho"},  # Monosaccharide(s) to use only as fallback if no other composition matches
@@ -510,13 +511,15 @@ def map_to_basic(glycoletter: str, # Monosaccharide or linkage
                  obfuscate_ptm: bool = True # Whether to remove PTM position specificity
                  ) -> str: # Base monosaccharide/linkage
     """Map monosaccharide/linkage to corresponding base form"""
+    # the rarer enantiomer (D-Rha, L-IdoA2S) is of the same class
+    bare = glycoletter[2:] if glycoletter[:2] in ('D-', 'L-') else glycoletter
     conditions = [(Hex, 'Hex'), (dHex, 'dHex'), (HexA, 'HexA'), (HexN, 'HexN'), (HexNAc, 'HexNAc'), (Pen, 'Pen'), (linkages, '?1-?')]
     for cond, ret in conditions:
-        if glycoletter in cond:
+        if bare in cond:
             return ret
     if re.search(r"\d\-\d", glycoletter):
         return "?1-?"
-    g2 = re.sub(r"\d", 'O', glycoletter)
+    g2 = re.sub(r"\d", 'O', bare)
     if 'S' in glycoletter:
         if g2 in {k + 'OS' for k in Hex}:
             return 'HexOS' if obfuscate_ptm else 'Hex' + glycoletter[-2:]
@@ -562,8 +565,8 @@ def _carboxyl_sites(glycan: str # Glycan in IUPAC-condensed format
             base = map_to_basic(stem_lib[m[1]] if m[1] in stem_lib else get_core(m[1]))
         except Exception:
             continue
-        if base == 'HexA' and not re.search(r'6[A-Z]|AN(?![a-z])', m[
-            1]):  # a uronic acid carboxyl that already is an ester or amide (GalA6Me, GlcA6N, GlcAN, GlcA6GroN) reacts no further
+        if base == 'HexA' and not re.search(r'6[A-Z]|AN(?![a-z])|GroN', m[
+            1]):  # a uronic acid carboxyl that already is an ester or amide (GalA6Me, GlcA6N, GlcAN, GlcA6GroN, GalAOAcGroN) reacts no further
             sites.append((base, 0, m.span(1), m.span(2) if m[2] else None))
         elif base in SIALIC_KEYS and not m[1].startswith('Neu1'):  # a carboxyl that already is an ester, amide or lactone (Neu1Me5Ac, Neu1N5Ac, Neu1,7lactone5Ac) reacts no further
             to = set(m[2].split('-')[-1].split('/')) if m[2] and '-' in m[2] else {'?'}  # the root, an unknown position, or a choice between a2-6 and a lactone-forming one
@@ -605,9 +608,12 @@ def glycan_to_composition(glycan: str, # Glycan in IUPAC-condensed format
             diff_moieties.update({moiety: n for moiety in info['diff_moiety']})
             glycan = glycan.replace(mod, info['replacement'])
 
+    def countable(k):  # a residue lib lacks (HexNAc6PCho, Hex6P, GalNAc3S4S6S, Tal4S6S-ol) whose substituents are all counted below has the composition of its core, if that has a mass class
+        return '/' not in k and not IS_LINKAGE(k) and map_to_basic(get_core(k)) in ('Hex', 'HexNAc', 'HexN', 'HexA', 'dHex', 'Pen') and not _COUNTED_MODS.sub('', get_modification(k))
+
     def dehydrate(m):  # the residue as its core plus '-H2O', where glycowork knows the core with its substituents
         core = 'HexA' + m[1] if m[2] is None else m[2]
-        if (core[:-3] if core.endswith('-ol') else core) not in stem_libr:
+        if (bare := core[:-3] if core.endswith('-ol') else core) not in stem_libr and not countable(bare):
             return m[0]
         diff_moieties['-H2O'] += 1
         return core
@@ -615,8 +621,8 @@ def glycan_to_composition(glycan: str, # Glycan in IUPAC-condensed format
     glycan = _DEHYDRATED.sub(dehydrate, glycan)
     # an alditol of a lib residue (GalNAc-ol, the reduced end of most O-glycans, is not in lib) has the residue's composition
     letters = [k[:-3] if k.endswith('-ol') and k not in stem_libr and k[:-3] in stem_libr else k for k in min_process_glycans([glycan])[0]]
-    # a generic residue lib lacks whose substituents are all counted below (HexNAc6PCho, HexNAc6S, Hex6P: lib holds few modified generic residues) has its core's composition; other spellings (Neu5,9Ac2) go to the rescue of their decorator
-    if extra := {k: get_core(k) for k in letters if '/' not in k and k not in stem_libr and not IS_LINKAGE(k) and get_core(k) in ('Hex', 'HexNAc', 'HexN', 'HexA', 'dHex', 'Pen') and not _COUNTED_MODS.sub('', get_modification(k))}:
+    # a residue lib lacks whose substituents are all counted below has its core's composition (countable); other spellings (Neu5,9Ac2) go to the rescue of their decorator
+    if extra := {k: get_core(k) for k in letters if k not in stem_libr and countable(k)}:
         stem_libr = {**stem_libr, **extra}
     if unknown := [k for k in letters if '/' not in k and k not in stem_libr and not IS_LINKAGE(k)]:  # a linkage needs no core, and canonicalize_iupac writes ones lib may lack (Kdo(?2-4), Glc(?1-1))
         raise ValueError(f"Cannot map the glycoletter(s) {unknown} of glycan '{glycan}' onto a core monosaccharide; " + (
@@ -684,7 +690,7 @@ def composition_to_mass(dict_comp_in: dict[str, int] | str, # Composition dictio
                         mass_value: str = 'monoisotopic', # Mass type: monoisotopic/average
                         sample_prep: str = 'underivatized', # Sample prep: underivatized/permethylated/deuteropermethylated/peracetylated
                         adduct: str | float | None = None, # Chemical formula of adduct (e.g., "C2H4O2") OR its exact mass in Da
-                        modification: str | None = None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/aminoxyTMT/GirardP/benzyl/glycolate/lactate
+                        modification: str | None = None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/RFMS/InstantPC/aminoxyTMT/GirardP/benzyl/glycolate/lactate
                         peptide: str | None = None, # Peptide carrying the glycan(s), in one-letter code with optional signed mass or formula deltas, or named modifications (PEPTIDE_MODIFICATIONS), after a residue (e.g., 'EEQYNSTYR', 'NC[+C2H3NO]SK' or 'NC[Carbamidomethyl]SK' for carbamidomethylation, 'M[+15.9949]NGTK'), to get the glycopeptide mass; several glycans on one peptide are passed as their total composition
                         sialic_derivatization: str | tuple[str, str] | None = None # Sialic acid derivatization of an underivatized or (before it) permethylated sample, a key of SIALIC_DERIVATIZATIONS ('EE', 'EEA', 'ME', 'DMA', 'SALSA', 'GQ', 'GQ-d5') or a pair of SIALIC_PRODUCTS (a2-6, a2-3/8/9); unless both are the same product, every sialic acid then needs its linkage ('H5N4E1L1', {'Neu5Ac_a2-6': 1, 'Neu5Ac_a2-3': 1}), and uronic acids take the a2-6 product; peptide carboxyls are left to peptide's deltas
                         ) -> float: # Theoretical mass
@@ -723,6 +729,7 @@ def composition_to_mass(dict_comp_in: dict[str, int] | str, # Composition dictio
         if old_key in dict_comp:
             dict_comp[new_key] = dict_comp.pop(old_key)
     # O-acetylation adds acetyl minus H (net +C2H2O = 42.0106 monoisotopic), not full acetate (59 Da); an O-acetyl or a methyl (ether or glycoside) also takes an OH that derivatization would otherwise have capped (CH2 permethylated, C2H2O peracetylated), the rarer methyl ester of a uronic acid aside
+    # permethylation quaternizes a free amine (HexN: three CH2, counted as the trimethylammonium minus H, so that [M+H]+ is that cation), which a sulfate on it (GlcNS) leaves one N-H, a cap less than an O-sulfate takes; a composition takes as many HexN to be N-sulfated as it has S, as in heparan sulfate
     cap = _DERIV_CAP.get(sample_prep)
     ac_count = dict_comp.pop('Ac', 0)
     if missing := [k for k in dict_comp if (k not in _VALID_COMPONENTS | {'Sulphate', 'Phosphate', 'Methyl'} or (m := mass_dict_in.get(k)) is None or m != m) and not k.startswith(('+', '-'))]:  # the ion and adduct rows of mz_to_composition.csv are no residues: a key 'H' (Hex in shorthand) was weighed as a hydrogen atom; m != m is NaN, without importing pandas for pd.isna
@@ -730,7 +737,7 @@ def composition_to_mass(dict_comp_in: dict[str, int] | str, # Composition dictio
             f"{missing} have no {mass_key} mass as composition components ({sorted(_VALID_COMPONENTS)}), so no mass can be calculated for this composition")
     total_mass = sum(v * (mass_dict_in.get(k) or calculate_adduct_mass(k, mass_value = mass_value, enforce_sign = True))
                      for k, v in dict_comp.items()) + mass_dict_in['red_end'] + ac_count * calculate_adduct_mass('C2H2O', mass_value = mass_value) - (
-        ac_count + dict_comp.get('Methyl', 0)) * (calculate_adduct_mass(cap, mass_value = mass_value) if cap else 0) + carboxyl_mass
+        ac_count + dict_comp.get('Methyl', 0) + (min(dict_comp.get('HexN', 0), dict_comp.get('Sulphate', 0)) if sample_prep == 'permethylated' else 0)) * (calculate_adduct_mass(cap, mass_value = mass_value) if cap else 0) + carboxyl_mass
     if adduct:
         total_mass += calculate_adduct_mass(adduct, mass_value = mass_value) if isinstance(adduct, str) else adduct
     if modification:
@@ -794,7 +801,7 @@ def glycan_to_mass(glycan: str | dict[str, int], # Glycan in IUPAC-condensed for
                    sample_prep: str = 'underivatized', # Sample prep: underivatized/permethylated/deuteropermethylated/peracetylated
                    stem_libr: dict[str, str] | None = None, # Modified to core monosaccharide mapping
                    adduct: str | float | None = None, # Chemical formula of adduct (e.g., "C2H4O2") OR its exact mass in Da
-                   modification: str | None = None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/aminoxyTMT/GirardP/benzyl/glycolate/lactate; a glycan ending in an alditol (-ol) is reduced already and takes no label, and one without a free reducing end (-onic, Ins, an anomeric aglycone such as 1Ser, a residue linked through its anomeric carbon such as Glc(a1-2)Fru) takes neither
+                   modification: str | None = None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/RFMS/InstantPC/aminoxyTMT/GirardP/benzyl/glycolate/lactate; a glycan ending in an alditol (-ol) is reduced already and takes no label, and one without a free reducing end (-onic, Ins, an anomeric aglycone such as 1Ser, a residue linked through its anomeric carbon such as Glc(a1-2)Fru) takes neither
                    peptide: str | None = None, # Peptide carrying the glycan, in one-letter code with optional signed mass or formula deltas, or named modifications (PEPTIDE_MODIFICATIONS), after a residue (e.g., 'EEQYNSTYR', 'NC[+C2H3NO]SK', 'NC[Carbamidomethyl]SK'), to get the glycopeptide mass
                    sialic_derivatization: str | tuple[str, str] | None = None # Sialic acid derivatization of an underivatized or (before it) permethylated sample ('EE', 'EEA', 'ME', 'DMA', 'SALSA', 'GQ', 'GQ-d5', or a pair of SIALIC_PRODUCTS for a2-6 and a2-3/8/9 sialic acids); unless both are the same product, each sialic acid then needs a known linkage class, a2-3/6 or a2-? raises
                    ) -> float: # Theoretical mass
@@ -829,7 +836,9 @@ def glycan_to_mass(glycan: str | dict[str, int], # Glycan in IUPAC-condensed for
         if sample_prep != 'underivatized' and (n_ins := len(re.findall(r'(?:^|(?<=[\[\])]))Ins', glycan))):  # inositol has no ring oxygen, so it carries one OH more than the hexose its composition counts
             mass += n_ins * calculate_adduct_mass(_DERIV_CAP[sample_prep], mass_value = mass_value)
         # the composition takes every phosphate and methyl to sit on a hydroxyl that peracetylation would otherwise acetylate, which a pyrophosphate (Glc1PP), a phosphodiester between residues (Man1P(a1-6)Man, GlcNAc(b1-6)Man6P), a methyl ester (GlcA6Me, Neu1Me5Ac) or an N-methylamine (GlcN2Me) does not, so those are weighed from the molecule below
-        if sample_prep != 'peracetylated' or {'P', 'Me'}.isdisjoint(comp):
+        # a dehydration takes away hydroxyls that the composition still caps, and a composition cannot tell an N-sulfated HexN (GlcNS) from a free amine, which permethylation quaternizes, next to an O-sulfate (GlcN6S), so a derivatized glycan with either is weighed from its molecule
+        molecular = (sample_prep != 'underivatized' and '-H2O' in comp) or (sample_prep == 'permethylated' and {'HexN', 'S'} <= comp.keys())
+        if not molecular and (sample_prep != 'peracetylated' or {'P', 'Me'}.isdisjoint(comp)):
             return mass
     # residues no composition expresses (Kdo, heptoses, furanoses, QuiNAc, ...) are weighed atom by atom from the glycan's molecule
     try:
@@ -844,7 +853,7 @@ def glycan_to_mass(glycan: str | dict[str, int], # Glycan in IUPAC-condensed for
     modification = None if glycan.endswith('-ol') and modification in ('reduced', 'reduced_D') else modification  # the molecule of an alditol is reduced already
     weighed = deuterium + calculate_adduct_mass(''.join(f'{el}{n}' for el, n in formula.items()), mass_value = mass_value) + (caps * calculate_adduct_mass(cap, mass_value = mass_value) if cap else 0) + composition_to_mass(
         {}, mass_value = mass_value, sample_prep = sample_prep, adduct = adduct, modification = modification, peptide = peptide) - composition_to_mass({}, mass_value = mass_value, sample_prep = sample_prep)
-    return mass if comp and abs(weighed - mass) < 21 else weighed  # where both count the same acetyls (42 Da each), the composition's mass stands
+    return mass if comp and not molecular and abs(weighed - mass) < 21 else weighed  # where both count the same acetyls (42 Da each), the composition's mass stands
 
 
 @rescue_glycans
@@ -852,7 +861,7 @@ def get_formula(glycan: str | dict[str, int], # Glycan in any nomenclature canon
                 sample_prep: str = 'underivatized', # Sample prep: underivatized/permethylated/deuteropermethylated/peracetylated
                 stem_libr: dict[str, str] | None = None, # Modified to core monosaccharide mapping
                 adduct: str | None = None, # Chemical formula of a neutral adduct (e.g., "C2H4O2"); a signed formula ("-H2O") removes atoms
-                modification: str | None = None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/aminoxyTMT/GirardP/benzyl/glycolate/lactate; a glycan ending in an alditol (-ol) is reduced already and takes no label, and one without a free reducing end (-onic, Ins, an anomeric aglycone such as 1Ser, a residue linked through its anomeric carbon such as Glc(a1-2)Fru) takes neither
+                modification: str | None = None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/RFMS/InstantPC/aminoxyTMT/GirardP/benzyl/glycolate/lactate; a glycan ending in an alditol (-ol) is reduced already and takes no label, and one without a free reducing end (-onic, Ins, an anomeric aglycone such as 1Ser, a residue linked through its anomeric carbon such as Glc(a1-2)Fru) takes neither
                 peptide: str | None = None, # Peptide carrying the glycan(s), in one-letter code with optional signed formula deltas, or named modifications (PEPTIDE_MODIFICATIONS) other than isotope-coded tags, after a residue (e.g., 'EEQYNSTYR', 'NC[+C2H3NO]SK', 'NC[Carbamidomethyl]SK'); several glycans on one peptide are passed as their total composition
                 sialic_derivatization: str | tuple[str, str] | None = None # Sialic acid derivatization of an underivatized or (before it) permethylated sample ('EE', 'EEA', 'ME', 'DMA', 'SALSA', 'GQ', 'GQ-d5', or a pair of SIALIC_PRODUCTS for a2-6 and a2-3/8/9 sialic acids); unless both are the same product, every sialic acid then needs its linkage ('H5N4E1L1', 'Neu5Ac(a2-6)...')
                 ) -> str: # Elemental formula in Hill order (C, H, then alphabetical), e.g., 'C62H104N4O46' for H5N4
@@ -886,7 +895,7 @@ def get_formula(glycan: str | dict[str, int], # Glycan in any nomenclature canon
         i = ('underivatized', 'permethylated', 'peracetylated').index(sample_prep)
         products = (SIALIC_DERIVATIZATIONS.get(sialic_derivatization) if isinstance(sialic_derivatization, str) else tuple(sialic_derivatization)) if sialic_derivatization is not None else None
         add(elements, 'H2O')
-        caps = RESIDUE_FORMULAS['red_end'][i] if i else 0
+        caps = (RESIDUE_FORMULAS['red_end'][i] if i else 0) - (min(comp.get('HexN', 0), comp.get('S', 0)) if i == 1 else 0)  # permethylated, an N-sulfated HexN keeps one N-H of the three caps of its amine, as in composition_to_mass
         for k, v in comp.items():
             if k.startswith(('+', '-')):
                 add(elements, k, v)
@@ -934,7 +943,8 @@ def get_formula(glycan: str | dict[str, int], # Glycan in any nomenclature canon
                 add(elements, get_formula(comp, sample_prep = sample_prep), -inner)
             if cap:
                 add(elements, cap, len(re.findall(r'(?:^|(?<=[\[\])]))Ins', glycan)))
-        if not comp or (sample_prep == 'peracetylated' and not {'P', 'Me'}.isdisjoint(comp)):
+        molecular = (cap and '-H2O' in comp) or (sample_prep == 'permethylated' and {'HexN', 'S'} <= comp.keys())  # as in glycan_to_mass
+        if not comp or (sample_prep == 'peracetylated' and not {'P', 'Me'}.isdisjoint(comp)) or molecular:
             try:
                 atoms, caps = _molecule_formula(glycan, sample_prep = sample_prep)
             except ValueError:
@@ -950,7 +960,7 @@ def get_formula(glycan: str | dict[str, int], # Glycan in any nomenclature canon
                 if glycan.endswith('-ol') and modification == 'reduced_D':  # with NaBD4 the alditol carries one D in place of an H
                     add(weighed, 'D')
                     add(weighed, '-H')
-                if not comp or abs(sum((weighed[el] - elements[el]) * calculate_adduct_mass(el) for el in weighed.keys() | elements.keys())) >= 21:  # where both count the same acetyls, the composition stands, as in glycan_to_mass
+                if not comp or molecular or abs(sum((weighed[el] - elements[el]) * calculate_adduct_mass(el) for el in weighed.keys() | elements.keys())) >= 21:  # where both count the same acetyls, the composition stands, as in glycan_to_mass
                     elements = weighed
     if any(v < 0 for v in elements.values()):
         raise ValueError(f"The adduct or peptide deltas remove atoms the molecule does not have: {dict(elements)}.")

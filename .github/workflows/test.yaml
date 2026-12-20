@@ -32,9 +32,8 @@ jobs:
           run: |
             set -ux
             python -m pip install --upgrade pip
-            pip install -U "nbdev[exec]"
             echo "Doing editable install..."
-            python -m pip install --editable ".[all]"
+            python -m pip install --editable ".[dev]"
             echo "Testing notebooks"
             nbdev-test
             

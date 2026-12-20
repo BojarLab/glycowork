@@ -193,7 +193,7 @@ def get_lectin_preds(prot: str,  # protein amino acid sequence
                                   correction_df = correction_df, batch_size = batch_size, libr = libr, flex = flex))
     df_pred = pd.DataFrame({'motif': glycans, 'pred': preds})
     if sort:
-        df_pred.sort_values('pred', ascending = False, inplace = True)
+        df_pred = df_pred.sort_values('pred', ascending = False)
     return df_pred
 
 

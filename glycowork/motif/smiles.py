@@ -161,7 +161,7 @@ ENANTIOMER = {'4eLeg': 'D', '6dAlt': 'L', '6dAltf':
 SUBSTITUENTS = {  # modification: (form replacing a hydroxyl, form replacing an amine)
     'S': ('OS(=O)(=O)O', 'NS(=O)(=O)O'), 'P': ('OP(=O)(O)O', 'NP(=O)(O)O'), 'PP': ('OP(=O)(O)OP(=O)(O)O', None),
     'Me': ('OC', 'NC'), 'Ac': ('OC(C)=O', 'NC(C)=O'), 'Gc': ('OC(=O)CO', 'NC(=O)CO'), 'Fo': ('OC=O', 'NC=O'),
-    'Et': ('OCC', 'NCC'), 'Am': ('OC(C)=N', 'NC(C)=N'), 'Gro': ('OCC(O)CO', None), 'SH': ('S', None),
+    'Et': ('OCC', 'NCC'), 'EtN': ('OCCN', None), 'Am': ('OC(C)=N', 'NC(C)=N'), 'Gro': ('OCC(O)CO', None), 'SH': ('S', None),
     'PEtN': ('OP(=O)(O)OCCN', None), 'PCho': ('OP(=O)([O-])OCC[N+](C)(C)C', None), 'PGro': ('OP(=O)(O)OCC(O)CO', None),
     'PPEtN': ('OP(=O)(O)OP(=O)(O)OCCN', None), 'Aep': ('OP(=O)(O)CCN', None), 'Cm': ('OCC(=O)O', 'NCC(=O)O'),
     'Lac': ('O[C@H](C)C(=O)O', 'N[C@H](C)C(=O)O'), 'Pyr': ('OC(=O)C(C)=O', None), 'Cer': (CERAMIDE, None),
@@ -182,14 +182,14 @@ SUBSTITUENTS |= {  # acyl chains as in lipid A or Glc1Ole6Ac, and halogens that 
 }
 SUBSTITUENTS |= {'N' + name: (SUBSTITUENTS[name][1],) * 2 for name in ('Dco', 'Lau', 'Myr', 'Pam', 'Mar', 'Ste', 'Ole')}  # also written without a position, as in GlcNPam
 ANOMERIC = {  # what a modification on the anomeric position replaces that whole anomeric oxygen with
-    'S': 'OS(=O)(=O)O', 'P': 'OP(=O)(O)O', 'PP': 'OP(=O)(O)OP(=O)(O)O', 'Me': 'CO', 'Ac': 'CC(=O)O', 'Et': 'CCO',
+    'S': 'OS(=O)(=O)O', 'P': 'OP(=O)(O)O', 'PP': 'OP(=O)(O)OP(=O)(O)O', 'Me': 'CO', 'Ac': 'CC(=O)O', 'Et': 'CCO', 'EtN': 'NCCO',
     'Gc': 'OCC(=O)O', 'Fo': 'C(=O)O', 'Gro': 'OCC(O)CO', 'PEtN': 'NCCOP(=O)(O)O', 'PCho': 'C[N+](C)(C)CCOP(=O)([O-])O',
     'PGro': 'OCC(O)COP(=O)(O)O', 'PPEtN': 'NCCOP(=O)(O)OP(=O)(O)O', 'Cer': 'CCCCCCCCCCCCC/C=C/[C@@H](O)[C@@H](NC(=O)CCCCCCCCCCCCCCC)CO',
     'N': 'N', 'NAc': 'CC(=O)N', 'NMe': 'CN', 'NGc': 'OCC(=O)N', 'NS': 'OS(=O)(=O)N', 'NFo': 'C(=O)N',
     'F': 'F', 'Cl': 'Cl', 'Br': 'Br', 'I': 'I', 'But': 'CCCC(=O)O', 'Lau': 'C' * 11 + 'C(=O)O', 'Myr': 'C' * 13 + 'C(=O)O',
     'Pam': 'C' * 15 + 'C(=O)O', 'Ste': 'C' * 17 + 'C(=O)O', 'Ole': 'CCCCCCCC/C=C\\CCCCCCCC(=O)O',
 }
-CARBOXYL = {'Me': 'OC', 'Et': 'OCC', 'Am': 'N', 'NAm': 'N', 'N': 'N', 'NMe': 'NC'}  # what a modification on the carboxyl carbon of a uronic or ulosonic acid does to its hydroxyl: a methyl or ethyl ester, an amide, or a methylamide (Neu1NMe5Ac, the a2-3 product of SALSA)
+CARBOXYL = {'Me': 'OC', 'Et': 'OCC', 'Am': 'N', 'NAm': 'N', 'N': 'N', 'NMe': 'NC', 'EtN': 'NCCO', 'GroN': 'NC(CO)CO'}  # what a modification on the carboxyl carbon of a uronic or ulosonic acid does to its hydroxyl: a methyl or ethyl ester, an amide, a methylamide (Neu1NMe5Ac, the a2-3 product of SALSA), or the amide of ethanolamine (GlcA6EtN) or serinol (GlcA6GroN, GalAGroN), with which C. jejuni amidates the GlcA of its HS:2 capsule (PMID 12392544, 39854681)
 URONIC = 'C(=O){A}'  # what 'A' does to the primary alcohol: oxidize it to a carboxylic acid, whose hydroxyl stays a slot until the end
 ULOSONIC = '{r}(C(=O)O)'  # C1 of an ulosonic acid, which is its carboxyl rather than its anomeric center
 WILDCARDS = {'Sia', 'dNon', 'ddNon', 'ddHex', 'Monosaccharide', 'Unknown', 'Assigned', 'Sug'}  # 'Hex', 'dHex' and 'Pen' are stereochemistry-free skeletons instead
@@ -217,7 +217,7 @@ BASES = {  # ring forms the systematic names are built from, (carbons, furanose,
     (9, False, True): ('O[C@{a}]{r}(C(=O)O)C[C@H]<4>({p4})[C@@H]<5>({p5})[C@H]<6>([C@H]<7>({p7})[C@H]<8>({p8})C{p9})O{r}', {4: 'O', 5: 'O', 7: 'O', 8: 'O', 9: 'O'},
                        {4: 'R', 5: 'L', 6: 'L', 7: 'R', 8: 'R'}, 7),
 }
-_MOD_NAMES = set(SUBSTITUENTS) | {'A'} | {'O' + m for m in SUBSTITUENTS if m[0] not in 'ON'}  # an 'O' prefix means the position is unknown
+_MOD_NAMES = set(SUBSTITUENTS) | set(CARBOXYL) | {'A'} | {'O' + m for m in SUBSTITUENTS if m[0] not in 'ON'}  # an 'O' prefix means the position is unknown; GroN only exists on a carboxyl
 _SKELETON_RE = re.compile(r'(?:([DL]{2})-?)?((?:\d+,)*\d+d)?(?:(\d+)e)?(?:((?:' + '|'.join(FISCHER) + r')*)(' + '|'.join(CARBONS) + r')|(' + '|'.join(sorted(
     set(SKELETONS) | set(ALDITOLS), key = len, reverse = True)) + r'))(f?)((?:\d+(?:Ulo|en))*)')  # glycero letters, deoxy and epimer positions, then configurations and chain length or a named skeleton, ring, keto and ene positions
 _PREFIX_RE = re.compile(r'([DL])-|(\d+),(\d+)-Anhydro-')
@@ -411,7 +411,7 @@ def _residue(token: str, # Monosaccharide token
             template = template.replace('C{p%d}' % acid, URONIC)
             hetero.pop(acid)
             continue
-        if acid is not None and (position == acid or (position is None and mod in ('Am', 'NAm'))):
+        if acid is not None and (position == acid or (position is None and (mod in ('Am', 'NAm') or mod not in SUBSTITUENTS))):  # GlcAGroN: a group that only exists on the carboxyl
             if mod not in CARBOXYL:
                 raise GlycanSMILESError(f"'{mod}' is not defined on the carboxyl of '{token}'")
             template = template.replace('{A}', CARBOXYL[mod])
@@ -939,21 +939,18 @@ def _fragment_key(atom: int, # Atom to serialize
 _MODIFICATIONS = {}
 
 
-def _modification_table() -> dict: # {heteroatom: {canonical fragment: modification}}
+def _modification_table() -> dict: # {heteroatom, or 'acid' for what replaces a carboxyl's hydroxyl: {canonical fragment: modification}}
     "Invert the substituent table by serializing every group the way perception will see it"
     if _MODIFICATIONS:
         return _MODIFICATIONS
-    _MODIFICATIONS.update({element: {} for element in _HOLDERS})
-    for name, forms in SUBSTITUENTS.items():
-        short = name[1:] if name.startswith('N') and len(name) > 1 else name  # the leading N is put back only where the skeleton lacks one
-        for form in forms:
-            if form is None:
-                continue
-            atoms, bonds, rings, neighbors = parse_smiles(form)
-            adjacency, orders = _adjacency(atoms, bonds), {}
-            for first, second, order in bonds:
-                orders[(first, second)] = orders[(second, first)] = order
-            _MODIFICATIONS[atoms[0][0]].setdefault(_fragment_key(0, None, atoms, adjacency, orders, set()), short)
+    _MODIFICATIONS.update({element: {} for element in _HOLDERS + ('acid',)})
+    groups = [(None, name[1:] if name.startswith('N') and len(name) > 1 else name, form) for name, forms in SUBSTITUENTS.items() for form in forms if form is not None]  # the leading N is put back only where the skeleton lacks one
+    for table, name, form in groups + [('acid', name, form) for name, form in CARBOXYL.items()]:  # a carboxyl's groups keep CARBOXYL's names: its EtN is ethanolamine's amide, not an amine's NEtN
+        atoms, bonds, rings, neighbors = parse_smiles(form)
+        adjacency, orders = _adjacency(atoms, bonds), {}
+        for first, second, order in bonds:
+            orders[(first, second)] = orders[(second, first)] = order
+        _MODIFICATIONS[table or atoms[0][0]].setdefault(_fragment_key(0, None, atoms, adjacency, orders, set()), name)
     return _MODIFICATIONS
 
 
@@ -1025,6 +1022,8 @@ def _name_modification(residue: dict, # Perceived residue
                 position) == 'N':  # a plain hydroxyl or the skeleton's own amine: nothing to name, and nothing strict should object to
             return position, ''
         return (None if position == default else position), 'N'
+    if (carboxyl := _modification_table()['acid'].get(residue['fragments'][position])) and any(elements[other] == 'O' and len(adjacency[other]) == 1 for other in adjacency[carbon] - {holder}):  # on the carboxyl of a uronic or ulosonic acid (GlcA6EtN, Neu1NMe5Ac)
+        return position, carboxyl
     name = _modification_table()[elements[holder]].get(residue['fragments'][position])
     if name is None or elements[holder] != 'N':
         return position, name
@@ -1061,12 +1060,12 @@ def _residue_graph(residues: list, # Perceived residues
                 spelled = [[(None, group)], [(None, 'N'), (default, group[1:])], [(default, group)]]
                 choices.append([spelled[1], spelled[0], spelled[2]] if group[1:] in NUMBERED_N else spelled)
             else:
-                choices.append([[(None, 'N@')], [(position, group)]] if position == acid is not None and group == 'N' else [[(position, group)]])
+                choices.append([[(None, 'N@')], [(position, group)]] if position == acid is not None and group == 'N' else [[(position, group)], [(None, group + '@')]] if position == acid is not None and group in CARBOXYL and group not in SUBSTITUENTS else [[(position, group)]])  # GlcA6GroN or GalAGroN on serinol's amide
         core, states = re.fullmatch(r'(.*?)((?:\d+(?:Ulo|en))*)', residue['skeleton']).groups()  # D-6dXylHexNAc4Ulo and L-4dThrHexA4en name their keto and ene positions last
         systematic = core[1:2] != '-' and core not in SKELETONS and not residue['chain'] and (match := _SKELETON_RE.fullmatch(core)) is not None and match.group(5) and not match.group(1)  # a systematic name states its enantiomer (D-6dAltHep), which glycowork leaves out of Gal, 8eLeg or LDManHep unless lib only knows it that way (2,5-Anhydro-D-Tal)
         from glycowork.glycan_data.loader import lib  # loaded lazily, as loader sits above this module
         tokens = [''.join(f'{p},{q}-Anhydro-' for p, q in residue['anhydro']) + skeleton + ''.join(('' if position is None else str(position)) + group.rstrip('@') for position, group in sorted(
-                  sum(mods, []), key = lambda mod: (mod[0] is not None, mod[0] or 0, mod[1] in ('A', 'N@'), mod[1] == 'N@'))) + states + residue['suffix']
+                  sum(mods, []), key = lambda mod: (mod[0] is not None, mod[0] or 0, mod[1] == 'A' or mod[1][-1] == '@', mod[1][-1] == '@'))) + states + residue['suffix']
                   for skeleton in ([core] + [f'{enantiomer}-{core}'] * (core[1:2] != '-'))[::-1 if systematic else 1] for mods in product(*choices)]
         here = add(next((token for token in tokens if token in lib), tokens[0]))  # of the spellings, the one glycowork knows
         for linkage, child in edges:
@@ -1099,6 +1098,7 @@ def smiles_to_iupac(smiles: str, # SMILES string of a glycan
                          'ring_size': ring_size, 'anomeric': number[anomeric], 'holders': {p: h for p, h in holders.items() if not any(p in pair for pair in anhydro)},
                          'carbons': carbons, 'extra': {holders[q] for p, q in anhydro}, 'mods': [], 'children': [], 'suffix': ''})
     seen, best, taken = {atom for residue in residues for atom in residue['number']}, {}, {holder for residue in residues for holder in residue['holders'].values()}
+    chains = []
     for start in [atom for atom, element in enumerate(elements) if element == 'C' and atom not in seen]:  # then the open chains no ring numbered: alditols, aldonic acids, anhydro alditols
         if start in seen:
             continue
@@ -1107,6 +1107,13 @@ def smiles_to_iupac(smiles: str, # SMILES string of a glycan
             stack += [other for other in adjacency[stack.pop()] if elements[other] == 'C' and other not in seen | chain]
             chain |= set(stack)
         seen |= chain
+        chains.append((start, chain))
+    sugar = {atom for residue in residues for atom in residue['number']} | {atom for start, chain in chains if len(chain) >= 4 for atom in chain}  # not the two carbons of an ethanolamine or the three of a glycerol
+
+    def bridges_out(holder, chain):  # whether this oxygen leads through a phosphate or sulfate to another sugar, as the O1 of D-Ara1P-ol(1-3)Rha does
+        return any(elements[group] in ('P', 'S') and any(other != holder and elements[other] == 'O' and any(c in sugar and c not in chain for c in adjacency[other])
+                                                         for other in adjacency[group]) for group in adjacency[holder])
+    for start, chain in chains:
         if len(chain) == 6 and all(len(adjacency[atom] & chain) == 2 for atom in chain):  # a carbocycle: inositol, numbered like the 1D-myo template wherever that fits with the lowest locants
             ring, inositol = [start], _chain_table()['Ins']
             while len(ring) < 6:
@@ -1142,7 +1149,9 @@ def smiles_to_iupac(smiles: str, # SMILES string of a glycan
                     if present - slots or any(p not in (1, len(order)) for p in deoxy) or (1 in oxo and 1 not in hetero and not anhydro) or (len(order) in oxo and len(order) not in hetero):
                         continue
                     locants = tuple(sorted(p for p, h in hetero.items() if len(adjacency[h]) > 1 or elements[h] != 'O'))
-                    score = (len(deoxy), len(order) in oxo and 1 not in oxo, name[1] == '-', locants, rank)  # an aldonic acid is numbered from its carboxyl, and IUPAC's lowest locants settle a symmetric chain
+                    outward = len(order) in hetero and bridges_out(hetero[len(order)], chain) and not (1 in hetero and bridges_out(hetero[1], chain))  # glycowork writes such a link from C1
+                    amines = tuple(sorted(p for p, h in hetero.items() if elements[h] != 'O'))  # an amino alditol keeps the numbering of its amino sugar, as in TalNAc-ol
+                    score = (len(deoxy), len(order) in oxo and 1 not in oxo, outward, amines, name.removeprefix('D-').removeprefix('L-'), name[1] == '-', locants, rank)  # an aldonic acid is numbered from its carboxyl, a chain with two names takes the alphabetically first (D-Ara-ol, not Lyx-ol; L-Glc-ol, not Gul-ol: IUPAC 2-Carb-2.2.2), and IUPAC's lowest locants settle a symmetric chain
                     if start not in best or score < best[start][0]:
                         best[start] = (score, name, deoxy, number, hetero, oxo, anhydro)
     for score, name, deoxy, number, hetero, oxo, anhydro in best.values():

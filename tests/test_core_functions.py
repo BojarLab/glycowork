@@ -41,9 +41,10 @@ from glycowork.motif.processing import (
     canonicalize_composition, parse_glycoform, glycoworkbench_to_iupac, pglyco_to_iupac, strucgp_to_iupac,
     presence_to_matrix, process_for_glycoshift, linearcode_to_iupac, iupac_extended_to_condensed,
     in_lib, get_class, enforce_class, equal_repeats, get_matching_indices, is_composition,
-    bracket_removal, check_nomenclature, IUPAC_to_SMILES, get_mono, iupac_to_smiles,
+    bracket_removal, check_nomenclature, sanitize_iupac, IUPAC_to_SMILES, get_mono, iupac_to_smiles,
     max_specify_glycan, parse_floating_bit, rescue_compositions, rescue_glycans, split_glycoform_id, glycan_to_oxford,
-    glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf, glycan_to_csdb, csdb_to_iupac, glycan_to_glycoworkbench
+    glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf, glycan_to_csdb, csdb_to_iupac, glycan_to_glycoworkbench,
+    glycan_to_linearcode
 )
 from glycowork.motif.smiles import (SKELETONS, ALDITOLS, SUBSTITUENTS, ENANTIOMER, CERAMIDE, GlycanSMILESError,
                                     glycan_to_smiles, glycan_to_molecule, smiles_to_iupac, looks_like_smiles,
@@ -349,6 +350,8 @@ def test_canonicalize_iupac():
         wurcs_to_iupac("WURCS=2.0/1,1,0/[uU122h]/1/")
     # Test basic cleanup
     assert canonicalize_iupac("Galb4GlcNAc") == "Gal(b1-4)GlcNAc"
+    assert canonicalize_iupac("{Gal(?1-3/4/)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc") == "{Gal(?1-3/4)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"  # a stray slash ending a linkage, not a residue 'Gal?1-3/4/'
+    assert canonicalize_iupac("Gal(b1-/3/4)GlcNAc") == "Gal(b1-3/4)GlcNAc"
     assert canonicalize_iupac("'Galb4GlcNAc'") == "Gal(b1-4)GlcNAc"
     assert canonicalize_iupac("Neu5Ac(α2‐3)Gal(β1‐4)[Fuc(α1‐3)]GlcNAc") == "Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc"  # U+2010 hyphen from PDF copy-paste
     assert canonicalize_iupac("Galβ1‑4GlcNAcβ1−3Galβ1—4Glc") == "Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)Glc"  # non-breaking hyphen, minus sign, em dash
@@ -1361,7 +1364,7 @@ def test_uronic_derivatives_leave_other_carboxyls_alone():
 
 @pytest.mark.parametrize('glycan', ['GlcNAc1N', 'Glc1NAc', 'Gal6F(b1-4)Glc', 'Glc6SH', 'Vio4NBut', 'GlcNPam',
                                     'Gal(b1-4)GlcNAc1N', 'Fuc(a1-3)[Gal(b1-4)]Glc-ol', 'Gal(b1-3)GlcNAc1N-ol', 'Gal(b1-1)Rib-ol', 'QuiNAc(b1-2)1dEry-ol',
-                                    'GlcA(b1-4)2,5-Anhydro-Tal-ol', '2,5-Anhydro-Man6S', '1,5-Anhydro-GlcNAc-ol', 'Glc(b1-3)1,5-Anhydro-Glc-onic',
+                                    'GlcA(b1-3)2,5-Anhydro-D-Alt-ol', '2,5-Anhydro-Man6S', '1,5-Anhydro-GlcNAc-ol', 'Glc(b1-3)1,5-Anhydro-Glc-onic',
                                     'Gal(a1-4)Glc-onic', 'L-Xyl1N4Me-onic', 'Glc2NAc3NAc-aric', '2,7-Anhydro-Kdo', '4,8-Anhydro-Kdo', '2,3-Anhydro-Man(b1-4)Glc',
                                     '6dAltNAc1PP4N(b1-5)Ribf1N', 'Gal1PGro(a1-4)Gal1PGro', 'Ara1P4N(b1-4)GlcN(a1-6)GlcN1P(b1-1)Ara4N', 'Glc(a1-4)Glc1N(a1-4)Qui',
                                     'Glc4Me(a1-4)Glc1F', 'Man(a1-3)Man(a1-4)GlcN(a1-6)Ins1P', 'Fruf(b2-1)[Gal6ulo(a1-6)]Glc', 'D-6dXylHexNAc4Ulo(a1-4)Glc',
@@ -1370,6 +1373,15 @@ def test_round_trip_of_less_common_groups(glycan):
     smiles = glycan_to_smiles(glycan)
     assert glycan_to_smiles(smiles_to_iupac(
         smiles)) == smiles  # the same molecule, even where the name comes back as a synonym such as Vio4But
+
+
+def test_smiles_d_arabinitol():
+    # D-arabinitol is also D-lyxitol read from C5; IUPAC names it D-arabinitol (2-Carb-19.1), as df_glycan does, and only that numbering puts the phosphodiester of D-Ara1P-ol(1-3)Rha on C1
+    assert smiles_to_iupac(glycan_to_smiles('D-Ara-ol')) == 'D-Ara-ol'
+    for glycan in ['Man(a1-5)D-Ara-ol', 'Gal(b1-1)D-Ara-ol', 'D-Ara1P-ol(1-3)Rha', 'Rha(a1-2)D-Ara1P-ol(1-3)Rha']:  # df_glycan glycans, the last two crashed
+        assert smiles_to_iupac(glycan_to_smiles(glycan)) == glycan
+    assert smiles_to_iupac(glycan_to_smiles('Xyl(b1-3)Lyx-ol')) == 'Xyl(b1-3)D-Ara-ol'  # the same molecule
+    assert smiles_to_iupac(glycan_to_smiles('Ara-ol')) == 'Ara-ol' and smiles_to_iupac(glycan_to_smiles('Gal-ol')) == 'Gal-ol'
 
 
 def test_reading_does_not_depend_on_atom_order():
@@ -1616,7 +1628,13 @@ def test_glycan_to_composition():
     assert glycan_to_composition(canonicalize_iupac('D2S6')) == {'HexA': 1, 'HexN': 1, 'S': 3, '-H2O': 1}
     assert glycan_to_composition("3,6-Anhydro-Gal2S(a1-3)Gal4S") == {'Hex': 2, 'S': 2, '-H2O': 1}
     assert round(glycan_to_mass("3,6-Anhydro-Gal(a1-3)Gal4S"), 4) == 404.0625
-    assert glycan_to_composition("L-4dThrHexA4en6N(a1-4)GlcNAc") == glycan_to_composition("Gal(b1-4)3,6-Anhydro-L-Gal2Me(a1-3)Gal") == {}
+    assert glycan_to_composition("L-4dThrHexA4en6N(a1-4)GlcNAc") == {}
+    # a residue lib lacks whose substituents are all counted has the composition of its core plus them, and an anhydro one that minus water: the 2,5-anhydrotalitol that deaminative cleavage leaves of a GalNAc (GlycoPOST GPST000068's fucosylated chondroitin sulfates)
+    assert glycan_to_composition("Gal(b1-4)3,6-Anhydro-L-Gal2Me(a1-3)Gal") == {'Hex': 3, 'Me': 1, '-H2O': 1}
+    assert glycan_to_composition('GalNAc3S4S6S') == {'HexNAc': 1, 'S': 3} and glycan_to_composition('Tal(a1-3)Gal') == {'Hex': 2}
+    fcs = 'Fuc2S4S(a1-3)GlcA(b1-3)GalNAc4S6S(b1-4)[Fuc2S4S(a1-3)]GlcA(b1-3)2,5-Anhydro-Tal4S6S-ol'
+    assert glycan_to_composition(fcs) == {'Hex': 1, 'HexA': 2, 'HexNAc': 1, 'dHex': 2, 'S': 8, '-H2O': 1}
+    assert abs(composition_to_mass(glycan_to_composition(fcs), modification = 'reduced') - glycan_to_mass(fcs)) < 1e-6
     result = glycan_to_composition("{Fuc(a1-2/3)}{HexNAc4/6S(b1-4/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc")
     assert result == {'Hex': 4, 'HexNAc': 5, 'dHex': 2, 'S': 1}
     # An anchored bit carries more information than the merged form but exactly the same atoms
@@ -1667,6 +1685,11 @@ def test_glycan_to_mass():
     assert abs(glycan_to_mass("Neu1Et5Ac(a2-6)Gal(b1-4)Glc") - glycan_to_mass(sialyl, sialic_derivatization = 'EE')) < 1e-6
     assert abs(glycan_to_mass("Neu1Et5Ac(a2-6)Gal(b1-4)Glc", sample_prep = 'permethylated') - glycan_to_mass(sialyl, sample_prep = 'permethylated') - 14.0157) < 1e-3  # an ethyl ester instead of the methyl ester
     assert get_formula("Neu1Et5Ac(a2-6)Gal(b1-4)Glc") == get_formula(sialyl, sialic_derivatization = 'EE')
+    # serinol's amide is no free carboxyl, with or without its position
+    for amide in ['GlcAGroN(b1-4)Glc', 'GlcA6GroN(b1-4)Glc', 'GalAOAcGroN(b1-3)Glc']:
+        assert glycan_to_mass(amide, sialic_derivatization = 'EE') == glycan_to_mass(amide)
+        assert get_formula(amide, sialic_derivatization = 'EE') == get_formula(amide)
+    assert abs(glycan_to_mass('GlcA(b1-4)Glc', sialic_derivatization = 'EE') - glycan_to_mass('GlcA(b1-4)Glc') - 28.0313) < 1e-3
     with pytest.raises(ValueError, match = 'Cannot map'):  # a misspelled residue keeps its spelling hint
         glycan_to_mass("Gal(b1-4)Glx")
     # amidated before permethylation, every sialic acid ends as a dimethylamide, 13.0316 over its methyl ester; one product for both needs no linkage
@@ -1696,6 +1719,12 @@ def test_glycan_to_mass():
     assert abs(glycan_to_mass("Kdo(a2-4)Kdo", sample_prep = 'peracetylated') - 794.2117) < 0.001
     with pytest.raises(ValueError, match = 'No valid composition'):  # neither a composition nor a defined structure, so there is no mass to report
         glycan_to_mass("Kdo(a2-?)Monosaccharide")
+    # a dehydration removes hydroxyls derivatization would cap: 3,6-anhydro-Gal keeps two of its four (6 caps on Gal-AnGal), a 4,5-unsaturated uronic acid two OH and its carboxyl
+    assert abs(glycan_to_mass("Gal(b1-4)3,6-Anhydro-Gal", sample_prep = 'permethylated') - 408.1996) < 0.001
+    assert get_formula("Gal(b1-4)3,6-Anhydro-Gal", sample_prep = 'permethylated') == 'C18H32O10'
+    assert abs(glycan_to_mass("Gal(b1-4)3,6-Anhydro-Gal", sample_prep = 'peracetylated') - 576.1690) < 0.001
+    assert abs(glycan_to_mass("D-4dThrHexA4en(b1-3)GalNAc", sample_prep = 'permethylated') - 477.2210) < 0.001
+    assert abs(glycan_to_mass("Gal(a1-3)2,5-Anhydro-D-Alt-ol", sample_prep = 'permethylated') - 424.2309) < 0.001
     # an alditol is reduced already: lactitol is C12H24O11, 344.1319, and permethylated it carries 9 methyls
     assert abs(glycan_to_mass("Gal(b1-4)Glc-ol") - 344.1319) < 0.001
     assert glycan_to_mass("Gal(b1-4)Glc-ol") == glycan_to_mass("Gal(b1-4)Glc", modification = 'reduced') == glycan_to_mass("Gal(b1-4)Glc-ol", modification = 'reduced')
@@ -1714,6 +1743,17 @@ def test_glycan_to_mass():
         get_formula('Man6P(a1-?)Hexx', sample_prep = 'peracetylated')
     # permethylation turns phosphoethanolamine into phosphocholine
     assert glycan_to_mass("Glc6PEtN", sample_prep = 'permethylated') == glycan_to_mass("Glc6PCho", sample_prep = 'permethylated')
+    # and a free amine into a trimethylammonium, weighed as that cation minus H: Gal(b1-4)GlcN takes 10 methyls (4 on Gal, 3 on GlcN's OH, 3 on its N), GlcN 7, the glycyl amine of GlcNGly 3 of its 8;
+    # an N-sulfate (GlcNS) leaves one N-H (5 methyls), while GlcN6S keeps a free amine (6); peracetylation acetylates the amine once (8 acetyls on Gal(b1-4)GlcN)
+    assert get_formula("Gal(b1-4)GlcN", sample_prep = 'permethylated') == get_formula({'Hex': 1, 'HexN': 1}, sample_prep = 'permethylated') == 'C22H43NO10'
+    assert abs(glycan_to_mass("Gal(b1-4)GlcN", sample_prep = 'permethylated') - calculate_adduct_mass('C22H43NO10')) < 1e-5
+    assert abs(composition_to_mass({'Hex': 1, 'HexN': 1}, sample_prep = 'permethylated') - calculate_adduct_mass('C22H43NO10')) < 1e-5
+    assert get_formula("GlcN", sample_prep = 'permethylated') == 'C13H27NO5' and get_formula("GlcNGly", sample_prep = 'permethylated') == 'C16H32N2O6'
+    assert get_formula("GlcNS", sample_prep = 'permethylated') == get_formula({'HexN': 1, 'S': 1}, sample_prep = 'permethylated') == 'C11H23NO8S'
+    assert get_formula("GlcN6S", sample_prep = 'permethylated') == 'C12H25NO8S'
+    assert abs(glycan_to_mass("GlcN6S", sample_prep = 'permethylated') - calculate_adduct_mass('C12H25NO8S')) < 1e-5
+    assert get_formula("Gal(b1-4)GlcN", sample_prep = 'peracetylated') == 'C28H39NO18' and get_formula("Gal(b1-4)GlcN") == 'C12H23NO10'
+    assert round((glycan_to_mass("GlcN", sample_prep = 'deuteropermethylated') - glycan_to_mass("GlcN", sample_prep = 'permethylated')) / calculate_adduct_mass('D3-H3')) == 7
     # a composition, as a dict or in any string format canonicalize_composition reads, is weighed by composition_to_mass
     assert glycan_to_mass({'Hex': 5, 'HexNAc': 4}) == glycan_to_mass('H5N4') == glycan_to_mass('HexNAc(4)Hex(5)') == composition_to_mass('H5N4')
     assert glycan_to_mass('H5N4F1', sample_prep = 'permethylated', modification = 'reduced') == composition_to_mass('H5N4F1', sample_prep = 'permethylated', modification = 'reduced')
@@ -1801,6 +1841,10 @@ def test_map_to_basic():
     assert map_to_basic("Man6P") == "HexOP"
     assert map_to_basic("GlcNAc6P") == "HexNAcOP"
     assert map_to_basic("a2-3/6/8/9") == "?1-?"
+    assert [map_to_basic(x) for x in ("Tal", "Ido", "6dTal", "GulA", "IdoNAc", "AltA2S")] == ["Hex", "Hex", "dHex", "HexA", "HexNAc", "HexAOS"]
+    # the rarer enantiomer is of the same class, and a residue without a class keeps its prefix
+    assert [map_to_basic(x) for x in ("D-Rha", "L-Gal", "L-IdoA2S", "D-Neu5Ac")] == ["dHex", "Hex", "HexAOS", "D-Neu5Ac"] and map_to_basic("L-IdoA2S", obfuscate_ptm = False) == "HexA2S"
+    assert structure_to_basic("D-Rha(a1-3)D-Rha(a1-2)D-Fuc") == "dHex(?1-?)dHex(?1-?)dHex"
 
 
 def test_mask_rare_glycoletters():
@@ -2114,6 +2158,7 @@ def test_composition_to_mass():
             composition_to_mass('H5N4', **bad)
     # named modifications (PEPTIDE_MODIFICATIONS) weigh their deltas; a delta that loses atoms keeps its sign in the formula
     assert composition_to_mass('H5N4A2', peptide = 'NC[Carbamidomethyl]SK') == composition_to_mass('H5N4A2', peptide = 'NC[+C2H3NO]SK')
+    assert composition_to_mass('H5N4A2', peptide = 'NC[Methylthio]SK') == composition_to_mass('H5N4A2', peptide = 'NC[+CH2S]SK')
     assert get_formula('H5N4', peptide = 'N[Deamidated]GTK') == get_formula('H5N4', peptide = 'NGTK[+O-HN]') == 'C78H131N9O53'
     with pytest.raises(ValueError, match = 'Unknown peptide modification'):
         composition_to_mass('H5N4', peptide = 'N[Foo]K')
@@ -2187,6 +2232,13 @@ def test_composition_to_mass():
     assert abs(composition_to_mass('H3N2', modification = 'aminoxyTMT') - composition_to_mass('H3N2') - 296.2212) < 1e-3
     # Girard's P carries its own charge: its [M]+ is the glycan plus C7H8N3+, which the mode's proton completes
     assert abs(composition_to_mass('H3N2', modification = 'GirardP') + PROTON_MASS - composition_to_mass('H3N2') - calculate_adduct_mass('C7H8N3') + 0.00054858) < 1e-6
+    # RapiFluor-MS and InstantPC label the glycosylamine as a urea: FA2 with RFMS is the [M+2H]2+ at 887.8698 of GPST000705
+    assert abs(composition_to_mass('H3N2', modification = 'RFMS') - composition_to_mass('H3N2') - 311.17461) < 1e-5 and abs(composition_to_mass('H3N2', modification = 'InstantPC') - composition_to_mass('H3N2') - 261.14773) < 1e-5
+    assert mz_to_composition(887.8698, max_charge = 2, glycan_class = 'N', modification = 'RFMS') == [{'Hex': 3, 'HexNAc': 4, 'dHex': 1}]
+    for kwargs in [{'sample_prep': 'permethylated', 'modification': 'RFMS'}, {'sample_prep': 'peracetylated', 'modification': 'InstantPC'}]:
+        assert abs(calculate_adduct_mass(get_formula('H3N2', **kwargs)) - composition_to_mass('H3N2', **kwargs)) < 1e-9
+    # RFMS keeps the ring and caps its urea's NH on the dye and its amide: two methyls above the free glycan's, as its NH at C1 takes the C1-OH's
+    assert abs(composition_to_mass('H3N2', sample_prep = 'permethylated', modification = 'RFMS') - composition_to_mass('H3N2', sample_prep = 'permethylated') - calculate_adduct_mass('C19H25N5O')) < 1e-9
     for mz, charge, kwargs, comp in [(1646.2839, 1, {'sample_prep': 'deuteropermethylated', 'modification': 'reduced'}, {'Hex': 5, 'HexNAc': 2}), (1112.8001, -2, {'modification': 'APTS'}, {'Hex': 5, 'HexNAc': 4, 'dHex': 1}),
                                      (1774.6635, 1, {'modification': 'GirardP'}, {'Hex': 5, 'HexNAc': 4}), (1260.5094, 2, {'modification': 'aminoxyTMT'}, {'Hex': 5, 'HexNAc': 4, 'Neu5Ac': 2}),
                                      (1788.6647, -1, {'modification': 'reduced_D'}, {'Hex': 5, 'HexNAc': 4, 'dHex': 1})]:
@@ -2429,6 +2481,16 @@ def test_get_possible_monosaccharides():
     hexnac_result = get_possible_monosaccharides('HexNAc')
     assert 'GlcNAc' in hexnac_result
     assert 'GalNAc' in hexnac_result
+    # a class wildcard matches the rarer enantiomer of its members (L-Gal, D-Rha), and counts it in annotation, while a named residue does not
+    assert 'L-Gal' in hex_result and 'D-Rha' in get_possible_monosaccharides('dHex')
+    assert subgraph_isomorphism('L-Gal(a1-3)Gal', 'Hex(?1-?)Gal') and compare_glycans('Hex(?1-?)Gal', 'L-Gal(a1-3)Gal', subsumes = True)
+    assert not subgraph_isomorphism('L-Gal(a1-3)Gal', 'Gal(?1-?)Gal') and not compare_glycans('Gal/Glc(?1-?)Gal', 'L-Gal(a1-3)Gal', subsumes = True)
+    assert get_k_saccharides(['D-Rha(a1-3)Glc', 'dHex(a1-3)Glc'], size = 2, up_to = True)['dHex'].tolist() == [1, 1]
+    # a class with a modification or as an alditol stands for its members modified alike, and a stated position has to agree
+    assert subgraph_isomorphism('GlcN(b1-4)GlcNAc', 'HexN(?1-?)HexNAc') and subgraph_isomorphism('Man6P(a1-2)Man', 'HexOP(?1-?)Hex') and subgraph_isomorphism('Gal(b1-3)GlcNAc-ol', 'Hex(?1-?)HexNAc-ol')
+    assert subgraph_isomorphism('IdoA2S(a1-4)GlcNAc6S', 'HexA2S(?1-?)HexNAcOS') and not subgraph_isomorphism('IdoA2S(a1-4)GlcNAc', 'HexA6S(?1-?)HexNAc') and not subgraph_isomorphism('Gal(b1-3)GlcNAc-ol', 'Hex(?1-?)HexNAc')
+    glycan = 'Neu5Ac(a2-6)Gal(b1-4)GlcNAc6S(b1-2)Man6P(a1-3)[GlcN(a1-6)]Man(b1-4)GlcNAc'
+    assert compare_glycans(structure_to_basic(glycan), glycan, subsumes = True) and compare_glycans(structure_to_basic(glycan + '-ol') + '-ol', glycan + '-ol', subsumes = True)
 
 
 def test_de_wildcard_glycoletter():
@@ -2440,6 +2502,9 @@ def test_de_wildcard_glycoletter():
     # Test monosaccharide wildcard
     result = de_wildcard_glycoletter('Hex')
     assert result in Hex
+    # a class wildcard draws a common member, as the rare stereoisomers only count to it; alternatives draw any; a class with a modification stays
+    assert {de_wildcard_glycoletter('Hex') for _ in range(200)} <= {'Glc', 'Gal', 'Man', 'Ins', 'Galf'} and de_wildcard_glycoletter('Tal/Gul') in {'Tal', 'Gul'}
+    assert de_wildcard_glycoletter('HexN') in {'GlcN', 'GalN', 'ManN'} and de_wildcard_glycoletter('HexOP') == 'HexOP' and de_wildcard_glycoletter('Hex-ol') == 'Hex-ol'
     # Test quick return
     result = de_wildcard_glycoletter('Man')
     assert result == "Man"
@@ -2585,6 +2650,82 @@ def test_wurcs_to_iupac():
     assert glycan_to_wurcs("GlcNAc(b1-6)Man6P") == glycan_to_wurcs("GlcNAc1P(b1-6)Man") == "WURCS=2.0/2,2,1/[a1122h-1x_1-5][a2122h-1b_1-5_2*NCC/3=O]/1-2/a6-b1*OPO*/3O/3=O"
     with pytest.raises(ValueError, match = "substituent 'OCCCCCCCC' is not supported"):  # a floating substituent outside _WURCS_MOD
         wurcs_to_iupac("WURCS=2.0/2,2,2/[a2122h-1b_1-5][a2112h-1b_1-5]/1-2/a4-b1_a?|b?}*OCCCCCCCC")
+
+
+def test_ethanolamine_substituent():
+    # EtN is ethanolamine (2-aminoethyl), as in df_glycan's Man1EtN and GlcNAc1EtN, not an ethyl group plus an amine on C2 (GlcN1Et), which weighs 16 Da less
+    assert glycan_to_smiles('Glc1EtN') == 'NCCOC1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O'
+    assert glycan_to_smiles('Gal6EtN') == 'OC1O[C@H](COCCN)[C@H](O)[C@H](O)[C@H]1O'
+    assert abs(glycan_to_mass('Glc1EtN') - 223.1056) < 0.001  # C8H17NO6
+    for glycan in ['Gal6EtN', 'Man(b1-2)Man1EtN']:
+        assert smiles_to_iupac(glycan_to_smiles(glycan)) == glycan
+    assert glycan_to_wurcs('Man1EtN') == 'WURCS=2.0/1,1,0/[a1122h-1x_1-5_1*OCCN]/1/'
+    for glycan in ['Man1EtN', 'Man2PEtN(b1-2)Man(b1-2)Man1EtN']:  # a df_glycan glycan
+        assert wurcs_to_iupac(glycan_to_wurcs(glycan)) == glycan
+    assert glycan_to_smiles('Man6PEtN') == 'OC1O[C@H](COP(=O)(O)OCCN)[C@@H](O)[C@H](O)[C@@H]1O'  # phosphoethanolamine stays as it was
+    # on a uronic acid's carboxyl, EtN is the N-(2-hydroxyethyl)amide: GlcA6EtN(b1-4)Glc is C14H25NO12, with 9 methyls (the amide's N-H and the hydroxyethyl's OH among them) or 8 acetyls (the amide's N-H spared)
+    assert glycan_to_smiles('GlcA6EtN') == 'OC1O[C@H](C(=O)NCCO)[C@@H](O)[C@H](O)[C@H]1O'
+    assert get_formula('GlcA6EtN(b1-4)Glc') == 'C14H25NO12' and abs(glycan_to_mass('GlcA6EtN(b1-4)Glc') - calculate_adduct_mass('C14H25NO12')) < 1e-5
+    assert get_formula('GlcA6EtN(b1-4)Glc', sample_prep = 'permethylated') == 'C23H43NO12' and get_formula('GlcA6EtN(b1-4)Glc', sample_prep = 'peracetylated') == 'C30H41NO20'
+    assert abs(glycan_to_mass('GlcA6EtN(b1-4)Glc', sample_prep = 'permethylated') - calculate_adduct_mass('C23H43NO12')) < 1e-5
+    assert abs(glycan_to_mass('Ribf(b1-5)GalfNAc(b1-4)GlcA6EtN(a1-2)Ribf') - calculate_adduct_mass('C26H44N2O20')) < 1e-5  # a df_glycan glycan
+    assert glycan_to_wurcs('GlcA6EtN(b1-4)Glc') == 'WURCS=2.0/2,2,1/[a2122h-1x_1-5][a2122A-1b_1-5_6*NCCO]/1-2/a4-b1'  # the amide in WURCS too, not the ester 6*OCCN
+    for glycan in ['GlcA6EtN(b1-4)Glc', 'Ribf(b1-5)GalfNAc(b1-4)GlcA6EtN(a1-2)Ribf']:
+        assert smiles_to_iupac(glycan_to_smiles(glycan), strict = True) == glycan and wurcs_to_iupac(glycan_to_wurcs(glycan)) == glycan
+
+
+def test_serinol_amide():
+    # GroN on a uronic acid's carboxyl is its amide of serinol (2-amino-2-deoxyglycerol), as in the C. jejuni HS:2 capsule (GlcA6GroN), also written without its position (GalAGroN), not a uronamide with a glyceryl ether
+    assert glycan_to_smiles('GlcA6GroN') == glycan_to_smiles('GlcAGroN') == 'OC1O[C@H](C(=O)NC(CO)CO)[C@@H](O)[C@H](O)[C@H]1O'
+    # GlcA6GroN(b1-4)Glc is C15H27NO13, with 10 methyls (the amide's N-H and serinol's two OH among them) or 9 acetyls (the amide's N-H spared)
+    assert get_formula('GlcA6GroN(b1-4)Glc') == 'C15H27NO13' and abs(glycan_to_mass('GlcA6GroN(b1-4)Glc') - calculate_adduct_mass('C15H27NO13')) < 1e-5
+    assert get_formula('GlcA6GroN(b1-4)Glc', sample_prep = 'permethylated') == 'C25H47NO13' and get_formula('GlcAGroN(b1-4)Glc', sample_prep = 'peracetylated') == 'C33H45NO22'
+    assert glycan_to_wurcs('GlcA6GroN(b1-4)Glc') == glycan_to_wurcs('GlcAGroN(b1-4)Glc') == 'WURCS=2.0/2,2,1/[a2122h-1x_1-5][a2122A-1b_1-5_6*NCCO/3CO]/1-2/a4-b1'
+    for glycan in ['GlcA6GroN(b1-4)Glc', 'Ribf(b1-5)GalfNAc(b1-4)GlcA6GroN(a1-2)Ribf', 'GalAGroN(b1-3)QuiNAc(b1-4)Sed']:  # df_glycan glycans; lib spells serinol's amide on GalA without its position
+        assert smiles_to_iupac(glycan_to_smiles(glycan), strict = True) == glycan
+    assert wurcs_to_iupac(glycan_to_wurcs('Ribf(b1-5)GalfNAc(b1-4)GlcA6GroN(a1-2)Ribf')) == 'Ribf(b1-5)GalfNAc(b1-4)GlcA6GroN(a1-2)Ribf'
+    with pytest.raises(GlycanSMILESError):  # only a carboxyl can carry it
+        glycan_to_smiles('GalGroN')
+    # canonicalize_iupac keeps a numbered EtN or GroN whole outside lib, where it made GalN6Et of Gal6EtN and GalAN6Gro of GalA6GroN, as wurcs_to_iupac reads GalAGroN
+    for glycan in ['Gal6EtN(b1-4)Glc', 'GalNAc6EtN', 'GalA6GroN(b1-3)GalNAc']:
+        assert canonicalize_iupac(glycan) == glycan
+    assert canonicalize_iupac(glycan_to_wurcs('GalAGroN(b1-3)QuiNAc(b1-4)Sed')) == 'GalA6GroN(b1-3)QuiNAc(b1-4)Sed'
+
+
+def test_wurcs_deoxy_uronic_acid():
+    # a uronic acid whose skeleton only the backbone table knows, such as 2-deoxy-D-arabino-hexuronic acid (ad122A), was read as a HexA of unknown stereochemistry
+    assert glycan_to_wurcs('Glc(b1-4)D-2dAraHexA(b1-4)Glc') == 'WURCS=2.0/3,3,2/[a2122h-1x_1-5][ad122A-1b_1-5][a2122h-1b_1-5]/1-2-3/a4-b1_b4-c1'
+    for glycan in ['Glc(b1-4)D-2dAraHexA(b1-4)Glc', 'D-2dAraHexA', 'L-2dAraHexA(a1-3)Glc', 'D-2dAraHexA4Me(b1-4)Glc', 'GlcA(b1-3)GlcNAc(b1-3)D-Ara-aric']:
+        assert wurcs_to_iupac(glycan_to_wurcs(glycan)) == glycan
+    assert wurcs_to_iupac('WURCS=2.0/1,1,0/[a21FFA-1x_1-5]/1/') == 'HexA'  # a truly unknown stereochemistry stays HexA
+    assert wurcs_to_iupac('WURCS=2.0/1,1,0/[axxxxA-1x_1-4]/1/') == 'HexfA'  # as does an unknown configuration
+
+
+def test_wurcs_l_arabinitol_round_trip():
+    # glycan_to_wurcs numbers L-arabinitol from C5 (h221h), so wurcs_to_iupac has to number it back from C1 to keep the name Ara-ol
+    assert glycan_to_wurcs("Man(b1-5)Ara-ol") == "WURCS=2.0/2,2,1/[h221h][a1122h-1b_1-5]/1-2/a1-b1"
+    for glycan in ["Man(b1-5)Ara-ol", "Rha(a1-2)Ara-ol", "Man4Ac6Ac(b1-5)Ara-ol", "Man3S(b1-5)Ara2Ac-ol", "Man(b1-3)Ara5P-ol", "Gal(b1-3)Ara-ol", "Gal(b1-1)Ara-ol"]:
+        assert canonicalize_iupac(glycan_to_wurcs(glycan)) == glycan
+    assert wurcs_to_iupac("WURCS=2.0/3,3,2/[a2112h-1x_1-5][h221h][a2112h-1b_1-5]/1-2-3/a1-b5_b1-c1") == "Gal(b1-5)Ara-ol(1-1)Gal"  # both ends of the chain
+    assert canonicalize_iupac(glycan_to_wurcs("Man(b1-5)D-Ara-ol")) == "Man(b1-5)D-Ara-ol"  # D-arabinitol keeps its numbering
+
+
+def test_wurcs_1_5_anhydro_glcnac_ol_round_trip():
+    # h2122h_1-5 is 1,5-anhydro-D-glucitol: C1 is a CH2 inside the ring, so the 1-5 bridge is an anhydro bridge, not a reducing ring, and must not be dropped
+    assert glycan_to_wurcs("GlcNAc(b1-4)1,5-Anhydro-GlcNAc-ol") == "WURCS=2.0/2,2,1/[h2122h_1-5_2*NCC/3=O][a2122h-1b_1-5_2*NCC/3=O]/1-2/a4-b1"
+    assert wurcs_to_iupac("WURCS=2.0/2,2,1/[h2122h_1-5_2*NCC/3=O][a2122h-1b_1-5_2*NCC/3=O]/1-2/a4-b1") == "GlcNAc(b1-4)1,5-Anhydro-GlcNAc-ol"
+    for glycan in ["Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)1,5-Anhydro-GlcNAc-ol", "GlcNAc(b1-4)[Fuc(b1-6)]1,5-Anhydro-GlcNAc-ol"]:  # df_glycan glycans
+        assert compare_glycans(wurcs_to_iupac(glycan_to_wurcs(glycan)), glycan)
+    assert wurcs_to_iupac("WURCS=2.0/1,1,0/[h2122h_2*NCC/3=O]/1/") == "GlcNAc-ol"  # the plain alditol, without the bridge, stays as it is
+
+
+def test_wurcs_ethyl():
+    # an ethyl group is *OCC, its oxygen bearing the first of two chained carbons; glycan_to_wurcs wrote *OC/2C, an oxygen bearing two carbons, which GlyCosmos reads as two methyls (Gal3DiMe)
+    assert glycan_to_wurcs('Gal3Et(b1-4)Glc') == 'WURCS=2.0/2,2,1/[a2122h-1x_1-5][a2112h-1b_1-5_3*OCC]/1-2/a4-b1'
+    assert glycan_to_wurcs('Neu5Ac1Et(a2-3)Gal(b1-4)Glc') == 'WURCS=2.0/3,3,2/[a2122h-1x_1-5][a2112h-1b_1-5][Aad21122h-2a_2-6_1*OCC_5*NCC/3=O]/1-2-3/a4-b1_b3-c2'  # the ethyl ester of a sialic acid
+    for glycan in ['Gal3Et(b1-4)Glc', 'Glc1Et', 'Neu5Ac1Et(a2-3)Gal(b1-4)Glc', 'IdoA2S3Et(a1-4)GlcNS6S', 'Man1Me2Et', 'Gal2Et3S4S6Et(b1-3)Gal']:
+        assert wurcs_to_iupac(glycan_to_wurcs(glycan)) == glycan
+    assert wurcs_to_iupac('WURCS=2.0/2,2,1/[a2122h-1b_1-5][a2112h-1b_1-5_3*OC/2C]/1-2/a4-b1') == 'Gal3Et(b1-4)Glc'  # GlyTouCan's G58755BP, and WURCS glycowork wrote before, still read as the ethyl
 
 
 def test_oxford_to_iupac():
@@ -2785,6 +2926,39 @@ def test_linearcode_to_iupac():
     for linearcode, glycan in [("Wa4Wa;", "Kdo(a2-4)Kdo"), ("Eb1Ga;", "Fruf(b2-1)Glc"), ("A?4GN;", "Gal(?1-4)GlcNAc"), ("Ax4GN;", "Gal(?1-4)GlcNAc"), ("Ab?GN;", "Gal(b1-?)GlcNAc"),
                                ("NNa3Ab4(Fa3)GN[6S]b;", "Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc6S"), ("Ab3/4GN;", "Gal(b1-3/4)GlcNAc")]:  # ketoses link from C2, unknown anomers and positions
         assert canonicalize_iupac(linearcode) == glycan
+    # ' for the other configuration, ^ for the other ring, ~ for both; modifications in one bracket; Neu, Neu5Gc (NJ, or NG in LiCoRR), D-allose, D-apiose; a ceramide after # or :, an open-chain reducing end as o; a peptide after ; is the carrier and is dropped
+    for linearcode, glycan in [("F'a3G;", "D-Fuc(a1-3)Glc"), ("A^b3A;", "Galf(b1-3)Gal"), ("R^a5R;", "Ara(a1-5)Araf"), ("A~b3A;", "L-Galf(b1-3)Gal"), ("A[3S,6S]b4GN;", "Gal3S6S(b1-4)GlcNAc"),
+                               ("A[3S6S]b4GN;", "Gal3S6S(b1-4)GlcNAc"), ("Na8NNa3A;", "Neu(a2-8)Neu5Ac(a2-3)Gal"), ("NGa6Ab4GN;", "Neu5Gc(a2-6)Gal(b1-4)GlcNAc"), ("NN[9T]a6A;", "Neu5Ac9Ac(a2-6)Gal"),
+                               ("Ob4G;", "D-All(b1-4)Glc"), ("Pb3G;", "D-Apif(b1-3)Glc"), ("Ab3ANb4(NNa3)Ab4G#Cer", "Gal(b1-3)GalNAc(b1-4)[Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer"), ("Ab4G:C", "Gal(b1-4)Glc1Cer"),
+                               ("A[?S]b4Go", "GalOS(b1-4)Glc-ol"), ("A[S]b4G[P]o", "GalOS(b1-4)GlcOP-ol"), ("G[2NS,6S]a4I[2S]a4G[2Q];", "GlcN2S6S(a1-4)IdoA2S(a1-4)GlcN"), ("M[2N]b4G;", "ManNAc(b1-4)Glc"), ("Ab3ANa;S/T", "Gal(b1-3)GalNAc"),
+                               ("Ma2Ma3(Ma6)Mb4GNb4GN;Asn", "Man(a1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"),
+                               ("Ab4GNb2Ma3(Ma6)Mb4GNb4GN,NNa?", "{Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"),  # GlycomeAtlas' floating parts after commas, and its Hex and HexNAc
+                               ("ZN??Z??Ab3ANb4(NNa3)Ab4G#Cer", "HexNAc(?1-?)Hex(?1-?)Gal(b1-3)GalNAc(b1-4)[Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer"), ("A#Cer", "Gal1Cer"), ("M[6EP]a6M;", "Man6Aep(a1-6)Man")]:
+        assert canonicalize_iupac(linearcode) == glycan
+    for linearcode, message in [("{nGb4}", "repeats"), ("NNa6=1%|1%Ab4GN;", "anchored"), ("A[2X]b4G;", "modifications"), ("NN'a3A;", "no other configuration"), ("Ab4Gob3G;", "not LinearCode"),
+                                ("A-b4G;", "not LinearCode"), ("A[3SX6S]b4G;", "modifications"), ("Ab4G,NNo;", "open-chain"), ("A[N]b4G;", "where its amino group sits"), ("Ab4)G;", "not LinearCode"), ("AG;", "no linkage")]:
+        with pytest.raises(ValueError, match = message):
+            linearcode_to_iupac(linearcode)
+
+
+def test_glycan_to_linearcode():
+    # the more frequent residue continues the main chain (GlcNAc over Man, Gal over Fuc), then the lower position; the other branches follow in that order in parentheses
+    for glycan, linearcode in [("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc", "Ma3(Ma6)Mb4GNb4GN;"), ("Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc6S", "NNa3Ab4(Fa3)GN[6S];"),
+                               ("Gal(b1-3)GalNAc(b1-4)[Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer", "Ab3ANb4(NNa3)Ab4G#Cer"),
+                               ("Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[GlcNAc(b1-4)][Neu5Gc(a2-6)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc", "GNb4(NNa3Ab4GNb2Ma3)(NJa6Ab4GNb2Ma6)Mb4GNb4(Fa6)GN;"),
+                               ("{Neu5Ac(a2-?)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc", "Ab4GNb2Ma3(Ma6)Mb4GNb4GN,NNa?;"), ("D-Fuc(a1-3)Glc", "F'a3G;"), ("Ara(a1-3)Araf", "R^a3R;"),
+                               ("GlcNS6S(a1-4)IdoA2S(a1-4)GlcNS", "G[2NS,6S]a4I[2S]a4G[2NS];"), ("All(b1-4)D-All", "O'b4O;"), ("Gal(b1-4)GlcNAc-ol", "Ab4GNo;"), ("GalOS(b1-4)Glc6P-ol", "A[S]b4G[6P]o;"), ("GlcNAc1Asn", "GN;N"), ("Gal(b1-3)GalNAc1Ser", "Ab3AN;S"),
+                               ("HexNAc(?1-?)Hex(?1-?)Gal(b1-3)GalNAc(b1-4)[Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer", "ZN??Z??Ab3ANb4(NNa3)Ab4G#Cer")]:
+        assert glycan_to_linearcode(glycan) == linearcode
+    for glycan in ["Neu4Ac5Ac(a2-3)Gal", "Neu5Ac9Ac(a2-6)Gal(b1-3)GalNAc", "GalOS(b1-4)Glc-ol", "Kdo(a2-4)Kdo", "Fruf(b2-1)Glc", "Glc(a1-2)Fruf", "Man6P(a1-2)Man", "GlcN(a1-4)GlcA", "ManNAc(b1-4)Glc",
+                   "Galf(b1-3)Gal", "Gal(?1-?)GlcNAc", "Gal(b1-3/4)GlcNAc", "Glc(b1-?)[Glc(b1-?)]Glc", "Man6PEtN(a1-2)Man", "Glc6PCho(b1-3)Gal", "Neu5Ac8Me(a2-3)Gal", "Neu(a2-8)Neu5Ac(a2-3)Gal", "Glc1Cer", "Man6Aep(a1-6)Man", "Hexf(?1-?)Xyl"]:
+        assert canonicalize_iupac(glycan_to_linearcode(glycan)) == canonicalize_iupac(glycan)
+    for glycan, message in [("GlcNAc1P(a1-6)Man", "substituent"), ("Qui(b1-3)Gal", "not a residue"), ("LDManHep(a1-3)Kdo", "not a residue"), ("Glc6Vac(b1-2)Glc", "substituent"),
+                            ("{Fuc^(a1-3)|Fuc^(a1-6)}GlcNAc(b1-4)GlcNAc", "anchored floating parts"), ("Glc(a1-2)Fru(b1-2)Fru", "not from its anomeric carbon"),
+                            ("Gal(b1-4)Foo", "'Foo'.*not a residue"), ("3,6-Anhydro-Gal(a1-3)Gal", "not a residue"), ("GlcNGc(b1-4)Glc", "amino group"), ("D-Hex(a1-3)Gal", "not a residue"), ("Gal(b1-P-4)Glc", "not a linkage"),
+                            ("{Neu5Ac}Gal(b1-4)Glc", "floating part"), ("{Neu5Ac(a1-3)}Gal(b1-4)Glc", "links from C1, not from its anomeric carbon")]:
+        with pytest.raises(ValueError, match = message):
+            glycan_to_linearcode(glycan)
 
 
 def test_csdb_linear():
@@ -2862,6 +3036,9 @@ def test_get_class():
     assert get_class("Gal(b1-3)GalNAc1Ser") == "O"  # amino-acid aglycones, as canonicalize_iupac keeps them
     assert get_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc1Asn") == "N"
     assert get_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc") == "N"  # Endo H product / cytosolic free N-glycan, one GlcNAc left
+    assert get_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-3/6)]GlcNAc") == "N"  # core fucose of unknown position
+    assert get_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Gal(b1-4)Fuc(a1-6)]GlcNAc") == "N"  # galactosylated core fucose (invertebrates)
+    assert get_class("GlcNAc(b1-4)GlcNAc(b1-4)GlcNAc(b1-4)[Fuc2Me(a1-6)]GlcNAc") == "O"  # Nod factor backbone, no N-glycan core
 
 
 def test_enforce_class():
@@ -2870,6 +3047,8 @@ def test_enforce_class():
     assert enforce_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc", "N") == True
     assert enforce_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc", "O") == False
     assert enforce_class("Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc-ol", "free") == False
+    assert enforce_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-3/6)]GlcNAc", "O") == False
+    assert enforce_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-3/6)]GlcNAc", "N") == True
     assert enforce_class("GalNAc(b1-3)GalNAc", "N") == False
     # Test O-glycan
     assert enforce_class("GalNAc(b1-3)GalNAc", "O") == True
@@ -2949,6 +3128,26 @@ def test_check_nomenclature():
     assert "must be formatted as strings" in str(exc_info.value)
     # Test valid IUPAC format
     assert check_nomenclature("Gal(b1-4)GlcNAc") is None
+
+
+def test_sanitize_iupac_out_of_range_positions():
+    # A position past the last carbon of its residue is almost always a typo; it becomes ?, so that WURCS gets no 'a9-b1' (or 'a0' for an alditol)
+    assert sanitize_iupac('Gal(b1-9)Glc') == 'Gal(b1-?)Glc'
+    assert sanitize_iupac('Gal(b1-6)Xyl') == 'Gal(b1-?)Xyl'
+    assert sanitize_iupac('Fuc(a1-3)[Gal(b1-6)]Ara') == 'Fuc(a1-3)[Gal(b1-?)]Ara'  # the acceptor sits behind a branch
+    assert sanitize_iupac('Man(a1-3/6)Xyl') == 'Man(a1-3)Xyl'  # only the impossible alternative goes
+    assert canonicalize_iupac('Gal(b1-9)Man') == 'Gal(b1-?)Man'
+    assert glycan_to_wurcs('Gal(b1-6)Ara-ol') == glycan_to_wurcs('Gal(b1-?)Ara-ol')
+    assert glycan_to_glycoct('Gal(b1-9)Glc') == glycan_to_glycoct('Gal(b1-?)Glc')
+    # Only printed when asked for
+    with patch('builtins.print') as printed:
+        sanitize_iupac('Gal(b1-9)Glc')
+        printed.assert_not_called()
+        sanitize_iupac('Gal(b1-9)Glc', verbose = True)
+        assert 'please re-check the input' in printed.call_args[0][0]
+    # Positions that exist stay: C9 of a sialic acid, C11 at the glycolyl group of Neu5Gc, C7 of a heptose, C5 of an alditol, residues without a defined skeleton, and unknown positions
+    for glycan in ['Neu5Ac(a2-9)Neu5Ac', 'Neu5Gc(a2-11)Neu5Gc(a2-6)Glc', 'Glc(a1-7)LDManHep', 'Gal(b1-5)Ara-ol', 'Hex(?1-6)HexNAc', 'Gal(b1-?)GlcNAc']:
+        assert sanitize_iupac(glycan) == glycan
 
 
 def test_IUPAC_to_SMILES():
@@ -3531,6 +3730,9 @@ def test_omega_squared():
         omega_squared(data, ['A', 'A', 'B', 'B'])
     with pytest.raises(ValueError):  # no within-group variance to compare against
         omega_squared(np.array([1.0, 2.0]), ['A', 'B'])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')  # a feature without any variance has no effect, not 0 / 0
+        assert omega_squared(np.zeros(8), groups) == 0
 
 
 def test_anosim():
@@ -3813,6 +4015,27 @@ def test_detection_test_is_exact():
     # paired: McNemar on the discordant pairs
     paired = np.array([1, 1, 1, 0, 0, 0], dtype = bool)
     assert np.isclose(detection_test(paired[None], [[0, 1, 2], [3, 4, 5]], paired = True)[0][0], 0.25)
+    # the censored interaction test: without non-detections the F test of the interaction; a glycan lost in one of four cells of three samples, well above the detection limit
+    # elsewhere, is held to the detection test within its group and level (3 of 3 against 0 of 3, p = 0.1), as a glycan lost in a group of three is
+    from glycowork.glycan_data.stats import censored_interaction_test
+    rng = np.random.default_rng(0)
+    a, b = np.repeat([0, 1], 6), np.tile(np.repeat([0, 1], 3), 2)
+    Y = rng.normal(size = (3, 12)) + a
+    p, F, h = censored_interaction_test(Y, np.ones((3, 12), bool), np.full((3, 12), -np.inf), a, b)
+    D_add, D_full = np.column_stack([np.ones(12), a, b]).astype(float), ((a * 2 + b)[:, None] == np.arange(4)).astype(float)
+    for i in range(3):
+        ssr_add, ssr_full = [np.linalg.lstsq(D, Y[i], rcond = None)[1][0] for D in (D_add, D_full)]
+        assert np.isclose(F[i], (ssr_add - ssr_full) / (ssr_full / 8))
+    assert np.allclose(h, 0)
+    y = np.array([3.5, 3.8, 3.3, 3.6, 3.2, 3.9, 3.4, 3.7, 3.1, -9, -9, -9])
+    p, F, h = censored_interaction_test(y[None], (y > 0)[None], np.zeros((1, 12)), a, b)
+    assert np.isclose(p[0], 0.1) and np.isclose(h[0], -np.pi)
+    # hundreds of samples per cell: the exact test of the strata taken together gives way to Bonferroni over each stratum's own
+    a, b = np.tile(np.repeat([0, 1, 2], 150), 2), np.repeat([0, 1], 450)
+    rng = np.random.default_rng(0)
+    seen = rng.random(900) < np.where((a == 2) & (b == 1), 0.2, 0.8)
+    p, F, h = censored_interaction_test(np.where(seen, rng.normal(3, 1, 900), -9)[None], seen[None], np.zeros((1, 900)), a, b)
+    assert p[0] < 1e-20 and F[0] > 50 and h[0] < -1
 
 
 def test_get_BF_small_p():
@@ -3914,7 +4137,18 @@ def test_impute_biosynthetic():
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(stats_module, '_censored_mean', lambda mu, *args: np.full(np.shape(mu), -50.0))
         out = np.log2(impute_biosynthetic(pd.DataFrame(X), unmeasured = unmeasured, random_state = 0).to_numpy(dtype = float))
-    assert (out[unmeasured] > -40).all() and np.isclose(out[np.isnan(X) & ~unmeasured], -50).any()
+    assert (out[unmeasured] > -40).all() and np.isclose((out - np.log2(np.nansum(X, axis = 0) / 100))[np.isnan(X) & ~unmeasured], -50).any()  # each sample is fitted as percent of its measured total
+    # a sample with more material loaded is imputed in its own units and leaves the imputations of the others alone
+    loaded = data.copy()
+    loaded['s0'] *= 7
+    out = impute_biosynthetic(loaded, glycans = glycans)
+    out['s0'] /= 7
+    assert np.allclose(out, imputed, rtol = 1e-9)
+    # the cross-validation folds stop early, as they only choose the model: fitted to convergence, they choose the same one, with the same imputations
+    fit, censored = stats_module._factor_fit, impute_biosynthetic(pd.DataFrame(X), unmeasured = unmeasured)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(stats_module, '_factor_fit', lambda *args, tol = 1e-6, **kwargs: fit(*args, **kwargs))
+        assert impute_biosynthetic(data, glycans = glycans).equals(imputed) and impute_biosynthetic(pd.DataFrame(X), unmeasured = unmeasured).equals(censored)
 
 
 def test_impute_biosynthetic_edge_cases():
@@ -3936,6 +4170,46 @@ def test_impute_biosynthetic_edge_cases():
     empty = pd.DataFrame(np.zeros((5, 3)))
     with pytest.warns(UserWarning, match = "no observed value"):
         assert impute_biosynthetic(empty).equals(empty)
+
+
+def test_impute_biosynthetic_stable():
+    # A 1e-12 change of one sample moved imputations by up to 5e-4 log2 (0.03 inside get_differential_expression): on human_retina_GSL_PMC5173345 the censored levels stopped
+    # near a hard detection limit at each sample's lowest measured value, and on human_colorectal_N_PMID26085185, rounded to 0.1 %, equally stable partners were ordered by rounding
+    for name in ['human_retina_GSL_PMC5173345', 'human_colorectal_N_PMID26085185']:
+        df = getattr(glycomics_data_loader, name)
+        samples = list(df.group1) + list(df.group2)
+        data = df[samples].astype(float).replace(0, np.nan)
+        keep = data.notna().any(axis = 1).to_numpy()
+        data, glycans = data[keep], df.iloc[:, 0][keep].tolist()
+        base = np.log2(impute_biosynthetic(data, glycans = glycans).to_numpy())
+        for col in samples[:4]:
+            nudged = data.copy()
+            nudged[col] *= 1 + 1e-12
+            assert np.abs(np.log2(impute_biosynthetic(nudged, glycans = glycans).to_numpy()) - base).max() < 1e-8
+
+
+def test_factor_fit_converges():
+    # 30 rounds of alternating least squares stopped short of the optimum (0.064 log2 here, up to 2.3 on shipped tables), since shifting the glycan intercepts against
+    # the sample activities changes no fitted value; at rank 0 the fit is a ridge regression, whose solution it now reaches, and with free factors a tighter tolerance no longer moves it
+    from glycowork.glycan_data.stats import _factor_fit
+    rng = np.random.default_rng(0)
+    n, m, k = 40, 8, 4
+    F = rng.poisson(2, (n, k)).astype(float)
+    F -= F.mean(axis = 0)
+    L = rng.normal(0, 1, n)[:, None] + F @ rng.normal(0, 0.5, (k, m)) + rng.normal(0, 0.3, (n, m))
+    W = (rng.random((n, m)) > 0.3).astype(float)
+    prior = (rng.normal(-1, 1, n), np.where(rng.random(n) < 0.5, 2.0, 0.0))
+    # least squares on the used cells (glycan intercept, sample intercept, step activities), with the ridges and the prior as extra rows
+    i, j = np.nonzero(W)
+    X = np.zeros((len(i) + n + m + m * k, n + m + m * k))
+    X[np.arange(len(i)), i] = X[np.arange(len(i)), n + j] = 1
+    X[np.arange(len(i))[:, None], n + m + j[:, None] * k + np.arange(k)] = F[i]
+    X[len(i) + np.arange(n + m + m * k), np.arange(n + m + m * k)] = np.sqrt(np.r_[1e-6 + prior[1], np.full(m, 1e-6), np.ones(m * k)])
+    theta = np.linalg.lstsq(X, np.r_[L[i, j], prior[1] * prior[0] / np.sqrt(1e-6 + prior[1]), np.zeros(m + m * k)], rcond = None)[0]
+    exact = theta[:n, None] + theta[n:n + m] + F @ theta[n + m:].reshape(m, k).T
+    assert np.abs(_factor_fit(L, W, F, 0, 1.0, prior = prior) - exact).max() < 1e-5
+    for rank in (1, 2):
+        assert np.abs(_factor_fit(L, W, F, rank, 1.0, prior = prior) - _factor_fit(L, W, F, rank, 1.0, tol = 1e-10, prior = prior)).max() < 1e-4
 
 
 def test_impute_and_normalize():
@@ -4083,6 +4357,36 @@ def test_replace_outliers_winsorization():
     except:
         pass
 
+
+def test_replace_outliers_winsorization_relative():
+    # With relative = True a value is capped by its share of its sample, so a sample that only had more material loaded is not clipped on every glycan
+    data = pd.DataFrame({'glycan': list('abcdef'), **{f's{i}': [10., 20., 30., 40., 50., 60.] for i in range(1, 6)}})
+    data['s6'] = [x * 7 for x in data['s1']]
+    assert replace_outliers_winsorization(data)['s6'].tolist() != data['s6'].tolist()  # on raw values, every glycan of the loaded sample is an outlier
+    assert replace_outliers_winsorization(data, relative = True)['s6'].tolist() == data['s6'].tolist()
+    data.loc[0, 's6'] = 2000.  # a value that is extreme within its sample is still capped
+    assert replace_outliers_winsorization(data, relative = True).loc[0, 's6'] < 2000
+    # a row mask takes the totals from those rows only, so a row outside it does not move the shares of the others
+    extra = pd.concat([data, pd.DataFrame({'glycan': ['g'], **{f's{i}': [i * 100.] for i in range(1, 7)}})], ignore_index = True)
+    mask = np.arange(len(extra)) < len(data)
+    assert replace_outliers_winsorization(extra, relative = mask).iloc[:len(data)].equals(replace_outliers_winsorization(data, relative = True))
+
+
+def test_differential_expression_invariant_to_sample_loading():
+    # Abundances are normalized to percent per sample, so scaling one sample's raw values must not change any result, also with imputed non-detections
+    # and with a glycan absent from a whole group, whose floor is a share of each sample (added in raw units, it moved these results by up to 0.21)
+    df = sample_comp_glycomics_data()
+    group1 = [k for k in df.columns if 'control' in k]
+    group2 = [k for k in df.columns if 'tumor' in k]
+    gaps = df.copy()
+    gaps.loc[0, ['control_2', 'tumor_4']] = 0
+    gaps.loc[4, group1] = 0
+    for data, impute in ((df, False), (gaps, False), (gaps, True)):
+        loaded = data.copy()
+        loaded['control_1'] *= 7
+        res = get_differential_expression(data, group1 = group1, group2 = group2, impute = impute).set_index('Glycan').sort_index()
+        res_loaded = get_differential_expression(loaded, group1 = group1, group2 = group2, impute = impute).set_index('Glycan').sort_index()
+        assert np.allclose(res[['Log2FC', 'p-val', 'Effect size']], res_loaded[['Log2FC', 'p-val', 'Effect size']])
 
 def test_perform_tests_monte_carlo():
     # Test Monte Carlo testing
@@ -6831,6 +7135,67 @@ def test_get_differential_expression():
     assert decomposed.any() and adjusted.loc[decomposed, ['Residual p-val', 'Redistribution p-val']].stack().between(0, 1).all()
     with pytest.raises(ValueError, match = 'more than once'):
         _covariate_fit(np.ones((4, 8)), [0] * 4 + [1] * 4, pd.Series(range(9), index = list('abcdefgh') + ['a']), list('abcdefgh'))
+    # Interaction: the difference in differences of a 2 x 2 design is the A:B coefficient of the two-factor linear model (unmoderated, without scale uncertainty), and
+    # its paired form the pooled t-test of the paired changes; a glycan up 4-fold in the fourth group alone is the call
+    from scipy.special import stdtr
+    from scipy.stats import ttest_ind
+    rng = np.random.default_rng(5)
+    glycans_i, samples_i = [f'Hex{i + 3}HexNAc{2 + i % 3}' for i in range(20)], [f's{i}' for i in range(24)]
+    X_i = 2 ** rng.normal(4, 0.5, (20, 24))
+    X_i[0, 18:] *= 4
+    df_i = pd.DataFrame(X_i, columns = samples_i)
+    df_i.insert(0, 'glycan', glycans_i)
+    q = [samples_i[i:i + 6] for i in range(0, 24, 6)]
+    kw = dict(impute = False, moderate_variance = False, gamma = 0)
+    res = get_differential_expression(df_i, group1 = q[0], group2 = q[1], interaction = (q[2], q[3]), **kw).set_index('Glycan')
+    clr = preprocess_data(df_i, group1 = [1] * 6 + [2] * 6 + [3] * 6 + [4] * 6, group2 = [], experiment = 'anova', impute = False, gamma = 0)[0]
+    a_i, b_i = np.tile(np.repeat([0.0, 1.0], 6), 2), np.repeat([0.0, 1.0], 12)
+    D = np.column_stack([np.ones(24), a_i, b_i, a_i * b_i])
+    for g in glycans_i[:5]:
+        beta, ssr = np.linalg.lstsq(D, clr.loc[g].to_numpy(), rcond = None)[:2]
+        se = np.sqrt(ssr[0] / 20 * np.linalg.inv(D.T @ D)[3, 3])
+        assert np.isclose(res.loc[g, 'Log2FC'], beta[3]) and np.isclose(res.loc[g, 'p-val'], 2 * stdtr(20, -abs(beta[3] / se)))
+    assert res.index[res['significant']].tolist() == [glycans_i[0]] and res.loc[glycans_i[0], 'Log2FC'] > 1.5 and res.attrs['test'] == 't-test of the interaction'
+    paired_i = get_differential_expression(df_i, group1 = q[0], group2 = q[1], interaction = (q[2], q[3]), paired = True, **kw).set_index('Glycan')
+    assert np.allclose(paired_i.loc[clr.index, 'p-val'], ttest_ind(clr[q[3]].to_numpy() - clr[q[2]].to_numpy(), clr[q[1]].to_numpy() - clr[q[0]].to_numpy(), axis = 1).pvalue)
+    # a glycan lost in the fourth group alone is tested with its non-detections censored below each sample's lowest detected value (tests of detection alone fit three
+    # detected cells and an empty one by the additive model and never call it), and held to the detection test within its group and level, 2 / C(12, 6) for 6 of 6
+    # against 0 of 6; its effect size is the difference in differences of Cohen's h
+    from math import comb
+    lost = df_i.copy()
+    lost.loc[1, samples_i] *= 8
+    lost.loc[1, q[3]] = 0
+    res = get_differential_expression(lost, group1 = q[0], group2 = q[1], interaction = (q[2], q[3])).set_index('Glycan')
+    assert np.isclose(res.loc[glycans_i[1], 'p-val'], 2 / comb(12, 6)) and res.loc[glycans_i[1], 'significant'] and np.isclose(res.loc[glycans_i[1], 'Effect size'], -np.pi)
+    # Motifs: the same holds for the residual and redistribution tests. Paired changes are the unpaired model with an indicator per patient (the redistribution up to the ridge of
+    # Hotelling's T2), a motif every glycan has is not tested, and a parent whose own context a whole group lacks, or whose measured samples
+    # cannot tell a covariate from the groups, is tested on its other contexts
+    patients = skin.columns[1:].tolist()
+    q_s = [patients[:20:2], patients[1:20:2], patients[20::2], patients[21::2]]
+    order_s, kw = sum(q_s, []), dict(group1 = q_s[0], group2 = q_s[1], interaction = (q_s[2], q_s[3]), motifs = True, moderate_variance = False, gamma = 0, random_state = 0)
+    indicators = pd.DataFrame({f'{level}_{k}': [float(i // 20 == level and i % 10 == k) for i in range(40)] for level in (0, 1) for k in range(9)}, index = order_s)
+    changes, within = [get_differential_expression(skin, **kw, **extra).set_index('Glycan') for extra in (dict(paired = True), dict(paired = False, covariates = indicators))]
+    within = within.loc[changes.index]
+    assert changes['Residual p-val'].notna().any() and np.allclose(changes[['Log2FC', 'p-val', 'Residual p-val']], within[['Log2FC', 'p-val', 'Residual p-val']], equal_nan = True)
+    assert changes['Redistribution p-val'].notna().any() and np.allclose(changes['Redistribution p-val'], within['Redistribution p-val'], rtol = 1e-3, equal_nan = True)
+    cored = skin.iloc[:4].copy()
+    cored['glycan'] = ['Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc', 'Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc',
+                       'Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc', 'Man(a1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc']
+    assert get_differential_expression(cored, **kw, paired = False).set_index('Glycan').loc['Trimannosylcore', 'p-val'] == 1
+    gone = skin.copy()
+    gone.loc[gone['glycan'] == 'Neu5Ac(a2-3)Gal(b1-3)[Gal(b1-4)GlcNAc6S(b1-6)]GalNAc', q_s[3]] = 0
+    res = get_differential_expression(gone, **kw, paired = False).set_index('Glycan')
+    assert np.isfinite(changes.loc['Gal', 'Residual p-val']) and np.isnan(res.loc['Gal', 'Residual p-val']) and 0 < res.loc['Gal', 'Redistribution p-val'] <= 1
+    status, late = np.tile(np.repeat([0.0, 1.0], 10), 2), np.arange(40) % 10 > 4
+    gone.loc[:, order_s] = skin[order_s].to_numpy()
+    gone.loc[gone['glycan'] == 'Neu5Ac(a2-3)Gal(b1-3)[Gal(b1-4)GlcNAc6S(b1-6)]GalNAc', np.array(order_s)[late]] = 0
+    res = get_differential_expression(gone, **kw, paired = False, impute = False, covariates = pd.Series(np.where(late, 1 - status, status), index = order_s)).set_index('Glycan')
+    assert 0 < res.loc['Gal', 'Redistribution p-val'] <= 1
+    for bad, msg in ((dict(interaction = (q[2], q[3]), sets = True), 'sets'), (dict(interaction = (q[2], q[3]), monte_carlo = True), 'monte_carlo'), (dict(interaction = q[2]), 'second pair'),
+                     (dict(interaction = (q[2], ['x', 'y'])), 'not in the input'), (dict(interaction = (q[2], q[3][:1])), 'at least two'), (dict(interaction = (q[2], q[3][:4]), paired = True), 'same size'),
+                     (dict(interaction = (q[2], q[0][:3])), 'more than one'), (dict(interaction = (q[2], q[3]), custom_scale = 2.0), 'custom_scale')):
+        with pytest.raises(ValueError, match = msg):
+            get_differential_expression(df_i, group1 = q[0], group2 = q[1], impute = False, **bad)
     # Monte Carlo samples the CLR: motifs get their instances too (both crashed in the reshape), explicit ALR and sets are refused
     mc = pd.DataFrame(2 ** np.random.default_rng(0).normal(3, 0.3, (6, 8)), columns = [f's{i}' for i in range(8)])
     mc.insert(0, 'glycan', ['Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc', 'Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc', 'Fuc(a1-2)Gal(b1-3)GalNAc',
@@ -6852,6 +7217,48 @@ def test_get_differential_expression_monte_carlo_glycoproteomics():
     df = pd.DataFrame({'glycan': ['Gal(b1-4)GlcNAc'], 'a': [1.0], 'b': [2.0]})
     with pytest.raises(ValueError):
         get_differential_expression(df, group1=['a'], group2=['b'], glycoproteomics=True, monte_carlo=True)
+
+
+def test_linear_model_core():
+    # Contrasts of the cell means hold every design the comparisons use: the default sums of squares of the groups and of the 2 x 2 interaction, one contrast
+    # as Student's t, pairs as subjects among the covariates as the paired t, and every group against the first as the one-way ANOVA
+    from scipy.special import stdtr, fdtrc
+    from scipy.stats import ttest_ind, ttest_rel, f_oneway
+    from glycowork.glycan_data.stats import _covariate_fit, _moderated_test, moderated_variance
+    rng = np.random.default_rng(11)
+    X = rng.normal(0, 1, (6, 16))
+    X[3, 2] = np.nan
+    samples = [f's{i}' for i in range(16)]
+    g2, g3, fac = [0] * 8 + [1] * 8, [0] * 5 + [1] * 5 + [2] * 6, [0, 1] * 8
+    age = pd.Series(rng.normal(50, 10, 16), index = samples)
+    for groups, factor, C in ((g2, None, [[-1, 1]]), (g3, None, [[-1, 1, 0], [-1, 0, 1]]), (g2, fac, [[1, -1, -1, 1]])):
+        for cov in (None, age):
+            _, ssr, dfr, ssb, cvar, _ = _covariate_fit(X, groups, cov, samples, factor = factor)
+            _, ssr_c, dfr_c, ssb_c, cvar_c, _ = _covariate_fit(X, groups, cov, samples, factor = factor, contrast = C)
+            assert np.allclose(ssb_c, ssb) and np.array_equal(ssr_c, ssr) and np.array_equal(dfr_c, dfr) and np.allclose(cvar_c, cvar, equal_nan = True)
+    _, ssr, dfr, ssb, _, _ = _covariate_fit(X[:1], g2, None, samples, contrast = [[-1, 1]])
+    assert np.isclose(ssb[0] / (ssr[0] / dfr[0]), ttest_ind(X[0, 8:], X[0, :8])[0] ** 2)
+    _, ssr, dfr, ssb, _, _ = _covariate_fit(X[:1], g2, pd.Series([f'p{i % 8}' for i in range(16)], index = samples), samples, contrast = [[-1, 1]])
+    assert dfr[0] == 7 and np.isclose(ssb[0] / (ssr[0] / dfr[0]), ttest_rel(X[0, 8:], X[0, :8])[0] ** 2)
+    _, ssr, dfr, ssb, _, _ = _covariate_fit(X[:1], g3, None, samples, contrast = [[-1, 1, 0], [-1, 0, 1]])
+    assert np.isclose(ssb[0] / 2 / (ssr[0] / dfr[0]), f_oneway(X[0, :5], X[0, 5:10], X[0, 10:])[0])
+    with pytest.raises(ValueError, match = 'one column per cell'):
+        _covariate_fit(X, g2, None, samples, contrast = [[1, -1, 0]])
+    with pytest.raises(ValueError, match = 'linearly independent'):
+        _covariate_fit(X, g3, None, samples, contrast = [[-1, 1, 0], [2, -2, 0]])
+    # The shared test: unmoderated the t (or F) of its terms, moderated with the posterior variances and df, a feature the model cannot fit left out of the
+    # moderation, and a lone feature not moderated toward a prior made of itself
+    s2, dfr, est = rng.gamma(4, 0.25, 30), np.full(30, 6.0), rng.normal(0, 1, 30)
+    p, t, _ = _moderated_test(s2, dfr, est = est, var = 0.5, moderate = False)
+    assert np.allclose(t, est / np.sqrt(s2 * 0.5)) and np.allclose(p, 2 * stdtr(6, -np.abs(t)))
+    s2_m, dfp = moderated_variance(s2, df_resid = dfr)
+    assert np.allclose(_moderated_test(s2, dfr, est = est, var = 0.5)[0], 2 * stdtr(dfp, -np.abs(est / np.sqrt(s2_m * 0.5))))
+    s2[3] = np.nan
+    p = _moderated_test(s2, dfr, est = est, var = 0.5)[0]
+    assert np.isnan(p[3]) and np.isfinite(np.delete(p, 3)).all()
+    assert np.isclose(_moderated_test(s2[:1], 6.0, est = est[:1], var = 0.5)[0][0], 2 * stdtr(6, -abs(est[0]) / np.sqrt(s2[0] * 0.5)))
+    p, F, _ = _moderated_test(s2[4:], 6.0, ssh = 3 * s2[4:], q = 2, moderate = False)
+    assert np.allclose(F, 1.5) and np.allclose(p, fdtrc(2, 6, 1.5))
 
 
 def test_absent_in_a_group_stays_out_of_the_reference():
@@ -6966,6 +7373,13 @@ def test_redistribution_hybrid():
     assert 0 <= manova_wilks(bal, three)[1] <= 1
     rng = np.random.default_rng(1)
     assert all(np.isclose(manova_wilks(np.hstack([a, a[:, ::-1]]), [0] * 8 + [1] * 8)[1], 1) for a in (rng.normal(size = (2, 8)) for _ in range(200)))  # equal means: lambda rounded above 1 and gave NaN
+    # with factor, the groups-by-factor interaction: on one balance the univariate interaction F, and no test where a cell has no sample
+    two_f = np.array([0, 1] * 8)
+    D_add, D_full = np.column_stack([np.ones(16), groups, two_f]).astype(float), ((groups * 2 + two_f)[:, None] == np.arange(4)).astype(float)
+    ssr_add, ssr_full = [np.linalg.lstsq(D, bal[0], rcond = None)[1][0] for D in (D_add, D_full)]
+    assert np.isclose(manova_wilks(bal[:1], groups, samples = samples, factor = two_f)[0], (ssr_add - ssr_full) / (ssr_full / 12))
+    keep = ~((groups == 1) & (two_f == 1))
+    assert np.isnan(manova_wilks(bal[:, keep], groups[keep], samples = [s for s, k in zip(samples, keep) if k], factor = two_f[keep])[1])
     # one context per part, free of each sample's scale; two parts are one context, whose F is the t-test on their log-ratio; one part has none
     terms = context_terms(parts, groups)
     assert terms.shape == (4, 5) and np.allclose(terms[:, :4], context_terms(parts * rng.random(16), groups)[:, :4])
@@ -6975,6 +7389,13 @@ def test_redistribution_hybrid():
     assert np.isclose(f.sf(one[0, 0] / (one[0, 1] / one[0, 2]), one[0, 3], one[0, 2]), ttest_ind(lr[groups == 1], lr[groups == 0]).pvalue)
     pair = context_terms(parts[:2], groups, paired = True)[0]
     assert np.isclose(f.sf(pair[0] / (pair[1] / pair[2]), pair[3], pair[2]), ttest_rel(lr[groups == 1], lr[groups == 0]).pvalue)
+    # with factor, each context's interaction: the F of its additive model against one mean per cell, or, paired, the change within pairs compared between factor levels
+    inter = context_terms(parts[:2], groups, samples = samples, factor = two_f)[0]
+    ssr_add, ssr_full = [np.linalg.lstsq(D, lr, rcond = None)[1][0] for D in (D_add, D_full)]
+    assert np.allclose(inter[:4], [ssr_add - ssr_full, ssr_full, 12, 1])
+    pair = context_terms(parts[:2], groups, paired = True, samples = samples, factor = two_f)[0]
+    change = lr[8:] - lr[:8]
+    assert np.isclose(f.sf(pair[0] / (pair[1] / pair[2]), pair[3], pair[2]), ttest_ind(change[two_f[8:] == 1], change[two_f[8:] == 0]).pvalue)
     # a context measured in too few samples keeps its weight without a test, and a rare part weighs little
     gaps = parts.copy()
     gaps[3, 1:8] = np.nan
@@ -7158,6 +7579,57 @@ def test_get_glycanova():
     adjusted = get_glycanova(skin, groups = labels_s, motifs = True, random_state = 0, covariates = cov_s)[0]
     decomposed = adjusted['Residual p-val'].notna()
     assert decomposed.any() and adjusted.loc[decomposed, ['Residual p-val', 'Redistribution p-val']].stack().between(0, 1).all()
+    # Interaction: the F of the additive model of groups and factor against one mean per cell, which for two groups and two levels is the square of the DE interaction t;
+    # the post-hoc tests are the differences in differences of every two groups at every two levels
+    from scipy.special import fdtrc
+    rng = np.random.default_rng(5)
+    glycans_i, samples_i = [f'Hex{i + 3}HexNAc{2 + i % 3}' for i in range(20)], [f's{i}' for i in range(24)]
+    X_i = 2 ** rng.normal(4, 0.5, (20, 24))
+    X_i[0, [14, 17, 20, 23]] *= 4
+    df_i = pd.DataFrame(X_i, columns = samples_i)
+    df_i.insert(0, 'glycan', glycans_i)
+    a3, b3, kw = [0, 1, 2] * 8, [0] * 12 + [1] * 12, dict(impute = False, moderate_variance = False, gamma = 0)
+    res, posthoc_i = get_glycanova(df_i, groups = a3, interaction = b3, **kw)
+    res = res.set_index('Glycan')
+    clr = preprocess_data(df_i, group1 = [f'{a}{b}' for a, b in zip(a3, b3)], group2 = [], experiment = 'anova', impute = False, gamma = 0)[0]
+    D_add, D_full = np.column_stack([np.array(a3)[:, None] == np.arange(3), b3]).astype(float), ((np.array(a3) * 2 + np.array(b3))[:, None] == np.arange(6)).astype(float)
+    for g in glycans_i[:5]:
+        ssr_add, ssr_full = [np.linalg.lstsq(D, clr.loc[g].to_numpy(), rcond = None)[1][0] for D in (D_add, D_full)]
+        F = (ssr_add - ssr_full) / 2 / (ssr_full / 18)
+        assert np.isclose(res.loc[g, 'F statistic'], F) and np.isclose(res.loc[g, 'p-val'], fdtrc(2, 18, F))
+    assert res.loc[glycans_i[0], 'significant'] and list(posthoc_i) == res.index[res['significant']].tolist() and res.attrs['test'] == 'F test of the interaction'
+    assert list(posthoc_i[glycans_i[0]].columns) == ['group1', 'group2', 'factor1', 'factor2', 'meandiff', 'p-adj', 'lower', 'upper', 'reject'] and len(posthoc_i[glycans_i[0]]) == 3
+    a2 = [0] * 6 + [1] * 6 + [0] * 6 + [1] * 6
+    two = get_glycanova(df_i, groups = a2, interaction = b3, posthoc = False, **kw)[0].set_index('Glycan')
+    de = get_differential_expression(df_i, group1 = samples_i[:6], group2 = samples_i[6:12], interaction = (samples_i[12:18], samples_i[18:]), **kw).set_index('Glycan')
+    assert np.allclose(two.loc[de.index, 'p-val'], de['p-val'])
+    # a glycan lost in one of six cells: its contrasts come from the censored test of their four cells, Holm-adjusted and without intervals, and those with the empty cell are the calls
+    lost = pd.DataFrame(2 ** rng.normal(4, 0.5, (20, 36)), columns = [f's{i}' for i in range(36)])
+    lost.loc[1] *= 8
+    lost.loc[1, [f's{i}' for i in range(30, 36)]] = 0
+    lost.insert(0, 'glycan', glycans_i)
+    res, posthoc_i = get_glycanova(lost, groups = np.tile(np.repeat([0, 1, 2], 6), 2).tolist(), interaction = [0] * 18 + [1] * 18)
+    contrasts = posthoc_i[glycans_i[1]]
+    assert res.set_index('Glycan').loc[glycans_i[1], 'significant'] and contrasts['reject'].tolist() == [False, True, True] and contrasts[['lower', 'upper']].isna().all(axis = None)
+    # Motifs: for two groups and two levels the marginal, residual, and redistribution tests are those of the DE interaction
+    patients = skin.columns[1:].tolist()
+    q_s, kw = [patients[:20:2], patients[1:20:2], patients[20::2], patients[21::2]], dict(motifs = True, moderate_variance = False, min_change = 0, gamma = 0, random_state = 0)
+    res = get_glycanova(skin, groups = [0, 1] * 20, interaction = [0] * 20 + [1] * 20, **kw)[0].set_index('Glycan')
+    de = get_differential_expression(skin, group1 = q_s[0], group2 = q_s[1], interaction = (q_s[2], q_s[3]), paired = False, **kw).set_index('Glycan')
+    tests = ['p-val', 'Residual p-val', 'Redistribution p-val']
+    assert de[tests].notna().any().all() and np.allclose(res.loc[de.index, tests], de[tests], equal_nan = True) and np.allclose(res.loc[de.index, 'Share shift'], de['Share shift'].abs(), equal_nan = True)
+    for bad, msg in (([0] * 24, 'two or more factor levels'), ([0 if a == 2 else b for a, b in zip(a3, b3)], 'none for'), (b3[:-1], 'interaction')):
+        with pytest.raises(ValueError, match = msg):
+            get_glycanova(df_i, groups = a3, interaction = bad, impute = False)
+    # a glycan lost at 24 days under butyrate alone, in three samples, is held to the detection test of 3 of 3 against 0 of 3 within that time point (p = 0.1), however large its censored F
+    bu = glycomics_data_loader.human_colorectal_butyrate_O_PMID36669592
+    labs = [c.rsplit('_', 1)[0] for c in bu.columns[1:]]
+    res_bu = get_glycanova(bu, groups = [lab.replace('_bu', '') for lab in labs], interaction = ['bu' if lab.endswith('_bu') else 'ctrl' for lab in labs])[0].set_index('Glycan')
+    assert np.isclose(res_bu.loc['Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc', 'p-val'], 0.1) and res_bu.loc['Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc', 'F statistic'] > 100
+    # a covariate that the few samples measuring every part of a parent cannot tell from the groups leaves that redistribution untested, as in get_differential_expression, instead of failing the call
+    crc = glycomics_data_loader.human_colorectal_O_PMC9254241
+    res_crc = get_glycanova(crc, groups = list(crc.groups), motifs = True, covariates = pd.Series(np.random.default_rng(0).normal(size = len(crc.columns) - 1), index = crc.columns[1:]))[0]
+    assert not res_crc.empty
 
 
 def test_select_grouping():
@@ -8917,6 +9389,9 @@ def test_get_differential_biosynthesis(abundance_data):
     assert "p-val" in results.columns
     assert "significant" in results.columns
     assert len(results) > 0
+    # A lone flow that does not change stays in the results, untouched by 0 / 0
+    still = get_differential_biosynthesis(abundance_data, group1 = [1, 2], group2 = [3, 4], analysis = 'flow', paired = True)
+    assert len(still) == 1 and still['p-val'].iloc[0] == 1 and still['Effect size'].iloc[0] == 0
     # One glycan split over two rows (isomer peaks) counts with its whole abundance, not only its last row
     branched = pd.DataFrame(np.random.default_rng(1).random((5, 6)) * 10, columns = [f's{i}' for i in range(6)])
     branched.insert(0, 'glycan', ['Gal(b1-4)Glc-ol', 'Fuc(a1-2)Gal(b1-4)Glc-ol', 'Gal(b1-4)[Fuc(a1-3)]Glc-ol',
@@ -12190,6 +12665,8 @@ def test_looks_like_linearcode():
     assert not looks_like_linearcode('FA2G2Ga2')  # a residue letter directly followed by a count is Oxford
     assert looks_like_linearcode('GN') and looks_like_linearcode('NNa') and not looks_like_linearcode('G')  # a lone two-letter residue code
     assert canonicalize_iupac('GN') == 'GlcNAc' and canonicalize_iupac('NJ') == 'Neu5Gc'
+    assert all(looks_like_linearcode(g) for g in ("G[2NS,6S]a4I[2S]a4G[2NS]", "F'a3G", "A^b3A", "Ab4G#Cer", "ZNb4Mb4GN", "NG'a3A", "A[S]b4GN"))  # modifications at several or unknown positions, sigils, ceramides, HexNAc
+    assert canonicalize_iupac("A[3S,6S]b4GN") == 'Gal3S6S(b1-4)GlcNAc' and canonicalize_iupac('G#Cer') == 'Glc1Cer'
 
 
 def test_get_insight_fallbacks(capsys):
@@ -12598,7 +13075,7 @@ def test_get_time_series_covariates(sample_time_series_data):
     res = get_time_series(df, impute = False, transform = "Nothing", covariates = cov).set_index('Glycan')
     assert res.attrs['test'] == 'OLS trend given covariates'
     # The trend given the covariates is the time coefficient of one least-squares fit of each feature on time and the covariates
-    pre = impute_and_normalize(replace_outliers_winsorization(df.copy()), [cols], impute = False).set_index('glycan')
+    pre = impute_and_normalize(replace_outliers_winsorization(df.copy(), relative = True), [cols], impute = False).set_index('glycan')
     time = np.array([float(c.split('_')[1][1:]) for c in cols])
     design = np.column_stack([np.ones(len(cols)), time, (cov['sex'] == 'M').astype(float), cov['batch']])
     for glycan in pre.index:

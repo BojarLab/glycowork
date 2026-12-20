@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 # Project metadata
 [project]
 name = "glycowork"
-version = "1.12.2"
+version = "1.12.3"
 description = "The Python package for glycan data science: reads any glycan notation, motif search, SNFG drawing, glycomics statistics, curated glycan data"
 readme = "README.md"
 license = "MIT"
@@ -32,7 +32,7 @@ dependencies = [
     "pandas>=2.2.2",
     "openpyxl",
     "glycorender~=0.7.1",
-    "viscose~=0.4.3"
+    "viscose~=0.4.4"
 ]
 
 [project.urls]
@@ -43,11 +43,13 @@ Changelog = "https://github.com/BojarLab/glycowork/blob/master/CHANGELOG.md"
 Issues = "https://github.com/BojarLab/glycowork/issues"
 
 [project.optional-dependencies]
-ml = ["torch_geometric", "torch", "xgboost", "huggingface_hub>=0.16.0", "scikit-learn"]
+# torch 2.16 removed torch.jit.script, which torch_geometric (up to at least 2.8.1) calls on import
+ml = ["torch_geometric", "torch<2.16", "xgboost", "huggingface_hub>=0.16.0", "scikit-learn"]
 chem = ["rdkit>=2021.9.2", "py3Dmol"]
 all = ["glycowork[ml,chem]"]
 # nbdev's notebook runner (execnb) is its 'exec' extra since nbdev 3.3.32; the network tests display through IPython, which execnb brought
-dev = ["glycowork[all]", "nbdev[exec]", "ipython", "pytest"]
+# execnb 0.4.2 removed CaptureShell's use_ipython argument, which nbdev (up to at least 3.3.38) passes in nbdev-test
+dev = ["glycowork[all]", "nbdev[exec]", "execnb<0.4.2", "ipython", "pytest"]
 
 [tool.setuptools]
 include-package-data = true

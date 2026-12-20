@@ -855,7 +855,8 @@ def get_k_saccharides(
         lib = get_lib(actual_glycans)
         add_sia = {'Neu5Ac', 'Neu5Gc'}.issubset(lib)
         monos = [i for i in lib if i not in linkages and not LINKAGE_NODE_PATTERN.match(i)]
-        classes = {'Hex': Hex, 'dHex': dHex, 'HexNAc': HexNAc, 'HexA': HexA, 'Pen': Pen}
+        # a class counts its members written with a D-/L- prefix too (D-Rha in dHex)
+        classes = {cls: {m for x in s for m in (x, f'D-{x}', f'L-{x}')} for cls, s in (('Hex', Hex), ('dHex', dHex), ('HexNAc', HexNAc), ('HexA', HexA), ('Pen', Pen))}
         # A composition's mass class counts as the residue it stands for (COMPOSITION_RESIDUES), unless the dataset's structures carry another member of the class
         residues = {cls: r for cls, r in COMPOSITION_RESIDUES.items() if not any(m in classes[cls] - {cls, r} for m in monos)}
         for g, gg in zip(glycans, ggraphs):

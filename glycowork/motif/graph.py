@@ -3,7 +3,7 @@ import re
 import sys
 from typing import Any, Callable, Iterator
 from glycowork.glycan_data.loader import unwrap, modification_map, HashableDict, pd, nx, np
-from glycowork.motif.processing import min_process_glycans, get_possible_linkages, get_possible_monosaccharides, rescue_glycans, parse_floating_bit
+from glycowork.motif.processing import min_process_glycans, get_possible_linkages, get_possible_monosaccharides, rescue_glycans, parse_floating_bit, CLASS_FORM
 from collections import Counter, OrderedDict
 from functools import lru_cache, wraps
 from itertools import chain, permutations
@@ -11,7 +11,7 @@ from itertools import chain, permutations
 PTM_REGEX = re.compile(r"(?<=[A-Za-z{])(?<!Neu)(\d+/\d+|\d+)(?=\D)(?![^()]*\))")
 PTM_UNIT = re.compile(r"(?<=[A-Za-z{])(?<!Neu)(?:\d+/\d+|\d+)(?=\D)|O")  # in a residue label, one hit per 'O' of its PTM-wildcarded form: the stated position, or 'O' where none is stated
 NEGATION_REGEX = re.compile(r'(?<!\()(!\w+(?:\([^)]+\))?)')
-MONO_PATTERN = re.compile(r"^(Hex|HexOS|HexNAc|HexNAcOS|dHex|Sia|HexA|Pen|Monosaccharide)$")
+MONO_PATTERN = re.compile(rf"^(?:Monosaccharide|{CLASS_FORM.pattern})$")
 LINKAGE_PATTERN = re.compile(r'[ab\?][12]-(\d+|\?)')
 LINKAGE_LABEL = re.compile(r'^[ab?][12]-')
 IS_LINKAGE = re.compile(r'^[ab?]?[0-9?/]+-[0-9?/]+$').match

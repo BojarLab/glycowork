@@ -1,6 +1,7 @@
 """glycowork desktop app: draw glycans from any notation, convert and describe many sequences at once, and analyze glycomics, glycoproteomics, and lectin array data.
 Not part of the glycowork package: run it with python packaging/glycowork_app.py (needs PySide6), or build the installable app with packaging/glycowork.spec"""
 import contextlib
+import functools
 import io
 import itertools
 import json
@@ -30,7 +31,8 @@ import viscose as vc
 from viscose.qt import ChartView, FigureBuilder, Toolbar
 
 INK, MUTED, ACCENT, ACCENT_DARK, ACCENT_LIGHT, WASH, UP, DOWN = '#1d2733', '#7a8696', '#2b5ea7', '#1f4a87', '#dce7f6', '#f3f6fa', '#c84b55', '#2d6a9f'
-GROUP_COLORS = ['#2d6a9f', '#c84b55', '#3a8d5c', '#d08a2e', '#7b5aa6', '#4a9fb5', '#a35d7a', '#7f8c3a']
+# Groups take the colors glycowork's figures give them, Aura's (motif/draw.py's default palette) in viscose's order for categories
+GROUP_PALETTE = 'aura'
 EXAMPLE_GLYCAN = 'Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-2)Man(a1-3)[Neu5Gc(a2-6)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc'
 EXAMPLE_DATASET = 'glycomics_human_colorectal_N_PMID26085185'
 EMBLEM = 'Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc'
@@ -95,7 +97,10 @@ def _worker_main(jobs, messages):
     except Exception:
         messages.put(('fatal', traceback.format_exc()))
         return
-    glycanish = lambda x: isinstance(x, str) and ('(' in x or is_composition(x))
+    # Letters with one number (S1, WT2) are a sample's name far more often than a composition
+    glycanish = lambda x: isinstance(x, str) and ('(' in x or is_composition(x) and not re.fullmatch(r'[A-Za-z]+\d+', x))
+    # The window opens every figure again from its PNG, which viscose writes without the figure's source once that is larger than the image, unless told to keep it
+    vc.Figure.save = functools.partialmethod(vc.Figure.save, source = True)
     messages.put(('ready', None))
     parent = mp.parent_process()
     while True:
@@ -120,11 +125,22 @@ def _worker_main(jobs, messages):
                 elif sum(map(glycanish, labels)) >= len(labels) / 2:
                     data_kind = 'glycomics'
                 elif df.shape[1] > 1 and sum(map(glycanish, df.columns[1:])) >= (df.shape[1] - 1) / 2:
-                    # Glycans as columns and samples as rows are turned into the glycans x samples layout every analysis reads
-                    df = df.set_index(df.columns[0]).T.rename_axis('glycan').reset_index()
+                    # Glycans as columns and samples as rows are turned into the glycans x samples layout every analysis reads; a column of text is about the samples,
+                    # and the first that splits them into groups sets the groups
+                    about = [c for c in df.columns[1:] if not glycanish(c) and not pd.api.types.is_numeric_dtype(df[c])]
+                    column = next((c for c in about if 2 <= df[c].nunique() <= len(df) / 2), None)
+                    if column is not None and not contrasts:
+                        contrasts = {str(s): str(g) for s, g in zip(df.iloc[:, 0], df[column]) if pd.notna(g)}
+                    df = df.drop(columns = about).set_index(df.columns[0]).T.rename_axis('glycan').reset_index()
                     data_kind = 'glycomics'
                 else:
                     data_kind = 'lectin'
+                if df.empty or df.shape[1] < 2:
+                    raise ValueError(f'{os.path.basename(str(payload))} has no abundances: glycans go in the first column, and one sample in each column after it')
+                # The window names samples as text, so numbers in an Excel header, or as a lectin array's samples, become text here too
+                df.columns = [str(c) for c in df.columns]
+                if data_kind == 'lectin':
+                    df[df.columns[0]] = df[df.columns[0]].astype(str)
                 name = os.path.splitext(os.path.basename(str(payload)))[0]
                 messages.put(('loaded', {'name': name if os.path.exists(str(payload)) else re.sub(r'^(glycomics|glycoproteomics|lectin_array)_', '', name), 'path': payload, 'df': df, 'contrasts': contrasts,
                                          'paired': paired, 'provenance': provenance, 'kind': data_kind}))
@@ -272,8 +288,11 @@ class GlycanImages(QObject):
                 # Compact drawings are shown at up to 0.4 px per SVG unit in tables, so 0.8 stays sharp on 2x screens
                 image = QImage.fromData(convert_svg_to_png(GlycoDraw(key[0], compact = key[1], suppress = True, **dict(key[2])).as_svg(), None, return_bytes = True,
                                                            scale = 0.8 if key[1] else 2))
-            except Exception:
+            except Exception as error:
                 image = QImage()
+                # Only the Draw tab draws with options, and points to the log
+                if key[2]:
+                    print(f'GlycoDraw cannot draw {key[0]} with {dict(key[2])}: {type(error).__name__}: {error}')
             self.images[key] = image
             if not key[1]:
                 # A full N-glycan drawing takes ~2.4 MB and typing in the Draw tab makes one per pause, so only the newest 60 are kept
@@ -451,7 +470,10 @@ class FrameModel(QAbstractTableModel):
                 self.columns.append({'title': str(name), 'kind': 'text', 'raw': [bool(v) for v in values], 'text': ['yes' if v else '' for v in values]})
             elif pd.api.types.is_numeric_dtype(values):
                 raw = [None if pd.isna(v) else float(v) for v in values]
-                self.columns.append({'title': str(name), 'kind': 'number', 'raw': raw, 'text': ['' if v is None else str(int(v)) if v.is_integer() and abs(v) < 1e15 else f'{v:.3g}' for v in raw]})
+                # Masses as the Draw tab writes them; three digits are enough for the rest, but .3g turns to scientific notation from 999.5 on
+                text = ['' if v is None else f'{v:.4f}' if name in ('Mass', 'Permethylated mass') else str(int(v)) if v.is_integer() and abs(v) < 1e15 else
+                        f'{v:.0f}' if 999.5 <= abs(v) < 1e15 else f'{v:.3g}' for v in raw]
+                self.columns.append({'title': str(name), 'kind': 'number', 'raw': raw, 'text': text})
             else:
                 text = [', '.join(map(str, v)) if isinstance(v, (list, tuple, set)) else '' if pd.isna(v) else str(v) for v in values]
                 self.columns.append({'title': str(name), 'kind': 'text', 'raw': text, 'text': text})
@@ -608,17 +630,16 @@ class FrameView(QWidget):
         if self.glycan(row):
             self.open_glycan.emit(self.glycan(row))
 
-    def selected_rows(self):
-        return sorted({self.proxy.mapToSource(index).row() for index in self.table.selectionModel().selectedRows()})
-
     def copy_rows(self):
-        rows = self.selected_rows() or list(range(len(self.df)))
+        """Copies the selected rows, or without a selection every row the filter leaves, in the order shown"""
+        shown = sorted(index.row() for index in self.table.selectionModel().selectedRows()) or range(self.proxy.rowCount())
+        rows = [self.proxy.mapToSource(self.proxy.index(r, 0)).row() for r in shown]
         QApplication.clipboard().setText(self.df.iloc[rows].to_csv(sep = '\t', index = False))
 
     def context_menu(self, position):
         index = self.table.indexAt(position)
         menu = QMenu(self)
-        menu.addAction('Copy selected rows', self.copy_rows)
+        menu.addAction('Copy selected rows' if self.table.selectionModel().hasSelection() else 'Copy all rows shown', self.copy_rows)
         if index.isValid() and self.glycan(self.proxy.mapToSource(index).row()):
             glycan = self.glycan(self.proxy.mapToSource(index).row())
             menu.addAction('Copy glycan', lambda: QApplication.clipboard().setText(glycan))
@@ -707,7 +728,7 @@ class ResultsPanel(QWidget):
         path, _ = QFileDialog.getSaveFileName(self, 'Export table', os.path.join(self.store.value('folder', os.path.expanduser('~')), 'results.csv'), 'CSV (*.csv)')
         if path:
             self.store.setValue('folder', os.path.dirname(path))
-            self.df.to_csv(path, index = False)
+            self.run_task(lambda: self.df.to_csv(path, index = False), f'Writing {os.path.basename(path)}')
 
 
 class FigureView(QWidget):
@@ -763,6 +784,7 @@ class DrawTab(QWidget):
         self.sequence = QPlainTextEdit()
         self.sequence.setPlaceholderText('Type or paste a glycan')
         self.sequence.setFixedHeight(100)
+        self.sequence.setAcceptDrops(False)  # a dropped file goes to the window, which opens it, instead of pasting its address here
         self.sequence.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         layout.addWidget(self.sequence)
         hint = _label('IUPAC-condensed or -extended, WURCS, GlycoCT, Oxford, GLYCAM, LinearCode, SMILES, GlyTouCan or GlyConnect IDs, common names (LNFP I), '
@@ -877,6 +899,7 @@ class DrawTab(QWidget):
             self.facts.submit(text)
         else:
             self.info, self.key = {}, None
+            self.facts.counter += 1  # so that a glycan still being read is not shown once its text is gone
             self.facts_ready(self.facts.counter, {})
 
     def facts_ready(self, request_id, info):
@@ -992,6 +1015,7 @@ class SequencesTab(QWidget):
         self.text.setPlaceholderText('One glycan per line, in any notation the Draw tab reads')
         self.text.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         self.text.setLineWrapMode(QPlainTextEdit.NoWrap)
+        self.text.setAcceptDrops(False)  # a dropped file goes to the window, which loads its glycans, instead of pasting its address here
         layout.addWidget(self.text, 1)
         load, clear = QPushButton('Load from file…'), QPushButton('Clear')
         load.setToolTip('A column of a CSV, TSV, or Excel table, or a text file with one glycan per line')
@@ -1124,7 +1148,8 @@ class SequencesTab(QWidget):
         path, _ = QFileDialog.getSaveFileName(self, 'Export glycans', os.path.join(self.store.value('folder', os.path.expanduser('~')), 'glycans.csv'), 'CSV (*.csv)')
         if path:
             self.store.setValue('folder', os.path.dirname(path))
-            self.view.df.to_csv(path, index = False)
+            df = self.view.df
+            self.run_task(lambda: df.to_csv(path, index = False), f'Writing {os.path.basename(path)}')
 
 
 class AnalyzeTab(QWidget):
@@ -1175,7 +1200,7 @@ class AnalyzeTab(QWidget):
                                 'of analyses that compare groups.')
         layout.addWidget(self.samples, 1)
         self.assign, self.guess, self.clear_groups = QToolButton(), QPushButton('Guess from names'), QPushButton('Clear')
-        self.assign.setText('Assign to group')
+        self.assign.setText('Assign to group   ')  # room for the menu arrow, which Fusion draws over the end of the text
         self.assign.setPopupMode(QToolButton.InstantPopup)
         self.assign.setMenu(QMenu(self.assign))
         self.guess.setToolTip('Groups samples whose names differ only in a trailing replicate number (healthy_1, healthy_2, ...)')
@@ -1323,9 +1348,6 @@ class AnalyzeTab(QWidget):
     def image_ready(self, key):
         if key == (EMBLEM, False, ()) and not self.images.images[key].isNull():
             pixmap = QPixmap.fromImage(self.images.images[key])
-            # Run as a script, the app has no bundled .ico, so the emblem becomes its icon
-            if QApplication.windowIcon().isNull():
-                QApplication.setWindowIcon(QIcon(pixmap))
             pixmap.setDevicePixelRatio(2.4)
             self.emblem.setPixmap(pixmap)
 
@@ -1398,11 +1420,12 @@ class AnalyzeTab(QWidget):
         self.assignment = {s: g for s, g in assignment.items() if g}
         self.order = [g for g in dict.fromkeys(list(order) + list(self.assignment.values())) if g in self.assignment.values()]
         self.samples.blockSignals(True)
+        colors = vc.get_palette(default = GROUP_PALETTE).contrast(len(self.order))
         for i in range(self.samples.topLevelItemCount()):
             item = self.samples.topLevelItem(i)
             group = self.assignment.get(item.text(0), '')
             item.setText(1, group)
-            item.setIcon(1, _dot(GROUP_COLORS[self.order.index(group) % len(GROUP_COLORS)]) if group else QIcon())
+            item.setIcon(1, _dot(QColor.fromRgbF(*colors[self.order.index(group)])) if group else QIcon())
         self.samples.blockSignals(False)
         self.samples.resizeColumnToContents(0)
         counts = {g: list(self.assignment.values()).count(g) for g in self.order}
@@ -1424,8 +1447,8 @@ class AnalyzeTab(QWidget):
         if not selected:
             menu.addAction('Select samples first').setEnabled(False)
             return menu
-        for n, group in enumerate(self.order):
-            menu.addAction(_dot(GROUP_COLORS[n % len(GROUP_COLORS)]), group, lambda g = group: self.set_group(selected, g))
+        for group, color in zip(self.order, vc.get_palette(default = GROUP_PALETTE).contrast(len(self.order))):
+            menu.addAction(_dot(QColor.fromRgbF(*color)), group, lambda g = group: self.set_group(selected, g))
         menu.addAction('New group…', lambda: self.new_group(selected))
         menu.addSeparator()
         menu.addAction('No group (leave out)', lambda: self.set_group(selected, ''))
@@ -1471,7 +1494,7 @@ class AnalyzeTab(QWidget):
                                    'motifs': self.motifs.isChecked() and key != 'lectin', 'feature_set': [k for k, box in self.feature_boxes.items() if box.isChecked()],
                                    'transform': self.transform.currentData(), 'annotate': self.annotate.isChecked(), 'show_all': self.show_all.isChecked(),
                                    'folder': self.folder, 'stamp': next(self.stamp)})
-        self.running = label
+        self.running, self.on_motifs = label, self.motifs.isChecked() and key != 'lectin'
         self.set_busy(f'Running {label.lower() if not label.startswith(("PCoA", "ANOVA")) else label}')
 
     def cancel(self):
@@ -1538,7 +1561,8 @@ class AnalyzeTab(QWidget):
         # again by a later run counting on
         dataset = self.data['name'] if self.data else ''
         for name, (path, _) in content['figures'].items():
-            label = f'{name}, {dataset}' + (f' ({" vs ".join(self.used_groups)})' if len(self.used_groups) == 2 and name in ('Volcano', 'MA plot') else '')
+            label = f'{name}{" of motifs" if self.on_motifs and name != "Coverage" else ""}, {dataset}'
+            label += f' ({" vs ".join(self.used_groups)})' if len(self.used_groups) == 2 and name in ('Volcano', 'MA plot') else ''
             label = next(f'{label} {n}' if n > 1 else label for n in itertools.count(1) if (f'{label} {n}' if n > 1 else label) not in self.figures)
             self.figures[label] = vc.open(path)
             view = FigureView(self.figures[label], self.store, self.status)
@@ -1745,6 +1769,8 @@ class MainWindow(QMainWindow):
                         done += len(chunk)
                         if total:
                             self.update_progress.emit(done * 100 // total)
+                    if done < total:
+                        raise OSError('the download broke off')  # read() ends without an error when the connection closes early
                 os.replace(path + '.part', path)
                 self.update_path = path
             except Exception:
@@ -1772,7 +1798,7 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentWidget(self.composer)
 
     def closeEvent(self, event):
-        if self.runner.open_jobs and QMessageBox.question(self, 'glycowork', 'An analysis is still running. Quit anyway?') != QMessageBox.Yes:
+        if self.activities and QMessageBox.question(self, 'glycowork', f'{list(self.activities.values())[-1]} is not finished yet. Quit anyway?') != QMessageBox.Yes:
             event.ignore()
             return
         self.store.setValue('geometry', self.saveGeometry())
@@ -1799,13 +1825,14 @@ def main():
         palette.setColor(role, QColor(color))
     app.setPalette(palette)
     app.setStyleSheet(STYLE)
-    if os.path.exists(os.path.join(getattr(sys, '_MEIPASS', ''), 'glycowork.ico')):
-        app.setWindowIcon(QIcon(os.path.join(sys._MEIPASS, 'glycowork.ico')))
+    icon = os.path.join(getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__))), 'glycowork.ico')
+    if os.path.exists(icon):
+        app.setWindowIcon(QIcon(icon))
     if sys.argv[1:2] == ['--self-test']:
         # For the app build: draws a glycan in this process, then reads a shipped dataset and runs a differential expression with its figures in the worker,
         # opens those figures again here, saves them as SVG and PDF, and composes them as one figure for a journal's column, all without a window; exits with 0
         # only if every step worked
-        images, runner, outcome, log, saved = GlycanImages(), Runner(), {}, [], []
+        images, runner, outcome, log, saved, folder = GlycanImages(), Runner(), {}, [], [], tempfile.mkdtemp(prefix = 'glycowork-self-test-')
         runner.log.connect(log.append)
         runner.failed.connect(lambda text: (log.append(text), app.quit()))
 
@@ -1815,7 +1842,7 @@ def main():
                 contrasts = content['contrasts']
                 runner.submit('run', {'analysis': 'diff', 'df': content['df'], 'kind': content['kind'], 'paired': content['paired'], 'motifs': False, 'feature_set': [],
                                       'groups': [(g, [s for s in contrasts if contrasts[s] == g]) for g in dict.fromkeys(contrasts.values())], 'transform': None,
-                                      'annotate': True, 'show_all': False, 'folder': tempfile.mkdtemp(prefix = 'glycowork-self-test-'), 'stamp': 0})
+                                      'annotate': True, 'show_all': False, 'folder': folder, 'stamp': 0})
             elif kind == 'result':
                 try:
                     figures = [vc.open(path) for path, _ in content['figures'].values()]
@@ -1843,6 +1870,7 @@ def main():
                   'volcano and MA plot saved': len(result.get('figures', {})) == 2 and all(os.path.getsize(path) > 0 for path, _ in result['figures'].values()),
                   'volcano and MA plot opened again and saved as SVG and PDF': len(saved) == 4 and all(os.path.getsize(path) > 0 for path in saved),
                   'volcano and MA plot composed as one figure': 'composed' in outcome and os.path.getsize(outcome['composed']) > 0}
+        shutil.rmtree(folder, ignore_errors = True)
         with open('glycowork_self_test.log', 'w', encoding = 'utf-8') as file:
             file.write(''.join(log) + '\n' + ''.join(f'{name}: {"ok" if ok else "FAILED"}\n' for name, ok in checks.items()))
         sys.exit(0 if all(checks.values()) else 1)

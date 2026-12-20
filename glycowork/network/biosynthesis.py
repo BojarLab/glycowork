@@ -1280,9 +1280,8 @@ def get_differential_biosynthesis(df: pd.DataFrame | str | Path, # Glycan abunda
                                   covariates: pd.DataFrame | pd.Series | dict | None = None  # per-sample nuisance variables indexed by sample name (e.g., secretor status, sex, age, batch); unpaired two-group comparisons only, each feature fit as group plus covariates
                                   ) -> pd.DataFrame: # Differential analysis results (differential flow features and statistics OR reaction changes over time
     "Compare biosynthetic patterns between conditions/timepoints: reaction fluxes, flow to sinks, branch-point splits, or biosynthetic step yields (each motif as the log2 ratio to its tightest containing motif, i.e., how much of the available substrate a step converts)"
-    from scipy.stats import t as tdist
     from scipy.stats import f as f_dist
-    from glycowork.glycan_data.stats import get_alphaN, correct_multiple_testing, moderated_variance, dag_neighbors, TST_grouped_benjamini_hochberg, _covariate_fit  # imported here, as scipy.special behind it takes 0.8 s that building and pruning networks never need
+    from glycowork.glycan_data.stats import get_alphaN, correct_multiple_testing, _moderated_test, dag_neighbors, TST_grouped_benjamini_hochberg, _covariate_fit  # imported here, as scipy.special behind it takes 0.8 s that building and pruning networks never need
     # Handle input data; read before anything looks at the frame, since a shipped dataset name brings its contrasts, pairing, and name
     if isinstance(df, (str, Path)):
         from glycowork.glycan_data.data_entry import read_abundances
@@ -1505,8 +1504,8 @@ def get_differential_biosynthesis(df: pd.DataFrame | str | Path, # Glycan abunda
             adj, ssr, dfree, _, scale, _ = _covariate_fit(np.hstack([df_a.values, df_b.values]), [0] * df_a.shape[1] + [1] * df_b.shape[1], covariates, group1 + group2)
             eff = np.nanmean(adj[:, df_a.shape[1]:], axis = 1) - np.nanmean(adj[:, :df_a.shape[1]], axis = 1)
             s2, log2fc = ssr / dfree, eff
-        s2_mod, df_post = moderated_variance(s2, dfree, neighbors = neighbors)
-        pvals = np.maximum(2 * tdist.sf(np.abs(eff / np.sqrt(s2_mod * scale)), df_post), np.finfo(float).tiny)
+        pvals, _, s2_mod = _moderated_test(s2, dfree, est = eff, var = scale, neighbors = neighbors)
+        pvals = np.maximum(pvals, np.finfo(float).tiny)
         # Shadow reactions are averages of their own variants, so testing both in one family nearly doubles it with redundant hypotheses; two-stage grouped BH gives each family its own pi0 instead of correcting them as unrelated runs
         alpha = get_alphaN(len(all_groups))
         if analysis == "steps":
@@ -1681,8 +1680,8 @@ def get_biosynthetic_coherence(
         random_state: int = 42  # Seed for permutation reproducibility
 ) -> tuple[pd.DataFrame, pd.DataFrame]:  # (Group-level results under both models, per-glycan coherence and its group difference)
     "Quantify how strongly each condition's glycome follows its own biosynthetic network, and which glycans decouple from it"
-    from scipy.stats import ttest_ind, ttest_rel, t as tdist
-    from glycowork.glycan_data.stats import cohen_d, get_alphaN, correct_multiple_testing, moderated_variance, dag_neighbors  # imported here, as scipy.special behind it takes 0.8 s that building and pruning networks never need
+    from scipy.stats import ttest_ind, ttest_rel
+    from glycowork.glycan_data.stats import cohen_d, get_alphaN, correct_multiple_testing, _moderated_test, dag_neighbors  # imported here, as scipy.special behind it takes 0.8 s that building and pruning networks never need
     # read before anything looks at the frame, since a shipped dataset name brings its contrasts and pairing, as in every other analysis function
     if isinstance(df, (str, Path)):
         from glycowork.glycan_data.data_entry import read_abundances
@@ -1812,9 +1811,7 @@ def get_biosynthetic_coherence(
             eff, dfree, scale = B.mean(axis = 1) - A.mean(axis = 1), na + nb - 2, 1 / na + 1 / nb
             resid_var = ((na - 1) * A.var(axis = 1, ddof = 1) + (nb - 1) * B.var(axis = 1, ddof = 1)) / dfree
         # A handful of R2 values per group leaves each glycan's variance dominated by noise; neighbors in the biosynthetic graph share precursors and so make a local prior
-        s2_mod, df_post = moderated_variance(resid_var, dfree, neighbors = dag_neighbors(list(per_glycan_df.index), network))
-        per_glycan_df['p_val'] = np.maximum(2 * tdist.sf(np.abs(eff / np.sqrt(s2_mod * scale)), df_post),
-                                            np.finfo(float).tiny)
+        per_glycan_df['p_val'] = np.maximum(_moderated_test(resid_var, dfree, est = eff, var = scale, neighbors = dag_neighbors(list(per_glycan_df.index), network))[0], np.finfo(float).tiny)
         per_glycan_df['corr_p_val'], per_glycan_df['rewired'] = correct_multiple_testing(per_glycan_df.p_val,
                                                                                          get_alphaN(len(cols)))
         per_glycan_df = per_glycan_df.sort_values('corr_p_val')

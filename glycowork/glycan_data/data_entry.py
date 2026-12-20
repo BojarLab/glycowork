@@ -39,8 +39,9 @@ def _read_table(f: str | Path, # an Excel workbook, a .csv separated by commas, 
     if Path(f).suffix.lower() in ('.xlsx', '.xlsm', '.xlsb', '.xls', '.ods'):
         with pd.ExcelFile(f) as xl:
             sheets = [
-                xl.parse(s, header = header(xl.parse(s, header = None, nrows = 50, dtype = str).values.tolist()) or 0,
-                         dtype = dtype) for s in xl.sheet_names]
+                pd.read_excel(xl, sheet_name = s, header = header(
+                    pd.read_excel(xl, sheet_name = s, header = None, nrows = 50, dtype = str).values.tolist()) or 0,
+                              dtype = dtype) for s in xl.sheet_names]
         return [d for d in sheets if not d.empty] or sheets[
             :1]  # the empty Sheet2 or Sheet3 of a workbook holds no table
     seps = (',', ';', '\t') if '.csv' in [x.lower() for x in Path(f).suffixes[-2:]] else ('\t',)  # also a compressed '.csv.xz', which pandas decompresses

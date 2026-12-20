@@ -13,6 +13,9 @@ tags
 /_proc/
 desktop.ini
 .claude/*
+bin/audit_df_glycan.py
+bin/review_findings.html
+bin/review_findings.py
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

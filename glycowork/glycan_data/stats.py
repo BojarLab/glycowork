@@ -5,7 +5,7 @@ from functools import lru_cache
 from itertools import permutations as iter_permutations
 from math import comb, factorial
 from collections import Counter
-from scipy.special import digamma, polygamma, expit, log_expit, fdtrc, stdtr, stdtrit, chdtr, chdtrc, entr, erf, erfc, gammaln, gammaincc, ndtr, ndtri, log_ndtr
+from scipy.special import digamma, polygamma, expit, log_expit, fdtrc, ncfdtr, stdtr, stdtrit, chdtr, chdtrc, entr, erf, erfc, gammaln, gammaincc, ndtr, ndtri, log_ndtr
 rng = np.random.default_rng(42)
 _log_sqrt_2pi = np.log(np.sqrt(2 * np.pi))  # what scipy's norm.logpdf subtracts, so log densities stay bit-identical
 np.random.seed(0)
@@ -399,7 +399,8 @@ def _factor_fit(L: np.ndarray, # log2 abundances, glycans as rows and samples as
                 F: np.ndarray, # centered per-glycan counts of each biosynthetic step; may have zero columns
                 rank: int, # number of free latent factors on top of the biosynthetic loadings
                 beta: float, # ridge penalty on the per-sample biosynthetic step activities
-                iters: int = 30, # alternating least squares rounds
+                tol: float = 1e-6, # stop once no fitted value moves by more than this in a round
+                max_iter: int = 1000, # alternating least squares rounds at most
                 prior: tuple[np.ndarray, np.ndarray] | None = None # optional Gaussian prior on each glycan intercept: (mean, weight in units of one fitted cell)
                 ) -> np.ndarray: # fitted log2 abundance for every cell
     "Fits L_ij = mu_i + b_j + F_i.A_j + U_i.V_j by ridge-penalized alternating least squares, with F the known biosynthetic loadings and A_j the step activities of sample j"
@@ -413,7 +414,12 @@ def _factor_fit(L: np.ndarray, # log2 abundances, glycans as rows and samples as
     U, V = U[:, :r] * np.sqrt(s[:r]), Vt[:r].T * np.sqrt(s[:r])
     # a vanishing ridge on the intercepts keeps a glycan or sample without any usable cell solvable
     pen_sample, pen_glycan = np.diag([1e-6] + [beta] * k + [1.0] * r), np.diag([1e-6] + [1.0] * r)
-    for _ in range(iters):
+    # Shifting mu by c - F.a - U.v and b, A, V by -c, a, v (or U by u and b by -V.u) changes no fitted value, only the ridges and the prior see it, and plain rounds
+    # crawled along it: 30 stopped up to 2.3 log2 short of the optimum, which took up to 9,000; every round now also takes the best shift, solved for exactly
+    om = 1e-6 + np.broadcast_to(pw, (n,))
+    q, pen_shift = np.broadcast_to(pw * pm, (n,)) / om, m * np.diag([1e-6] + [beta] * k + [1.0] * r)
+    R = None
+    for _ in range(max_iter):
         D = np.column_stack([np.ones(n), F, U])
         sol = np.linalg.solve((D.T * W.T[:, None]) @ D + pen_sample, (((Lz - mu[:, None]) * W).T @ D)[..., None])[..., 0]
         b, A, V = sol[:, 0], sol[:, 1:1 + k], sol[:, 1 + k:]
@@ -424,7 +430,15 @@ def _factor_fit(L: np.ndarray, # log2 abundances, glycans as rows and samples as
             y[:, 0] += prior[1] * prior[0]
         theta = np.linalg.solve(G, y[..., None])[..., 0]
         mu, U = theta[:, 0], theta[:, 1:]
-    return mu[:, None] + b + F @ A.T + U @ V.T
+        H = np.column_stack([np.ones(n), -F, -U])
+        g = np.linalg.solve((H.T * om) @ H + pen_shift, (H.T * om) @ (q - mu) + np.concatenate([[1e-6 * b.sum()], -beta * A.sum(axis = 0), -V.sum(axis = 0)]))
+        mu, b, A, V = mu + H @ g, b - g[0], A + g[1:1 + k], V + g[1 + k:]
+        u = np.linalg.solve(n * np.eye(r) + 1e-6 * V.T @ V, 1e-6 * V.T @ b - U.sum(axis = 0))
+        U, b = U + u, b - V @ u
+        R_old, R = R, mu[:, None] + b + F @ A.T + U @ V.T
+        if R_old is not None and np.abs(R - R_old).max() < tol:
+            break
+    return R
 
 
 def _detection_fit(L: np.ndarray, # log2 abundances, NaN where missing
@@ -514,7 +528,9 @@ def _censored_levels(L: np.ndarray, # log2 abundances, NaN where missing
     lv = np.where(cnt > 0, S1 / np.maximum(cnt, 1), np.nan)
     start = rows[cnt[rows] > 0]  # the selection model of the observed-only levels as a starting point
     x0 = [np.nanmean(lv) - 1, np.log(np.nanstd(lv) + 0.5), *_detection_fit(L[start], M[start], lv[start, None] + b, sw, lmin)]
-    t = min((minimize(nll, x, jac = True, method = 'L-BFGS-B', bounds = [(None, None), (-5, 5), (None, None), (None, None), (-10, 10)]) for x in (x0, [x0[0] - 2, x0[1] + 0.5, -3, 0, 0])), key = lambda o: o.fun).x
+    # the detection limit is at least 0.1 log2 soft: harder, the likelihood rises towards a threshold at each sample's lowest measured value (d -> 0, s -> 0), where
+    # a measured cell's detection term is a step, and where L-BFGS-B stopped depended on rounding (11 of 26 shipped tables; a 1e-12 change moved imputations 0.03 log2)
+    t = min((minimize(nll, x, jac = True, method = 'L-BFGS-B', bounds = [(None, None), (-5, 5), (None, None), (None, None), (np.log(0.1), 10)]) for x in (x0, [x0[0] - 2, x0[1] + 0.5, -3, 0, 0])), key = lambda o: o.fun).x
     lq, prior = level_terms(t)[:2]
     missed = Mf @ lq.T + prior
     return grid, t, gauss + missed, missed
@@ -547,6 +563,8 @@ def _partner_fit(L: np.ndarray, # log2 abundances, glycans as rows and samples a
         bad |= ~np.isfinite(var)
         bad[np.arange(b.stop - b.start), np.arange(b.start, b.stop)] = True
         var[bad] = np.inf
+        # rounded, so that ratios equally stable in exact arithmetic tie, as on data rounded to 0.1 %, instead of being ordered by the rounding of the sums above
+        np.round(var, 10, out = var)
         # the k most stable partners as a stable argsort would order them (ties by index), from a partition instead of sorting every row in full, which took half of the imputation on large glycoproteomics tables
         kth = np.partition(var, K.shape[1] - 1, axis = 1)[:, K.shape[1] - 1:K.shape[1]]
         less, tie = var < kth, var == kth
@@ -573,8 +591,9 @@ def impute_biosynthetic(df: pd.DataFrame, # glycans as rows, samples as columns;
                         unmeasured: np.ndarray | None = None # boolean mask in the shape of df of cells that were never measured (e.g., a glycosite not covered in a sample): imputed, but not read as non-detections
                         ) -> pd.DataFrame: # dataframe with every missing value imputed
     "Imputes missing glycomics values with a low-rank model whose glycan loadings include each glycan's count of every biosynthetic step, stacked with stable-ratio partner glycans; non-detections are censored observations of a fitted selection model, which sets each glycan's level together with its measured values and gives glycans detected at most once their posterior mean"
+    X = df.to_numpy(dtype = float)
     with np.errstate(divide = 'ignore', invalid = 'ignore'):
-        L = np.log2(df.to_numpy(dtype = float))
+        L = np.log2(X)
     M = ~np.isfinite(L)
     n, m = L.shape
     if not M.any():
@@ -584,6 +603,12 @@ def impute_biosynthetic(df: pd.DataFrame, # glycans as rows, samples as columns;
         return df.copy()
     L[M] = np.nan
     Mi = M & ~np.asarray(unmeasured, dtype = bool) if unmeasured is not None else M  # the non-detections; a cell never measured says nothing about abundance
+    # Each sample is fitted as percent of its measured total and imputed in its own units: the fit is not exactly equivariant to a sample's scale (its starting
+    # values), so a sample with more material loaded moved every imputation (7x on one sample of human_ovarian_O_PMC4468167: median 0.39 log2, up to 2.9)
+    with np.errstate(divide = 'ignore'):
+        off = np.log2(np.where(M, 0, X).sum(axis = 0) / 100)
+    off = np.where(np.isfinite(off), off, np.median(off[np.isfinite(off)]))  # a sample without any measured value takes a typical scale
+    L -= off
     F = np.zeros((n, 0))
     if glycans is not None:
         from glycowork.motif.processing import canonicalize_iupac, canonicalize_composition, is_composition
@@ -631,8 +656,12 @@ def impute_biosynthetic(df: pd.DataFrame, # glycans as rows, samples as columns;
         prior = (pm, np.where(Mi.any(axis = 1), sw ** 2 / np.maximum(wts @ grid_mu ** 2 - pm ** 2, 1e-4), 0.0))
     grid = [(r, beta) for r in (0, 1, 2, 4) for beta in ((1, 10) if F.shape[1] else (1,))]
     if truth.size:
-        cv = {g: np.concatenate([_factor_fit(L, (~(M | C)).astype(float), F, *g, prior = prior)[C] for C in folds]) for g in grid}
+        # the folds only choose the model, which fits stopped at 1e-3 choose alike, so only the chosen model's folds are fitted to convergence, for the stacking weight and the error:
+        # on 38 bundled glycomics datasets this took 40 to 24 s, with the imputations of 37 unchanged and the 38th within 2e-7 log2
+        fold_fit = lambda g, tol: np.concatenate([_factor_fit(L, (~(M | C)).astype(float), F, *g, tol = tol, prior = prior)[C] for C in folds])
+        cv = {g: fold_fit(g, 1e-3) for g in grid}
         best = min(grid, key = lambda g: np.mean((cv[g] - truth) ** 2))
+        cv[best] = fold_fit(best, 1e-6)
         partner = np.concatenate([_partner_fit(L, ~(M | C))[C] for C in folds])
         weights = np.linspace(0, 1, 21)
         err = [np.mean((w * cv[best] + (1 - w) * partner - truth) ** 2) for w in weights]
@@ -650,7 +679,7 @@ def impute_biosynthetic(df: pd.DataFrame, # glycans as rows, samples as columns;
     if draw:
         # a conditional mean carries none of a measurement's noise, so a timepoint with imputed replicates would get a too-small standard error and too much weight in a rhythm test
         R = R + np.random.default_rng(0 if random_state is None else random_state).normal(0, sigma, R.shape)
-    return pd.DataFrame(np.exp2(np.where(M, R, L)), index = df.index, columns = df.columns)
+    return pd.DataFrame(np.where(M, np.exp2(R + off), X), index = df.index, columns = df.columns)
 
 
 def impute_and_normalize(df_in: pd.DataFrame, # dataframe with glycan sequences in first col and abundances in subsequent cols
@@ -689,9 +718,7 @@ def impute_and_normalize(df_in: pd.DataFrame, # dataframe with glycan sequences 
         all_zero_mask = (group_data.fillna(0) == 0).all(axis = 1) & group_data.notna().any(
             axis = 1)  # only a group that was measured as all-zero earns a floor, not one that was never measured
         if all_zero_mask.any():  # an empty selection changes nothing, but assigning to it still costs a column-by-column pass
-            df.loc[all_zero_mask, group] = df.loc[
-                                               all_zero_mask, group] + floor  # observed cells here are exactly 0 so this is the old assignment, but NaN + floor stays NaN
-            floored.loc[all_zero_mask, group] = df.loc[all_zero_mask, group].notna()
+            floored.loc[all_zero_mask, group] = df.loc[all_zero_mask, group].notna()  # the floor itself is set below, as a share of each sample
     old_cols = df.columns if isinstance(colname, int) else []
     if len(old_cols):
         df.columns, floored.columns = df.columns.astype(str), df.columns.astype(str)
@@ -700,10 +727,11 @@ def impute_and_normalize(df_in: pd.DataFrame, # dataframe with glycan sequences 
         df = df.mask(floored).replace(0, np.nan)
         df = impute_biosynthetic(df, glycans = glycans.tolist(), draw = circadian, random_state = random_state,
                                  unmeasured = None if protect is None else protect.to_numpy())
-        df = df.mask(floored, floor)
         if protect is not None:
             df = df.mask(
                 protect)  # re-blank afterwards; these cells still steer the iterative fit, which is the residual approximation of this approach
+    # the floor is a share of its sample, as in data given in percent; added in raw units, it moved with how much material a sample had
+    df = df.mask(floored, df.mask(floored).sum() * (floor / 100), axis = 1)
     df = (df / df.sum(
         axis = 0)) * 100  # pandas sums skip NaN, so an unmeasured cell no longer inflates its sample's total
     if len(old_cols) > 0:
@@ -880,13 +908,20 @@ def compare_inter_vs_intra_group(cohort_b: pd.DataFrame, # dataframe of glycans 
 
 
 def replace_outliers_winsorization(df: pd.DataFrame, # features as rows, all but possibly first column numerical
-                                   cap_side: str = 'both' # which side(s) to cap outliers on: 'both', 'lower', or 'upper'
+                                   cap_side: str = 'both', # which side(s) to cap outliers on: 'both', 'lower', or 'upper'
+                                   relative: bool | np.ndarray = False # rank each value as a share of its sample (column) total, for abundances that are normalized afterwards; a boolean row mask sums only those rows
                                    ) -> pd.DataFrame: # dataframe with outliers replaced by Winsorization
     "Replaces outlier values using Winsorization"
     if cap_side not in ('both', 'lower', 'upper'):
         raise ValueError("cap_side must be 'both', 'lower', or 'upper'")
     num = df.set_axis(range(df.shape[1]), axis = 1).select_dtypes('number')  # positional labels, so the numeric columns can be written back by position below
     V = num.to_numpy(float)
+    # Raw abundances also carry how much material a sample had; ranked as they are, a sample with more of everything was capped on every glycan, and the
+    # percent normalization afterwards could not undo it. As shares, a value is capped only when it is extreme within its sample, so scaling a sample changes nothing
+    rel = np.asarray(relative)
+    totals = np.nansum(V[rel] if rel.ndim else V, axis = 0) if rel.ndim or relative else np.ones(V.shape[1])
+    totals = np.where(totals > 0, totals, 1.0)
+    V = V / totals
     n = V.shape[1]
     nan_mask = np.isnan(V) | (V == 0)  # a zero is a missing value: ranked as a measurement, it would be capped up to the k-th smallest one and so imputed before any imputer sees it
     # NaNs are pushed to +inf so they sort to the back, which leaves the k-th slot as the k-th real order statistic; the upper rank still has to be counted from the observed count per row, not from n
@@ -898,7 +933,7 @@ def replace_outliers_winsorization(df: pd.DataFrame, # features as rows, all but
     rows = np.arange(V.shape[0])
     lower = S[rows, kk][:, None] if cap_side in ('both', 'lower') else -np.inf
     upper = S[rows, np.maximum(obs - 1 - kk, 0)][:, None] if cap_side in ('both', 'upper') else np.inf
-    out = np.where(nan_mask, num.to_numpy(float), np.clip(V, lower, upper))  # missing cells come back as they went in, NaN or zero
+    out = np.where(nan_mask, num.to_numpy(float), np.clip(V, lower, upper) * totals)  # missing cells come back as they went in, NaN or zero; the others in their sample's units
     res = df.copy()
     res.isetitem(num.columns.tolist(), out)  # replaces the columns like res[cols] = out did, but as one block instead of one assignment per column, which dominated on wide cohorts
     return res
@@ -942,20 +977,32 @@ def hotellings_t2(group1: np.ndarray, # comparison group containing numerical da
 def manova_wilks(balances: np.ndarray, # log-ratios x samples, without NaN
                  groups: np.ndarray | list, # group label of each sample, in column order
                  covariates: pd.DataFrame | pd.Series | dict | None = None, # per-sample nuisance variables indexed by sample name, as in _covariate_fit
-                 samples: list | None = None # sample names in column order, needed with covariates
-                 ) -> tuple[float, float]: # (F statistic, p-value); NaN where the log-ratios do not fit in the smallest group or the residual df
-    "One-way MANOVA by Wilks' lambda with Rao's F, given covariates if any, which on two groups is Hotelling's T^2 test"
+                 samples: list | None = None, # sample names in column order, needed with covariates or factor
+                 factor: np.ndarray | list | None = None # labels of a second factor crossed with the groups, in column order: the test is then of their interaction, given both main effects
+                 ) -> tuple[float, float]: # (F statistic, p-value); NaN where the log-ratios do not fit in the smallest group (cell, with factor) or the residual df, or a cell has no sample
+    "One-way MANOVA by Wilks' lambda with Rao's F, given covariates if any, which on two groups is Hotelling's T^2 test; with factor, the test of the groups-by-factor interaction"
     garr = np.asarray(groups)
-    levels = np.unique(garr)
+    levels, keys = np.unique(garr), garr
     p, h, dfe, within, whole = len(balances), len(levels) - 1, balances.shape[1] - len(levels), balances, balances
-    if p and h and covariates is not None:
+    if p and h and factor is not None:
+        # the interaction: the residuals of the additive model of groups, factor and covariates, against those of one mean per cell given the covariates
+        farr = np.asarray(factor)
+        cells, keys = np.unique(np.char.add(np.char.add(garr.astype(str), '\x00'), farr.astype(str)), return_inverse = True)
+        if len(cells) < len(levels) * len(np.unique(farr)):  # a missing cell leaves fewer interaction df than (k - 1)(m - 1), and the factor may repeat the groups: no test
+            return np.nan, np.nan
+        h *= len(np.unique(farr)) - 1
+        within, _, dfs, _, _, _ = _covariate_fit(balances, garr, covariates, samples, factor = farr)
+        additive = (pd.DataFrame(index = list(samples)) if covariates is None else covariates if isinstance(covariates, pd.DataFrame) else pd.Series(covariates).to_frame()).reindex(list(samples))
+        additive['\x00factor'] = farr.astype(str)
+        whole, dfe = _covariate_fit(balances, garr, additive, samples)[0], dfs[0]
+    elif p and h and covariates is not None:
         # the groups given the covariates: the residuals of the covariates alone, against those of groups and covariates
         within, _, dfs, _, _, _ = _covariate_fit(balances, garr, covariates, samples)
         whole, dfe = _covariate_fit(balances, np.zeros(len(garr)), covariates, samples)[0], dfs[0]
-    if not h or not np.isfinite(dfe) or not 0 < p < min(dfe, *[(garr == g).sum() for g in levels]):
+    if not h or not np.isfinite(dfe) or not 0 < p < min(dfe, *[(keys == g).sum() for g in np.unique(keys)]):
         return np.nan, np.nan
-    res = np.hstack([within[:, garr == g] - within[:, garr == g].mean(axis = 1, keepdims = True) for g in levels])
-    tot = whole - whole.mean(axis = 1, keepdims = True)
+    res = np.hstack([within[:, keys == g] - within[:, keys == g].mean(axis = 1, keepdims = True) for g in np.unique(keys)])
+    tot = whole - whole.mean(axis = 1, keepdims = True) if factor is None else np.hstack([whole[:, garr == g] - whole[:, garr == g].mean(axis = 1, keepdims = True) for g in levels])
     ridge = np.eye(p) * 1e-6 * dfe  # the ridge of hotellings_t2, for nearly collinear balances
     lam = np.exp(np.linalg.slogdet(res @ res.T + ridge)[1] - np.linalg.slogdet(tot @ tot.T + ridge)[1])
     s = np.sqrt((p ** 2 * h ** 2 - 4) / (p ** 2 + h ** 2 - 5)) if p ** 2 + h ** 2 > 5 else 1.0
@@ -1075,6 +1122,82 @@ def detection_test(detected: np.ndarray, # booleans, features as rows and sample
         effects.append(2 * np.arcsin(np.sqrt(rates[1])) - 2 * np.arcsin(np.sqrt(rates[0])) if len(groups) == 2 else
                        np.sqrt((sizes * (rates - pooled) ** 2).sum() / max(pooled * (1 - pooled), 1e-300) / sizes.sum()))
     return np.array(pvals, dtype = float), np.array(effects, dtype = float)
+
+
+def censored_interaction_test(Y: np.ndarray, # log-ratio transformed values, features as rows and samples as columns; any value where undetected
+                              detected: np.ndarray, # booleans, same layout
+                              censor: np.ndarray, # the bound below which each undetected value lies (the lowest value detected in its sample), same layout
+                              groups: np.ndarray | list, # group label of each sample, in column order
+                              factor: np.ndarray | list # label of a second factor crossed with the groups, in column order
+                              ) -> tuple[np.ndarray, np.ndarray, np.ndarray]: # (p-value, F statistic, Cohen's h effect) per feature
+    "Tests the groups-by-factor interaction of features absent from a whole cell on the log-ratio scale of the others: each undetected value is censored below the lowest value detected in its sample, and the censored-normal likelihood of one mean per cell is held against that of the additive model of groups and factor, through the F distribution as exp(2 dlogL / n) - 1 = SSR ratio - 1, the F test itself without censoring (a cell without any detection leaves its mean unbounded below and adds nothing to the cell-means likelihood). A call also needs detection to differ beyond chance within the groups and within the levels (the larger p-value, an intersection-union test), the one-way detection test of an absent feature, so a glycan lost in one cell of three samples, like one lost in a group of three, is not called (p = 0.1); tests of detection alone (logistic, exact conditional) fit three detected cells and an empty one by the additive model in the limit and never call a glycan lost only in a double knockout. The effect size is the difference in differences of Cohen's h of the detection rates, (group 2 - group 1 at level 2) - (group 2 - group 1 at level 1), for two groups and two levels, else the largest such contrast between any two groups and levels"
+    from scipy.optimize import minimize
+    a, b = np.unique(np.asarray(groups), return_inverse = True)[1], np.unique(np.asarray(factor), return_inverse = True)[1]
+    k, m, n = a.max() + 1, b.max() + 1, len(a)
+    cell = a * m + b
+    full = (cell[:, None] == np.arange(k * m)).astype(float)
+    additive = np.hstack([np.ones((n, 1)), a[:, None] == np.arange(1, k), b[:, None] == np.arange(1, m)]).astype(float)
+    h = (k - 1) * (m - 1)
+    pairs = [(a1, a2, b1, b2) for a1 in range(k) for a2 in range(a1 + 1, k) for b1 in range(m) for b2 in range(b1 + 1, m)]
+    pvals, fvals, effects, guards = [], [], [], []
+
+    def stratified(strata):
+        # Fisher's exact test of detection within each stratum, the strata taken together by the product of their table probabilities (exact, as they are independent given their detections); a stratum that detected all or none of its samples has one table and drops out
+        strata = [t for t in strata if 0 < sum(x for x, _ in t) < sum(n for _, n in t)]
+        if len(strata) < 2:
+            return _fisher_2xk(strata[0]) if strata else 1.0
+        dist, obs, den = {1: 1}, 1, 1
+        for t in strata:
+            det, states = sum(x for x, _ in t), {(0, 1): 1}
+            den *= comb(sum(n for _, n in t), det)
+            for x0, n in t:
+                if len(states) * (n + 1) * len(dist) > 200000:  # many large strata: Bonferroni over their own exact tests instead
+                    return min(1.0, len(strata) * min(_fisher_2xk(u) for u in strata))
+                obs, following = obs * comb(n, x0), {}
+                for (r, q), c in states.items():
+                    for x in range(min(n, det - r) + 1):
+                        following[(r + x, q * comb(n, x))] = following.get((r + x, q * comb(n, x)), 0) + c
+                states = following
+            merged = {}
+            for (r, q), c in states.items():
+                for v, e in dist.items() if r == det else ():
+                    merged[v * q] = merged.get(v * q, 0) + c * e
+            dist = merged
+        return sum(q * c for q, c in dist.items() if q <= obs) / den
+
+    for y, d, c in zip(np.asarray(Y, dtype = float), np.asarray(detected, dtype = bool), np.asarray(censor, dtype = float)):
+        # detection must also differ beyond chance across the levels within the groups, and across the groups within the levels: glycans present in some samples only (Neu5Gc, secretor status) empty a cell by chance,
+        # even when their presence differs between groups, and the censored model reads that as a drop
+        guards.append(max(stratified([tuple(sorted((int(d[(by == s) & (other == j)].sum()), int(((by == s) & (other == j)).sum())) for j in range(no))) for s in range(nb)])
+                          for by, other, nb, no in ((a, b, k, m), (b, a, m, k))))
+        rate = np.array([d[cell == j].mean() for j in range(k * m)]).reshape(k, m)
+        hh = 2 * np.arcsin(np.sqrt(rate))
+        tetrads = [hh[a2, b2] - hh[a1, b2] - hh[a2, b1] + hh[a1, b1] for a1, a2, b1, b2 in pairs]
+        effects.append(tetrads[0] if k == m == 2 else max(tetrads, key = abs))
+        use = d | np.isfinite(c)
+        v = np.where(d, y, c)
+        lo, hi, sd0 = np.nanmin(v[use]) - 50, np.nanmax(v[use]) + 50, max(np.nanstd(v[use]), 0.1)
+
+        def fit(D, keep):
+            D, yy, cc, dd = D[keep][:, D[keep].any(axis = 0)], y[keep], c[keep], d[keep]
+
+            def nll(t):
+                mu, ls = D @ t[:-1], t[-1]
+                z, w = (yy - mu) / np.exp(ls), np.where(dd, 0.0, cc - mu) / np.exp(ls)
+                lcdf = log_ndtr(w)
+                lam = np.where(dd, 0.0, np.exp(-w ** 2 / 2 - _log_sqrt_2pi - lcdf))
+                dmu = np.where(dd, z, -lam) / np.exp(ls)
+                return -(np.where(dd, -z ** 2 / 2 - _log_sqrt_2pi - ls, lcdf).sum()), -np.append(D.T @ dmu, np.where(dd, z ** 2 - 1, -lam * w).sum())
+
+            beta = np.linalg.lstsq(D, np.where(dd, yy, cc), rcond = None)[0]
+            return minimize(nll, np.append(beta, np.log(sd0)), jac = True, method = 'L-BFGS-B', bounds = [(lo, hi)] * D.shape[1] + [(-10, 5)]).fun
+
+        # a cell without any detection gives its own mean no lower bound, so the cell-means model leaves it out of the likelihood (it contributes log 1); both fits return the negative log-likelihood
+        dfr = use.sum() - k * m
+        F = np.expm1(max(fit(additive, use) - fit(full, use & np.isin(cell, np.unique(cell[d]))), 0.0) * 2 / use.sum()) * dfr / h
+        pvals.append(float(fdtrc(h, dfr, F)) if dfr > 0 else np.nan)
+        fvals.append(F)
+    return np.maximum(np.array(pvals, dtype = float), guards), np.array(fvals, dtype = float), np.array(effects, dtype = float)
 
 
 def clr_transformation(df: pd.DataFrame, # dataframe with features as rows and samples as columns
@@ -1416,11 +1539,39 @@ def dag_neighbors(index: list[str], # feature labels in the order they are teste
             for g in index]
 
 
+def _moderated_test(s2: np.ndarray, # residual variance per feature
+                    dfr: np.ndarray | float, # its degrees of freedom, per feature or shared
+                    est: np.ndarray | None = None, # one contrast's estimate per feature, for a t test
+                    var: np.ndarray | float | None = None, # with est, its variance factor (its variance over the residual variance)
+                    ssh: np.ndarray | None = None, # instead of est, the hypothesis sum of squares of q contrasts per feature, for an F test
+                    q: int = 1, # number of contrasts in ssh
+                    neighbors: list[list[int]] | None = None, # per-feature positions of containment neighbors, as from dag_neighbors, for a local variance prior
+                    moderate: bool = True, # whether to moderate the residual variances, over the features with a finite variance and residual df
+                    scale_var: float = 0.0, # scale uncertainty added to each residual variance (gamma^2, twice that for paired changes)
+                    treat: float | None = None # TREAT (McCarthy and Smyth 2009): for a t test the least change of interest, for an F test the noncentrality it implies times the residual variance
+                    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]: # (p-value, t or F statistic, moderated residual variance) per feature
+    "The t test of one contrast of a linear model, or the F test of several, against residual variances moderated toward their containment neighborhoods (a feature the model cannot fit takes no part); with treat, against a least change of interest instead of none"
+    s2, dfp = np.array(s2, dtype = float), np.array(np.broadcast_to(dfr, np.shape(s2)), dtype = float)
+    ok = np.isfinite(s2) & (dfp > 0)
+    if moderate and ok.sum() > 1:
+        pos = np.cumsum(ok) - 1
+        s2[ok], dfp[ok] = moderated_variance(s2[ok], df_resid = dfp[ok], neighbors = None if neighbors is None else [[int(pos[j]) for j in neighbors[i] if ok[j]] for i in np.flatnonzero(ok)])
+    elif moderate:
+        s2 = np.maximum(s2, 1e-12)  # the floor of moderated_variance, which a lone feature skips, so that no change without any variance is p = 1, not 0 / 0
+    v = s2 + scale_var
+    if ssh is not None:
+        stat = ssh / q / v
+        return (1 - ncfdtr(q, dfp, treat / v, stat) if treat else fdtrc(q, dfp, stat)), stat, s2
+    se = np.sqrt(v * var)
+    return (stdtr(dfp, -(np.abs(est) - treat) / se) + stdtr(dfp, -(np.abs(est) + treat) / se) if treat else 2 * stdtr(dfp, -np.abs(est / se))), est / se, s2
+
+
 def context_terms(parts: np.ndarray, # a parent's parts x samples, NaN where a part has no measurement
                   groups: np.ndarray | list, # group label of each sample, in column order
                   paired: bool = False, # whether the two groups are pairs, in the same order
                   covariates: pd.DataFrame | pd.Series | dict | None = None, # per-sample nuisance variables indexed by sample name, as in _covariate_fit
-                  samples: list | None = None # sample names in column order, needed with covariates
+                  samples: list | None = None, # sample names in column order, needed with covariates or factor
+                  factor: np.ndarray | list | None = None # labels of a second factor crossed with the groups, in column order: each context is then tested for their interaction (with paired, for whether the paired changes differ between its levels)
                   ) -> np.ndarray: # one row per context: group mean square, residual sum of squares, residual df, group df, weight
     "The terms of an F test per context of a parent, each part against the rest of the parent. A sample's closure and scale cancel in log2(part / rest), so these tests need no reference frame and no scale uncertainty; two parts are one context. The weight is the part's label-blind share of the parent, or the rest's if smaller, so a rare part counts for little. A context without two measured samples in two groups keeps its weight, with NaN terms"
     m = np.nan_to_num(parts)
@@ -1431,13 +1582,22 @@ def context_terms(parts: np.ndarray, # a parent's parts x samples, NaN where a p
     L = np.log2(np.where(m > 1e-6, m, np.nan)) - np.log2(np.where(rest > 1e-6, rest, np.nan))
     out = np.full((len(L), 5), np.nan)
     out[:, 4] = np.maximum(np.minimum(m.mean(axis = 1), rest.mean(axis = 1)) / total.mean(), 1e-3)
+    garr = np.asarray(groups)
+    if factor is not None and paired:  # the change of each pair, compared between the levels of the factor as groups of changes
+        farr, first = np.asarray(factor), np.unique(garr)[0]
+        L = np.hstack([L[:, (garr != first) & (farr == f)] - L[:, (garr == first) & (farr == f)] for f in np.unique(farr)])
+        garr, paired, factor = np.repeat(np.unique(farr), [((garr == first) & (farr == f)).sum() for f in np.unique(farr)]), False, None
+    elif factor is not None:  # the interaction given both main effects and the covariates; a context the model cannot fit keeps NaN terms
+        _, ssr, dfc, ssb, _, _ = _covariate_fit(L, garr, covariates, samples, factor = factor)
+        keep, h = np.isfinite(ssr), (len(np.unique(garr)) - 1) * (len(np.unique(factor)) - 1)
+        out[keep, :4] = np.column_stack([ssb[keep] / h, ssr[keep], dfc[keep], np.full(keep.sum(), h)])
+        return out
     if paired:
         D = L[:, L.shape[1] // 2:] - L[:, :L.shape[1] // 2]
         keep = np.isfinite(D).sum(axis = 1) >= 2
         D, n = D[keep], np.isfinite(D[keep]).sum(axis = 1)
         out[keep, :4] = np.column_stack([n * np.nanmean(D, axis = 1) ** 2, np.nanvar(D, axis = 1, ddof = 1) * (n - 1), n - 1, np.ones(len(n))])
         return out
-    garr = np.asarray(groups)
     levels = np.unique(garr)
     ng = np.stack([np.isfinite(L[:, garr == g]).sum(axis = 1) for g in levels], axis = 1)
     keep = (ng >= 2).sum(axis = 1) >= 2
@@ -1457,10 +1617,12 @@ def context_terms(parts: np.ndarray, # a parent's parts x samples, NaN where a p
 def _covariate_fit(X: np.ndarray, # features x samples, NaN where a cell was never measured
                    groups: np.ndarray | list, # group label of each sample, in column order
                    covariates: pd.DataFrame | pd.Series | dict, # per-sample nuisance variables indexed by sample name (a dict maps sample name to the value of one covariate)
-                   samples: list # sample names in column order
-                   ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]: # (adjusted values, residual SS, residual df, group SS given the covariates, variance factor of group 2 - group 1, covariate columns)
-    "Fits every feature as group means plus covariates (y = G.beta + Z.gamma) and returns the values with the covariate part removed, so group means of the adjusted values are the adjusted group effects, together with what a t or F test of the groups needs"
-    cov = covariates.copy() if isinstance(covariates, pd.DataFrame) else pd.Series(covariates).to_frame()
+                   samples: list, # sample names in column order
+                   factor: np.ndarray | list | None = None, # labels of a second factor crossed with the groups, in column order: the model is then one mean per cell of the two, and the group SS their interaction given both main effects
+                   contrast: np.ndarray | list | None = None # hypotheses about the cell means, one row each, over the cells in sorted order (groups, and with factor its levels within each group): the group SS is then theirs, and with one row the variance factor its own
+                   ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]: # (adjusted values, residual SS, residual df, group SS given the covariates, variance factor of group 2 - group 1, of the interaction contrast of a 2 x 2 design or of a single contrast, covariate columns)
+    "Fits every feature as group means plus covariates (y = G.beta + Z.gamma) and returns the values with the covariate part removed, so group means of the adjusted values are the adjusted group effects, together with what a t or F test of the groups, or of any contrasts of the cell means, needs"
+    cov = pd.DataFrame(index = list(samples)) if covariates is None else covariates.copy() if isinstance(covariates, pd.DataFrame) else pd.Series(covariates).to_frame()
     if cov.index.duplicated().any():
         raise ValueError(f"covariates lists samples more than once ({cov.index[cov.index.duplicated()].unique().tolist()[:5]}); give one value per sample.")
     missing = [s for s in samples if s not in cov.index]
@@ -1483,6 +1645,15 @@ def _covariate_fit(X: np.ndarray, # features x samples, NaN where a cell was nev
     levels, codes = np.unique(np.asarray(groups), return_inverse = True)
     G = (codes[:, None] == np.arange(len(levels))).astype(float)
     full, reduced = np.hstack([G, Z]), np.hstack([np.ones((len(codes), 1)), Z])
+    if factor is not None:  # one mean per cell against the additive model of groups and factor, whose difference is the interaction
+        fcodes = np.unique(np.asarray(factor), return_inverse = True)[1]
+        cells, ccodes = np.unique(codes * (fcodes.max() + 1) + fcodes, return_inverse = True)
+        reduced = np.hstack([reduced[:, :1], G[:, 1:], (fcodes[:, None] == np.arange(1, fcodes.max() + 1)).astype(float), Z])
+        G = (ccodes[:, None] == np.arange(len(cells))).astype(float)
+        full = np.hstack([G, Z])
+    C = None if contrast is None else np.atleast_2d(np.asarray(contrast, dtype = float))
+    if C is not None and (C.shape[1] != G.shape[1] or np.linalg.matrix_rank(C) < len(C)):
+        raise ValueError(f"contrast needs one column per cell ({G.shape[1]}: the groups, and with factor its levels within each group, in sorted order) and rows that are linearly independent.")
     if np.linalg.matrix_rank(full) < full.shape[1]:
         raise ValueError("The covariates are confounded with the groups or with each other (a covariate is constant within each group, repeats the grouping, or repeats another covariate), so their effects cannot be told apart.")
     n, p = X.shape[0], Z.shape[1]
@@ -1493,17 +1664,24 @@ def _covariate_fit(X: np.ndarray, # features x samples, NaN where a cell was nev
         if not len(rows):
             continue
         Xf, Xr, Y = full[cols], reduced[cols], X[np.ix_(rows, np.flatnonzero(cols))].T
-        if not Xf[:, :len(levels)].any(axis = 0).all() or Xf.shape[0] <= Xf.shape[1] or np.linalg.matrix_rank(Xf) < Xf.shape[1]:
+        if not Xf[:, :G.shape[1]].any(axis = 0).all() or Xf.shape[0] <= Xf.shape[1] or np.linalg.matrix_rank(Xf) < Xf.shape[1]:
             continue  # a group without measured samples, too few samples for the model, or the covariates confounded with the groups among them
-        bf, br = np.linalg.lstsq(Xf, Y, rcond = None)[0], np.linalg.lstsq(Xr, Y, rcond = None)[0]
+        bf = np.linalg.lstsq(Xf, Y, rcond = None)[0]
         res = Y - Xf @ bf
         ssr[rows] = (res ** 2).sum(axis = 0)
-        ssb[rows] = ((Y - Xr @ br) ** 2).sum(axis = 0) - ssr[rows]
         dfr[rows] = Xf.shape[0] - Xf.shape[1]
         adj[np.ix_(rows, np.flatnonzero(cols))] = (Y - Z[cols] @ bf[Xf.shape[1] - p:]).T
-        if len(levels) == 2:
+        if C is not None:  # the Wald form of the contrasts' sum of squares, (C.b)' (C V C')^-1 C.b, with V the cell means' part of (X'X)^-1
+            W, est = C @ np.linalg.inv(Xf.T @ Xf)[:G.shape[1], :G.shape[1]] @ C.T, C @ bf[:G.shape[1]]
+            ssb[rows], cvar[rows] = (est * np.linalg.solve(W, est)).sum(axis = 0), W[0, 0] if len(C) == 1 else np.nan
+            continue
+        ssb[rows] = ((Y - Xr @ np.linalg.lstsq(Xr, Y, rcond = None)[0]) ** 2).sum(axis = 0) - ssr[rows]
+        if len(levels) == 2 and factor is None:
             V = np.linalg.inv(Xf.T @ Xf)
             cvar[rows] = V[0, 0] + V[1, 1] - 2 * V[0, 1]
+        elif len(levels) == 2 and G.shape[1] == 4:  # the interaction contrast of a 2 x 2 design: the cells in the order (1, 1), (1, 2), (2, 1), (2, 2) of group and factor
+            c = np.array([1.0, -1.0, -1.0, 1.0])
+            cvar[rows] = c @ np.linalg.inv(Xf.T @ Xf)[:4, :4] @ c
     return adj, ssr, dfr, ssb, cvar, p
 
 
@@ -1562,7 +1740,8 @@ def omega_squared(row: pd.Series | np.ndarray | pd.DataFrame, # values for one f
     ss_between = (((group_means - grand_mean[:, None]) ** 2) * ns).sum(1)
     ss_total = np.nansum((X - grand_mean[:, None]) ** 2, axis = 1)
     mse_resid = (ss_total - ss_between) / (n_tot - len(ug))
-    out = (ss_between - (len(ug) - 1) * mse_resid) / (ss_total + mse_resid)
+    denom = ss_total + mse_resid
+    out = np.divide(ss_between - (len(ug) - 1) * mse_resid, denom, out = np.where(np.isnan(denom), np.nan, 0.0), where = denom > 0)  # a feature without any variance, such as a glycosite's ALR reference glycoform, has no effect (it was 0 / 0, or noise when rounding left it some)
     return pd.Series(out, index = row.index) if isinstance(row, pd.DataFrame) else (out if np.ndim(row) > 1 else out[0])
 
 

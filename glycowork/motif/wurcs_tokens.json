@@ -258,7 +258,7 @@
     "a2122h-1x_1-?_2*NCC/3=O": "GlcNAc",
     "a4344h-1x_1-5_2*NCC/3=O": "GlcNAc",
     "a4344h-1x_1-?_2*NCC/3=O": "GlcNAc",
-    "h2122h_1-5_2*NCC/3=O": "GlcNAc-ol",
+    "h2122h_1-5_2*NCC/3=O": "1,5-Anhydro-GlcNAc-ol",
     "h2122h_2*NCC/3=O": "GlcNAc-ol",
     "A2122x_2*NCC/3=O": "GlcNAc-onic",
     "a1211h-1x_1-5_2*NCC/3=O": "L-GlcNAc",
