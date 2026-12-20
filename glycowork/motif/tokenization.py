@@ -835,7 +835,7 @@ def glycan_to_mass(glycan: str | dict[str, int], # Glycan in IUPAC-condensed for
         if sample_prep != 'underivatized' and (n_ins := len(re.findall(r'(?:^|(?<=[\[\])]))Ins', glycan))):  # inositol has no ring oxygen, so it carries one OH more than the hexose its composition counts
             mass += n_ins * calculate_adduct_mass(_DERIV_CAP[sample_prep], mass_value = mass_value)
         # the composition takes every phosphate and methyl to sit on a hydroxyl that peracetylation would otherwise acetylate, which a pyrophosphate (Glc1PP), a phosphodiester between residues (Man1P(a1-6)Man, GlcNAc(b1-6)Man6P), a methyl ester (GlcA6Me, Neu1Me5Ac) or an N-methylamine (GlcN2Me) does not, so those are weighed from the molecule below
-        if sample_prep != 'peracetylated' or {'P', 'Me'}.isdisjoint(comp):
+        if (sample_prep == 'underivatized' or '-H2O' not in comp) and (sample_prep != 'peracetylated' or {'P', 'Me'}.isdisjoint(comp)):  # a dehydration takes away hydroxyls that the composition still caps, so a derivatized one is weighed from its molecule
             return mass
     # residues no composition expresses (Kdo, heptoses, furanoses, QuiNAc, ...) are weighed atom by atom from the glycan's molecule
     try:
@@ -850,7 +850,7 @@ def glycan_to_mass(glycan: str | dict[str, int], # Glycan in IUPAC-condensed for
     modification = None if glycan.endswith('-ol') and modification in ('reduced', 'reduced_D') else modification  # the molecule of an alditol is reduced already
     weighed = deuterium + calculate_adduct_mass(''.join(f'{el}{n}' for el, n in formula.items()), mass_value = mass_value) + (caps * calculate_adduct_mass(cap, mass_value = mass_value) if cap else 0) + composition_to_mass(
         {}, mass_value = mass_value, sample_prep = sample_prep, adduct = adduct, modification = modification, peptide = peptide) - composition_to_mass({}, mass_value = mass_value, sample_prep = sample_prep)
-    return mass if comp and abs(weighed - mass) < 21 else weighed  # where both count the same acetyls (42 Da each), the composition's mass stands
+    return mass if comp and '-H2O' not in comp and abs(weighed - mass) < 21 else weighed  # where both count the same acetyls (42 Da each), the composition's mass stands
 
 
 @rescue_glycans
@@ -940,7 +940,7 @@ def get_formula(glycan: str | dict[str, int], # Glycan in any nomenclature canon
                 add(elements, get_formula(comp, sample_prep = sample_prep), -inner)
             if cap:
                 add(elements, cap, len(re.findall(r'(?:^|(?<=[\[\])]))Ins', glycan)))
-        if not comp or (sample_prep == 'peracetylated' and not {'P', 'Me'}.isdisjoint(comp)):
+        if not comp or (sample_prep == 'peracetylated' and not {'P', 'Me'}.isdisjoint(comp)) or (cap and '-H2O' in comp):
             try:
                 atoms, caps = _molecule_formula(glycan, sample_prep = sample_prep)
             except ValueError:
@@ -956,7 +956,7 @@ def get_formula(glycan: str | dict[str, int], # Glycan in any nomenclature canon
                 if glycan.endswith('-ol') and modification == 'reduced_D':  # with NaBD4 the alditol carries one D in place of an H
                     add(weighed, 'D')
                     add(weighed, '-H')
-                if not comp or abs(sum((weighed[el] - elements[el]) * calculate_adduct_mass(el) for el in weighed.keys() | elements.keys())) >= 21:  # where both count the same acetyls, the composition stands, as in glycan_to_mass
+                if not comp or (cap and '-H2O' in comp) or abs(sum((weighed[el] - elements[el]) * calculate_adduct_mass(el) for el in weighed.keys() | elements.keys())) >= 21:  # where both count the same acetyls, the composition stands, as in glycan_to_mass
                     elements = weighed
     if any(v < 0 for v in elements.values()):
         raise ValueError(f"The adduct or peptide deltas remove atoms the molecule does not have: {dict(elements)}.")

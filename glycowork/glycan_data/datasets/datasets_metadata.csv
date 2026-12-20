@@ -5,7 +5,7 @@ cell_lines_gRNA_GPST000463,,,GlycoPOST,GPST000463,Homo sapiens,,cell line,,O,neg
 celllines_colorectal_GSL_PMID35489554,PMID:35489554,10.1016/j.mcpro.2022.100239,GlycoPOST,GPST000239,Homo sapiens,colorectal,cell line,colorectal carcinoma,lipid,negative,reduced,PGC-LC
 celllines_colorectal_O_PMID32236654,PMID:32236654,10.1007/s00018-020-03504-z,GlycoPOST,GPST000035,Homo sapiens,colorectal,cell line,colorectal carcinoma,O,negative,reduced,PGC-LC
 fish_gill_infection_O_PMID41435595,PMID:41435595,10.1016/j.fsi.2025.111087,GlycoPOST,GPST000506,Sparus aurata,gill,primary tissue,,O,negative,reduced,PGC-LC
-fish_intestine_infection_O_10_2139ssrn_7005880,,10.2139/ssrn.7005880,GlycoPOST,GPST000619,Sparus aurata,intestine,primary tissue,,O,negative,reduced,PGC-LC
+fish_intestine_infection_O_10_2139ssrn_7005880,PMID:42810465,10.1016/j.fsi.2026.111741,GlycoPOST,GPST000619,Sparus aurata,intestine,primary tissue,,O,negative,reduced,PGC-LC
 mouse_brain_GSL_PMID38343116,PMID:38343116,10.1021/acs.analchem.3c04928,PRIDE,PXD046012,Mus musculus,brain,primary tissue,,lipid,negative,reduced,PGC-LC
 human_brain_GSL_PMID40207879,PMID:40207879,10.1093/glycob/cwaf022,GlycoPOST,GPST000446,Homo sapiens,brain,primary tissue,,lipid,positive,none,RP-LC
 mouse_brain_N_PMID38343116,PMID:38343116,10.1021/acs.analchem.3c04928,PRIDE,PXD046012,Mus musculus,brain,primary tissue,,N,negative,reduced,PGC-LC

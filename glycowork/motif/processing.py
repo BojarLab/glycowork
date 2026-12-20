@@ -2676,6 +2676,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     glycan = re.sub(r'\(\((?=[abx?]?[12][-/])', '(',
                     glycan)  # accidental doubled parenthesis; only a linkage is ever wrapped twice, a nested branch such as ((3S)Gal is not
     glycan = re.sub(r'(\([abx?]?[12][-/][^()]*\))\)', r'\1', glycan)
+    glycan = re.sub(r'\([abx?]?[12]-[\d?/]*\)', lambda m: re.sub(r'(?<=-)/+|/+(?=\))', '', m.group()), glycan)  # a stray slash before or after a linkage's positions, (?1-3/4/), stayed in place and turned a floating {Gal(?1-3/4/)} into a residue 'Gal?1-3/4/'
     glycan = multireplace(glycan, COMMON_ENANTIOMER)
     if 'Pyr' in glycan:
         glycan = re.sub(r'(?:[abx?][DLRSX?]-?)?Pyr\??\((\d+)-(\d+):\1-(\d+)\)((?:[abx?][DLX?]-?)?)([A-Z][A-Za-z]*)',

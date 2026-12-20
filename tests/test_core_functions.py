@@ -350,6 +350,8 @@ def test_canonicalize_iupac():
         wurcs_to_iupac("WURCS=2.0/1,1,0/[uU122h]/1/")
     # Test basic cleanup
     assert canonicalize_iupac("Galb4GlcNAc") == "Gal(b1-4)GlcNAc"
+    assert canonicalize_iupac("{Gal(?1-3/4/)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc") == "{Gal(?1-3/4)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"  # a stray slash ending a linkage, not a residue 'Gal?1-3/4/'
+    assert canonicalize_iupac("Gal(b1-/3/4)GlcNAc") == "Gal(b1-3/4)GlcNAc"
     assert canonicalize_iupac("'Galb4GlcNAc'") == "Gal(b1-4)GlcNAc"
     assert canonicalize_iupac("Neu5Ac(α2‐3)Gal(β1‐4)[Fuc(α1‐3)]GlcNAc") == "Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc"  # U+2010 hyphen from PDF copy-paste
     assert canonicalize_iupac("Galβ1‑4GlcNAcβ1−3Galβ1—4Glc") == "Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)Glc"  # non-breaking hyphen, minus sign, em dash
@@ -1712,6 +1714,12 @@ def test_glycan_to_mass():
     assert abs(glycan_to_mass("Kdo(a2-4)Kdo", sample_prep = 'peracetylated') - 794.2117) < 0.001
     with pytest.raises(ValueError, match = 'No valid composition'):  # neither a composition nor a defined structure, so there is no mass to report
         glycan_to_mass("Kdo(a2-?)Monosaccharide")
+    # a dehydration removes hydroxyls derivatization would cap: 3,6-anhydro-Gal keeps two of its four (6 caps on Gal-AnGal), a 4,5-unsaturated uronic acid two OH and its carboxyl
+    assert abs(glycan_to_mass("Gal(b1-4)3,6-Anhydro-Gal", sample_prep = 'permethylated') - 408.1996) < 0.001
+    assert get_formula("Gal(b1-4)3,6-Anhydro-Gal", sample_prep = 'permethylated') == 'C18H32O10'
+    assert abs(glycan_to_mass("Gal(b1-4)3,6-Anhydro-Gal", sample_prep = 'peracetylated') - 576.1690) < 0.001
+    assert abs(glycan_to_mass("D-4dThrHexA4en(b1-3)GalNAc", sample_prep = 'permethylated') - 477.2210) < 0.001
+    assert abs(glycan_to_mass("Gal(a1-3)2,5-Anhydro-D-Alt-ol", sample_prep = 'permethylated') - 424.2309) < 0.001
     # an alditol is reduced already: lactitol is C12H24O11, 344.1319, and permethylated it carries 9 methyls
     assert abs(glycan_to_mass("Gal(b1-4)Glc-ol") - 344.1319) < 0.001
     assert glycan_to_mass("Gal(b1-4)Glc-ol") == glycan_to_mass("Gal(b1-4)Glc", modification = 'reduced') == glycan_to_mass("Gal(b1-4)Glc-ol", modification = 'reduced')
