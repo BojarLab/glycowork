@@ -15,7 +15,7 @@
 - `map_to_basic` maps allose, altrose, gulose, idose and talose and their derivatives to their mass class (141887d)
 - `map_to_basic` maps D-/L-prefixed residues (`D-Rha`) to their class (141887d)
 - `glycan_to_composition` reads residues outside `lib` whose substituents it counts (`GalNAc3S4S6S`) and anhydro residues (141887d)
-- `glycan_to_mass` and `get_formula` no longer cap the hydroxyls an anhydro bridge or unsaturated uronic acid removed when permethylated or peracetylated (`Gal(b1-4)3,6-Anhydro-Gal`) ()
+- `glycan_to_mass` and `get_formula` no longer cap the hydroxyls an anhydro bridge or unsaturated uronic acid removed when permethylated or peracetylated (`Gal(b1-4)3,6-Anhydro-Gal`) (bde4b05)
 
 #### processing
 ##### Added ✨
@@ -35,7 +35,7 @@
 - `wurcs_to_iupac`, and with it `canonicalize_iupac`, numbers L-arabinitol (`Ara-ol`, WURCS `h221h`) from C1 again, so its linkage and substituent positions are no longer mirrored: `glycan_to_wurcs` writes it from C5, as WURCS does, and `Man(b1-5)Ara-ol` came back as `Man(b1-1)Ara-ol`; `glytoucan_to_glycan` returns G49912TC as `Rha(a1-2)Ara-ol` (df_glycan's G15645HT), where it gave `Rha(a1-4)Ara-ol` (1172c85)
 - `get_class` now correctly N-glycans whose reducing-end GlcNAc carries a branch other than a plain `Fuc(a1-6)` or `Fuc(a1-3)`, such as core fucose of unknown position (`GlcNAc(b1-4)[Fuc(a1-3/6)]GlcNAc`) or the galactosylated core fucose of invertebrates; `enforce_class` no longer admits them as O, free, or lipid (2634df3)
 - Class wildcards (`Hex`, `HexN`, `HexOP`, `HexNAc-ol`) also match D-/L-prefixed, modified and alditol members (`L-Gal`, `Man6P`, `GlcNAc-ol`) (141887d)
-- `canonicalize_iupac` drops a stray slash before or after a linkage's positions (`Gal(?1-3/4/)`), which turned a floating residue into one named `Gal?1-3/4/` ()
+- `canonicalize_iupac` drops a stray slash before or after a linkage's positions (`Gal(?1-3/4/)`), which turned a floating residue into one named `Gal?1-3/4/` (bde4b05)
 
 ##### Deprecated ⚠️
 
@@ -52,8 +52,8 @@
 ### glycan_data
 #### loader
 ##### Fixed 🐛
-- `df_glycan` gives `K562_cell_line` its Cellosaurus ID, CVCL_0004, where it had DUTKO-1's (CVCL_6217) ()
-- `fish_intestine_infection_O_10_2139ssrn_7005880` cites its published paper (PMID 42810465) instead of the preprint ()
+- `df_glycan` gives `K562_cell_line` its Cellosaurus ID, CVCL_0004, where it had DUTKO-1's (CVCL_6217) (bde4b05)
+- `fish_intestine_infection_O_10_2139ssrn_7005880` cites its published paper (PMID 42810465) instead of the preprint (bde4b05)
 
 #### stats
 ##### Added ✨
