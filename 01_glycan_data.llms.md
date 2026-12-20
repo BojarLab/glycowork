@@ -360,7 +360,7 @@ hidden = masked.isna().values & (df.values > 0)
 print(np.corrcoef(np.log2(df.values[hidden]), np.log2(imputed.values[hidden]))[0, 1])  # 0.92
 ```
 
-    0.9218374233398697
+    0.9200798637354263
 
 ------------------------------------------------------------------------
 

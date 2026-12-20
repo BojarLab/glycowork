@@ -347,10 +347,11 @@ def get_differential_expression(
     random_state:int | np.random.Generator | None=None, # optional random state for reproducibility
     top_explained:int | None=5, # How many contexts to name in 'Explained by', those whose share of the parent moved most; None names all of them
     covariates:pd.DataFrame | pd.Series | dict | None=None, # per-sample nuisance variables indexed by sample name (e.g., secretor status, sex, age, batch; a dict maps samples to one covariate); each feature is fit as group plus covariates and the group effect is tested within them
-)->GlycoDataFrame: # DataFrame with log2FC, p-values, FDR-corrected p-values, and Cohen's d/Mahalanobis distance effect sizes (Cohen's h of the detection rates for features absent from a whole group); with motifs or glycoproteomics, every parent also gets its decomposition: 'Explained by' (its contexts, i.e., the children covering each part of it and 'own' for the part none covers, with their change in share of the parent in percentage points), 'Redistribution p-val' and 'Residual p-val' (FDR-corrected), 'Residual effect size', 'Own share' (the mean share of the parent that no child covers; 0 means purely inherited, with no residual test), and 'Share shift' (the largest change in share of any context, in percentage points)
+    interaction:tuple[list[str | int], list[str | int]] | None=None, # a second pair of groups, (group3, group4): tests whether the change from group1 to group2 differs from the change from group3 to group4 (their interaction, e.g., a drug's effect without and with a second drug, or a knockout's in two backgrounds), instead of the change itself; with paired, group3 and group4 are paired like group1 and group2
+)->GlycoDataFrame: # DataFrame with log2FC (with interaction, the difference in differences, (group4 - group3) - (group2 - group1)), p-values, FDR-corrected p-values, and Cohen's d/Mahalanobis distance effect sizes (Cohen's h of the detection rates for features absent from a whole group); with motifs or glycoproteomics, every parent also gets its decomposition: 'Explained by' (its contexts, i.e., the children covering each part of it and 'own' for the part none covers, with their change in share of the parent in percentage points), 'Redistribution p-val' and 'Residual p-val' (FDR-corrected), 'Residual effect size', 'Own share' (the mean share of the parent that no child covers; 0 means purely inherited, with no residual test), and 'Share shift' (the largest change in share of any context, in percentage points)
 ```
 
-*Performs differential expression analysis using a moderated t-test (Welch’s or the paired t-test with moderate_variance = False, Hotelling’s T2 for sets, or a linear model with covariates) with multiple testing correction on glycomics abundance data*
+*Performs differential expression analysis using a moderated t-test (Welch’s or the paired t-test with moderate_variance = False, Hotelling’s T2 for sets, or a linear model with covariates or an interaction) with multiple testing correction on glycomics abundance data*
 
 ``` python
 test_df = glycomics_data_loader.human_skin_O_PMC5871710_BCC
@@ -554,10 +555,11 @@ def get_glycanova(
     random_state:int | np.random.Generator | None=None, # optional random state for reproducibility
     top_explained:int | None=5, # How many contexts to name in 'Explained by', those whose share of the parent moved most; None names all of them
     covariates:pd.DataFrame | pd.Series | dict | None=None, # per-sample nuisance variables indexed by sample name (e.g., secretor status, sex, age, batch); the groups are tested by ANCOVA, post-hoc tests on covariate-adjusted values
-)->tuple[GlycoDataFrame, dict[str, pd.DataFrame]]: # (ANOVA results with F-stats and omega-squared effect sizes (Cramer's V for features absent from a whole group), and the decomposition of every parent as in get_differential_expression, with each context's share change as the spread of its group means; post-hoc results)
+    interaction:list[Any] | None=None, # labels of a second factor per sample, crossed with groups (e.g., treatment, with timepoints as groups): tests whether the differences between the groups depend on it (the groups-by-factor interaction, given both main effects) instead of the groups themselves; post-hoc tests are then the difference in differences of every two groups between every two factor levels
+)->tuple[GlycoDataFrame, dict[str, pd.DataFrame]]: # (ANOVA results with F-stats and omega-squared effect sizes (Cramer's V for features absent from a whole group; with interaction, partial omega squared, and for absent features the largest difference in differences of Cohen's h), and the decomposition of every parent as in get_differential_expression, with each context's share change as the spread of its group means (with interaction, its largest difference in differences); post-hoc results)
 ```
 
-*Performs one-way ANOVA with omega-squared effect size calculation and optional Tukey’s HSD post-hoc testing on glycomics data across multiple groups*
+*Performs one-way ANOVA (or the test of a two-way interaction) with omega-squared effect size calculation and optional Tukey’s HSD post-hoc testing on glycomics data across multiple groups*
 
 ``` python
 test_df2 = glycomics_data_loader.HIV_gagtransfection_O_PMID35112714
@@ -1665,7 +1667,7 @@ def get_possible_topologies(
     glycan:str | GlycanGraph | nx.DiGraph, # Glycan with floating substituent
     exhaustive:bool=False, # Whether to allow additions at internal positions
     allowed_disaccharides:set[str] | None=None, # Permitted disaccharides when creating possible glycans
-    modification_map:dict[str, set[str]]={'6S': {'Gal', 'GlcNAc'}, '3S': {'Gal'}, '4S': {'GalNAc'}, 'OS': {'GalNAc', 'Gal', 'GlcNAc'}}, # Maps modifications to valid attachments
+    modification_map:dict[str, set[str]]={'6S': {'Gal', 'GlcNAc'}, '3S': {'Gal'}, '4S': {'GalNAc'}, 'OS': {'GlcNAc', 'Gal', 'GalNAc'}}, # Maps modifications to valid attachments
     return_graphs:bool=False, # Whether to return glycan graphs (otherwise return converted strings)
 )->list[str | nx.DiGraph]: # List of possible topology strings or graphs
 ```
@@ -2087,6 +2089,42 @@ glycan_to_csdb("Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc")
 
 ------------------------------------------------------------------------
 
+### glycan_to_glycoworkbench
+
+``` python
+def glycan_to_glycoworkbench(
+    glycan:str, # Glycan in IUPAC-condensed format
+)->str: # Glycan in GlycoWorkbench's sequence format (.gws), e.g., freeEnd--??1D-GlcNAc,p--4b1D-Gal,p$MONO,Und,0,0,freeEnd
+```
+
+*Convert glycan from IUPAC-condensed to the sequence format of GlycoWorkbench and GlycanBuilder, in the order of GlycoWorkbench’s own canonical writer, e.g., to annotate spectra or build structure databases in GlycoWorkbench*
+
+``` python
+glycan_to_glycoworkbench("Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc")
+```
+
+    'freeEnd--??1D-GlcNAc,p(--3a1L-Fuc,p)--4b1D-Gal,p--3a2D-NeuAc,p$MONO,Und,0,0,freeEnd'
+
+------------------------------------------------------------------------
+
+### glycan_to_linearcode
+
+``` python
+def glycan_to_linearcode(
+    glycan:str, # Glycan in IUPAC-condensed format
+)->str: # Glycan in LinearCode, e.g., Ab4(Fa3)GNb2Ma3(Ma6)Mb4GNb4GN;
+```
+
+*Convert glycan from IUPAC-condensed to LinearCode, the notation of the CFG glycan database and GlycomeAtlas, with branches in the order of its rules (Banin et al. 2002): the more frequent residue, then the lower position continues the main chain*
+
+``` python
+glycan_to_linearcode("Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc")
+```
+
+    'NNa3Ab4(Fa3)GN;'
+
+------------------------------------------------------------------------
+
 ### csdb_to_iupac
 
 ``` python
@@ -2110,7 +2148,7 @@ csdb_to_iupac("aLFucp(1-3)[Ac(1-5)aXNeup(2-3)bDGalp(1-4),Ac(1-2)]?DGlcpN")
 ``` python
 def get_possible_linkages(
     wildcard:str, # Pattern to match, ? can be wildcard
-    linkage_list:list[str]={'b1-5', 'a2-6', 'a1-4', '?1-3', '?1-6', 'a2-11', 'b2-1', 'a2-?', 'b1-7', 'a1-8', 'b2-7', 'b1-3', 'b2-5', 'b1-9', '?2-3', '?2-8', 'b1-1', 'a2-7', 'a2-3', 'a2-2', 'a1-?', '?1-?', 'b2-2', 'a1-7', 'b2-4', 'a1-5', 'b2-6', 'a1-11', '1-4', 'a1-6', 'a2-1', '?1-2', 'a2-5', '1-6', 'b1-2', '?1-4', 'a1-3', 'b1-4', 'a1-9', 'a2-4', 'b1-8', 'a1-2', 'b1-6', 'a2-9', 'b1-?', 'b2-3', '?2-?', 'a2-8', '?2-6', 'a1-1', 'b2-8'}, # List of linkages to search
+    linkage_list:list[str]={'a2-8', 'a1-9', 'a1-2', '?2-?', 'a1-5', 'b1-1', 'b1-7', '?2-6', '?1-3', 'a2-2', 'b2-4', 'a1-?', 'b1-2', 'b1-8', '1-4', 'a1-1', 'b2-3', 'a1-8', 'a2-1', 'a2-9', 'b1-9', 'a1-11', 'a1-3', '?1-4', '?1-?', '1-6', 'a2-4', 'b1-4', 'b2-6', 'b1-?', 'a1-6', 'a2-?', 'b2-1', '?2-8', 'a2-11', '?1-2', 'b2-5', 'b2-2', '?2-3', 'a1-4', 'b1-5', 'a2-3', 'a2-5', 'a2-6', 'b2-7', 'b1-3', 'a1-7', '?1-6', 'b2-8', 'b1-6', 'a2-7'}, # List of linkages to search
 )->frozenset[str]: # Matching linkages
 ```
 
@@ -2137,7 +2175,7 @@ get_possible_linkages("a1-?")
 
 ``` python
 def get_possible_monosaccharides(
-    wildcard:str, # Monosaccharide type; options: Hex, HexNAc, dHex, Sia, HexA, Pen, HexOS, HexNAcOS
+    wildcard:str, # Monosaccharide type; options: Hex, HexNAc, HexN, dHex, Sia, HexA, Pen, HexOS, HexNAcOS, or one of them with a modification or as an alditol (HexOP, HexNAc-ol)
 )->frozenset[str]: # Matching monosaccharides
 ```
 
@@ -2574,7 +2612,7 @@ def mz_to_composition(
     mz_value:float, # m/z value from mass spec
     max_charge:int=-2, # Signed charge ceiling: sign sets ion mode (negative/positive), magnitude the highest charge state z considered
     mass_value:str='monoisotopic', # Mass type: monoisotopic/average
-    modification:str | None=None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/aminoxyTMT/GirardP/benzyl/glycolate/lactate
+    modification:str | None=None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/RFMS/InstantPC/aminoxyTMT/GirardP/benzyl/glycolate/lactate
     sample_prep:str='underivatized', # Sample preparation method: underivatized/permethylated/deuteropermethylated/peracetylated
     mass_tolerance:float=0.5, # Mass tolerance for matching
     tolerance_unit:str='Da', # Unit of mass_tolerance: "Da" (absolute) or "ppm"
@@ -2692,7 +2730,7 @@ def mz_to_structures(
     sample_prep:str='underivatized', # Sample prep: underivatized/permethylated/deuteropermethylated/peracetylated
     mass_tolerance:float=0.5, # Mass tolerance for matching
     tolerance_unit:str='Da', # Unit of mass_tolerance: "Da" (absolute) or "ppm"
-    modification:str | None=None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/aminoxyTMT/GirardP/benzyl/glycolate/lactate
+    modification:str | None=None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/RFMS/InstantPC/aminoxyTMT/GirardP/benzyl/glycolate/lactate
     df_use:pd.DataFrame | None=None, # Custom glycan database
     filter_out:str | set[str] | None=None, # Monosaccharide(s) to ignore
     deprioritized:str | set[str] | None={'Me', 'HexA', 'PCho'}, # Monosaccharide(s) to use only as fallback if no other composition matches
@@ -2800,7 +2838,7 @@ def glycan_to_mass(
     sample_prep:str='underivatized', # Sample prep: underivatized/permethylated/deuteropermethylated/peracetylated
     stem_libr:dict[str, str] | None=None, # Modified to core monosaccharide mapping
     adduct:str | float | None=None, # Chemical formula of adduct (e.g., "C2H4O2") OR its exact mass in Da
-    modification:str | None=None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/aminoxyTMT/GirardP/benzyl/glycolate/lactate; a glycan ending in an alditol (-ol) is reduced already and takes no label, and one without a free reducing end (-onic, Ins, an anomeric aglycone such as 1Ser, a residue linked through its anomeric carbon such as Glc(a1-2)Fru) takes neither
+    modification:str | None=None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/RFMS/InstantPC/aminoxyTMT/GirardP/benzyl/glycolate/lactate; a glycan ending in an alditol (-ol) is reduced already and takes no label, and one without a free reducing end (-onic, Ins, an anomeric aglycone such as 1Ser, a residue linked through its anomeric carbon such as Glc(a1-2)Fru) takes neither
     peptide:str | None=None, # Peptide carrying the glycan, in one-letter code with optional signed mass or formula deltas, or named modifications (PEPTIDE_MODIFICATIONS), after a residue (e.g., 'EEQYNSTYR', 'NC[+C2H3NO]SK', 'NC[Carbamidomethyl]SK'), to get the glycopeptide mass
     sialic_derivatization:str | tuple[str, str] | None=None, # Sialic acid derivatization of an underivatized or (before it) permethylated sample ('EE', 'EEA', 'ME', 'DMA', 'SALSA', 'GQ', 'GQ-d5', or a pair of SIALIC_PRODUCTS for a2-6 and a2-3/8/9 sialic acids); unless both are the same product, each sialic acid then needs a known linkage class, a2-3/6 or a2-? raises
 )->float: # Theoretical mass
@@ -2824,7 +2862,7 @@ def composition_to_mass(
     mass_value:str='monoisotopic', # Mass type: monoisotopic/average
     sample_prep:str='underivatized', # Sample prep: underivatized/permethylated/deuteropermethylated/peracetylated
     adduct:str | float | None=None, # Chemical formula of adduct (e.g., "C2H4O2") OR its exact mass in Da
-    modification:str | None=None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/aminoxyTMT/GirardP/benzyl/glycolate/lactate
+    modification:str | None=None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/RFMS/InstantPC/aminoxyTMT/GirardP/benzyl/glycolate/lactate
     peptide:str | None=None, # Peptide carrying the glycan(s), in one-letter code with optional signed mass or formula deltas, or named modifications (PEPTIDE_MODIFICATIONS), after a residue (e.g., 'EEQYNSTYR', 'NC[+C2H3NO]SK' or 'NC[Carbamidomethyl]SK' for carbamidomethylation, 'M[+15.9949]NGTK'), to get the glycopeptide mass; several glycans on one peptide are passed as their total composition
     sialic_derivatization:str | tuple[str, str] | None=None, # Sialic acid derivatization of an underivatized or (before it) permethylated sample, a key of SIALIC_DERIVATIZATIONS ('EE', 'EEA', 'ME', 'DMA', 'SALSA', 'GQ', 'GQ-d5') or a pair of SIALIC_PRODUCTS (a2-6, a2-3/8/9); unless both are the same product, every sialic acid then needs its linkage ('H5N4E1L1', {'Neu5Ac_a2-6': 1, 'Neu5Ac_a2-3': 1}), and uronic acids take the a2-6 product; peptide carboxyls are left to peptide's deltas
 )->float: # Theoretical mass
@@ -2870,7 +2908,7 @@ def get_formula(
     sample_prep:str='underivatized', # Sample prep: underivatized/permethylated/deuteropermethylated/peracetylated
     stem_libr:dict[str, str] | None=None, # Modified to core monosaccharide mapping
     adduct:str | None=None, # Chemical formula of a neutral adduct (e.g., "C2H4O2"); a signed formula ("-H2O") removes atoms
-    modification:str | None=None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/aminoxyTMT/GirardP/benzyl/glycolate/lactate; a glycan ending in an alditol (-ol) is reduced already and takes no label, and one without a free reducing end (-onic, Ins, an anomeric aglycone such as 1Ser, a residue linked through its anomeric carbon such as Glc(a1-2)Fru) takes neither
+    modification:str | None=None, # Reducing end modification: reduced/reduced_D/2AA/2AB/procainamide/PA/APTS/RFMS/InstantPC/aminoxyTMT/GirardP/benzyl/glycolate/lactate; a glycan ending in an alditol (-ol) is reduced already and takes no label, and one without a free reducing end (-onic, Ins, an anomeric aglycone such as 1Ser, a residue linked through its anomeric carbon such as Glc(a1-2)Fru) takes neither
     peptide:str | None=None, # Peptide carrying the glycan(s), in one-letter code with optional signed formula deltas, or named modifications (PEPTIDE_MODIFICATIONS) other than isotope-coded tags, after a residue (e.g., 'EEQYNSTYR', 'NC[+C2H3NO]SK', 'NC[Carbamidomethyl]SK'); several glycans on one peptide are passed as their total composition
     sialic_derivatization:str | tuple[str, str] | None=None, # Sialic acid derivatization of an underivatized or (before it) permethylated sample ('EE', 'EEA', 'ME', 'DMA', 'SALSA', 'GQ', 'GQ-d5', or a pair of SIALIC_PRODUCTS for a2-6 and a2-3/8/9 sialic acids); unless both are the same product, every sialic acid then needs its linkage ('H5N4E1L1', 'Neu5Ac(a2-6)...')
 )->str: # Elemental formula in Hill order (C, H, then alphabetical), e.g., 'C62H104N4O46' for H5N4

@@ -16,7 +16,7 @@
 ``` python
 def construct_network(
     glycans:str | list[str] | pandas.DataFrame, # Glycan(s), or an abundance frame (glycans as first column or index, samples as columns)
-    allowed_ptms:str | frozenset[str]=frozenset({'3S', '6S', '1P', '9Ac', '3P', 'OP', 'OS', '6P', 'OAc', '4Ac'}), # Allowed PTM(s)
+    allowed_ptms:str | frozenset[str]=frozenset({'6P', 'OS', '6S', '3P', '9Ac', '1P', 'OP', '4Ac', 'OAc', '3S'}), # Allowed PTM(s)
     edge_type:str='monolink', # Edge label type: monolink/monosaccharide/enzyme
     permitted_roots:str | frozenset[str] | None=None, # Allowed root node(s)
     abundances:list[float]=[], # Glycan abundances in the same order as glycans; default:empty
