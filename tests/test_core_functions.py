@@ -1855,6 +1855,9 @@ def test_glycan_to_composition_furanoses_and_ketoses():
     assert glycan_to_composition("Glc(a1-2)Fru") == glycan_to_composition("Fruf(b2-1)Glc") == {'Hex': 2}
     assert glycan_to_composition("Fruf6Ac(b2-1)Glc") == {'Hex': 2, 'Ac': 1}
     assert structure_to_basic("Araf(a1-5)Araf") == "Pen(?1-?)Pen"
+    # and a dataset mixing structures and compositions counts them in the column of the composition's class
+    for glycan, cls, n in (("Araf(a1-5)Araf", "Pen", 2), ("Fruf(b2-1)Glc", "Hex", 2), ("Ara(a1-5)Ara", "Pen", 2)):
+        assert annotate_dataset([glycan, "Hex3Pen1"], feature_set = ["exhaustive"], condense = False)[cls].iloc[0] == n
     # their modified forms too, as Galf6P is HexOP
     assert [map_to_basic(x) for x in ("Fruf6P", "Fruf6S", "GalfNAc4S", "Fru1Ac")] == ["HexOP", "HexOS", "HexNAcOS", "Fru1Ac"] and map_to_basic("Fruf6P", obfuscate_ptm = False) == "Hex6P"
     # the class wildcard matches them, so a glycan still matches its basic structure, but de_wildcard_glycoletter draws none of them

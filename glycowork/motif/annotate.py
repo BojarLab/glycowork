@@ -10,9 +10,9 @@ from functools import partial, lru_cache
 from weakref import WeakKeyDictionary
 
 from glycowork.glycan_data import loader
-from glycowork.glycan_data.loader import lib, linkages, motif_list, unwrap, Hex, dHex, HexNAc, HexA, Pen, Sia, resolve_motif_name, nx
+from glycowork.glycan_data.loader import lib, linkages, motif_list, unwrap, Sia, resolve_motif_name, nx
 from glycowork.motif.graph import subgraph_isomorphism, generate_graph_features, graph_to_string, compare_glycans, graph_to_string_int, expand_termini_list, build_wildcard_cache, _sl, _has_o, categorical_node_match_wildcard, PTM_REGEX, LINKAGE_LABEL, GlycanGraph, _glycan_graph, _as_graph, _slim, _topologies, _ANY_ORDER
-from glycowork.motif.processing import IUPAC_to_SMILES, get_lib, rescue_glycans, is_composition, canonicalize_composition, split_glycoform_id, GLYCOFORM_ID
+from glycowork.motif.processing import get_possible_monosaccharides, IUPAC_to_SMILES, get_lib, rescue_glycans, is_composition, canonicalize_composition, split_glycoform_id, GLYCOFORM_ID
 from glycowork.motif.regex import get_match, compile_pattern, compile_component
 
 
@@ -855,8 +855,8 @@ def get_k_saccharides(
         lib = get_lib(actual_glycans)
         add_sia = {'Neu5Ac', 'Neu5Gc'}.issubset(lib)
         monos = [i for i in lib if i not in linkages and not LINKAGE_NODE_PATTERN.match(i)]
-        # a class counts its members written with a D-/L- prefix too (D-Rha in dHex)
-        classes = {cls: {m for x in s for m in (x, f'D-{x}', f'L-{x}')} for cls, s in (('Hex', Hex), ('dHex', dHex), ('HexNAc', HexNAc), ('HexA', HexA), ('Pen', Pen))}
+        # a class counts what its wildcard matches: its members, those with a D-/L- prefix (D-Rha in dHex), and their furanoses and ketoses (Araf in Pen, Fru in Hex)
+        classes = {cls: get_possible_monosaccharides(cls) for cls in ('Hex', 'dHex', 'HexNAc', 'HexA', 'Pen')}
         # A composition's mass class counts as the residue it stands for (COMPOSITION_RESIDUES), unless the dataset's structures carry another member of the class
         residues = {cls: r for cls, r in COMPOSITION_RESIDUES.items() if not any(m in classes[cls] - {cls, r} for m in monos)}
         for g, gg in zip(glycans, ggraphs):
