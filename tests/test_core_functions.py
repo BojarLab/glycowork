@@ -1685,6 +1685,11 @@ def test_glycan_to_mass():
     assert abs(glycan_to_mass("Neu1Et5Ac(a2-6)Gal(b1-4)Glc") - glycan_to_mass(sialyl, sialic_derivatization = 'EE')) < 1e-6
     assert abs(glycan_to_mass("Neu1Et5Ac(a2-6)Gal(b1-4)Glc", sample_prep = 'permethylated') - glycan_to_mass(sialyl, sample_prep = 'permethylated') - 14.0157) < 1e-3  # an ethyl ester instead of the methyl ester
     assert get_formula("Neu1Et5Ac(a2-6)Gal(b1-4)Glc") == get_formula(sialyl, sialic_derivatization = 'EE')
+    # serinol's amide is no free carboxyl, with or without its position
+    for amide in ['GlcAGroN(b1-4)Glc', 'GlcA6GroN(b1-4)Glc', 'GalAOAcGroN(b1-3)Glc']:
+        assert glycan_to_mass(amide, sialic_derivatization = 'EE') == glycan_to_mass(amide)
+        assert get_formula(amide, sialic_derivatization = 'EE') == get_formula(amide)
+    assert abs(glycan_to_mass('GlcA(b1-4)Glc', sialic_derivatization = 'EE') - glycan_to_mass('GlcA(b1-4)Glc') - 28.0313) < 1e-3
     with pytest.raises(ValueError, match = 'Cannot map'):  # a misspelled residue keeps its spelling hint
         glycan_to_mass("Gal(b1-4)Glx")
     # amidated before permethylation, every sialic acid ends as a dimethylamide, 13.0316 over its methyl ester; one product for both needs no linkage
@@ -1738,6 +1743,17 @@ def test_glycan_to_mass():
         get_formula('Man6P(a1-?)Hexx', sample_prep = 'peracetylated')
     # permethylation turns phosphoethanolamine into phosphocholine
     assert glycan_to_mass("Glc6PEtN", sample_prep = 'permethylated') == glycan_to_mass("Glc6PCho", sample_prep = 'permethylated')
+    # and a free amine into a trimethylammonium, weighed as that cation minus H: Gal(b1-4)GlcN takes 10 methyls (4 on Gal, 3 on GlcN's OH, 3 on its N), GlcN 7, the glycyl amine of GlcNGly 3 of its 8;
+    # an N-sulfate (GlcNS) leaves one N-H (5 methyls), while GlcN6S keeps a free amine (6); peracetylation acetylates the amine once (8 acetyls on Gal(b1-4)GlcN)
+    assert get_formula("Gal(b1-4)GlcN", sample_prep = 'permethylated') == get_formula({'Hex': 1, 'HexN': 1}, sample_prep = 'permethylated') == 'C22H43NO10'
+    assert abs(glycan_to_mass("Gal(b1-4)GlcN", sample_prep = 'permethylated') - calculate_adduct_mass('C22H43NO10')) < 1e-5
+    assert abs(composition_to_mass({'Hex': 1, 'HexN': 1}, sample_prep = 'permethylated') - calculate_adduct_mass('C22H43NO10')) < 1e-5
+    assert get_formula("GlcN", sample_prep = 'permethylated') == 'C13H27NO5' and get_formula("GlcNGly", sample_prep = 'permethylated') == 'C16H32N2O6'
+    assert get_formula("GlcNS", sample_prep = 'permethylated') == get_formula({'HexN': 1, 'S': 1}, sample_prep = 'permethylated') == 'C11H23NO8S'
+    assert get_formula("GlcN6S", sample_prep = 'permethylated') == 'C12H25NO8S'
+    assert abs(glycan_to_mass("GlcN6S", sample_prep = 'permethylated') - calculate_adduct_mass('C12H25NO8S')) < 1e-5
+    assert get_formula("Gal(b1-4)GlcN", sample_prep = 'peracetylated') == 'C28H39NO18' and get_formula("Gal(b1-4)GlcN") == 'C12H23NO10'
+    assert round((glycan_to_mass("GlcN", sample_prep = 'deuteropermethylated') - glycan_to_mass("GlcN", sample_prep = 'permethylated')) / calculate_adduct_mass('D3-H3')) == 7
     # a composition, as a dict or in any string format canonicalize_composition reads, is weighed by composition_to_mass
     assert glycan_to_mass({'Hex': 5, 'HexNAc': 4}) == glycan_to_mass('H5N4') == glycan_to_mass('HexNAc(4)Hex(5)') == composition_to_mass('H5N4')
     assert glycan_to_mass('H5N4F1', sample_prep = 'permethylated', modification = 'reduced') == composition_to_mass('H5N4F1', sample_prep = 'permethylated', modification = 'reduced')
@@ -2647,6 +2663,33 @@ def test_ethanolamine_substituent():
     for glycan in ['Man1EtN', 'Man2PEtN(b1-2)Man(b1-2)Man1EtN']:  # a df_glycan glycan
         assert wurcs_to_iupac(glycan_to_wurcs(glycan)) == glycan
     assert glycan_to_smiles('Man6PEtN') == 'OC1O[C@H](COP(=O)(O)OCCN)[C@@H](O)[C@H](O)[C@@H]1O'  # phosphoethanolamine stays as it was
+    # on a uronic acid's carboxyl, EtN is the N-(2-hydroxyethyl)amide: GlcA6EtN(b1-4)Glc is C14H25NO12, with 9 methyls (the amide's N-H and the hydroxyethyl's OH among them) or 8 acetyls (the amide's N-H spared)
+    assert glycan_to_smiles('GlcA6EtN') == 'OC1O[C@H](C(=O)NCCO)[C@@H](O)[C@H](O)[C@H]1O'
+    assert get_formula('GlcA6EtN(b1-4)Glc') == 'C14H25NO12' and abs(glycan_to_mass('GlcA6EtN(b1-4)Glc') - calculate_adduct_mass('C14H25NO12')) < 1e-5
+    assert get_formula('GlcA6EtN(b1-4)Glc', sample_prep = 'permethylated') == 'C23H43NO12' and get_formula('GlcA6EtN(b1-4)Glc', sample_prep = 'peracetylated') == 'C30H41NO20'
+    assert abs(glycan_to_mass('GlcA6EtN(b1-4)Glc', sample_prep = 'permethylated') - calculate_adduct_mass('C23H43NO12')) < 1e-5
+    assert abs(glycan_to_mass('Ribf(b1-5)GalfNAc(b1-4)GlcA6EtN(a1-2)Ribf') - calculate_adduct_mass('C26H44N2O20')) < 1e-5  # a df_glycan glycan
+    assert glycan_to_wurcs('GlcA6EtN(b1-4)Glc') == 'WURCS=2.0/2,2,1/[a2122h-1x_1-5][a2122A-1b_1-5_6*NCCO]/1-2/a4-b1'  # the amide in WURCS too, not the ester 6*OCCN
+    for glycan in ['GlcA6EtN(b1-4)Glc', 'Ribf(b1-5)GalfNAc(b1-4)GlcA6EtN(a1-2)Ribf']:
+        assert smiles_to_iupac(glycan_to_smiles(glycan), strict = True) == glycan and wurcs_to_iupac(glycan_to_wurcs(glycan)) == glycan
+
+
+def test_serinol_amide():
+    # GroN on a uronic acid's carboxyl is its amide of serinol (2-amino-2-deoxyglycerol), as in the C. jejuni HS:2 capsule (GlcA6GroN), also written without its position (GalAGroN), not a uronamide with a glyceryl ether
+    assert glycan_to_smiles('GlcA6GroN') == glycan_to_smiles('GlcAGroN') == 'OC1O[C@H](C(=O)NC(CO)CO)[C@@H](O)[C@H](O)[C@H]1O'
+    # GlcA6GroN(b1-4)Glc is C15H27NO13, with 10 methyls (the amide's N-H and serinol's two OH among them) or 9 acetyls (the amide's N-H spared)
+    assert get_formula('GlcA6GroN(b1-4)Glc') == 'C15H27NO13' and abs(glycan_to_mass('GlcA6GroN(b1-4)Glc') - calculate_adduct_mass('C15H27NO13')) < 1e-5
+    assert get_formula('GlcA6GroN(b1-4)Glc', sample_prep = 'permethylated') == 'C25H47NO13' and get_formula('GlcAGroN(b1-4)Glc', sample_prep = 'peracetylated') == 'C33H45NO22'
+    assert glycan_to_wurcs('GlcA6GroN(b1-4)Glc') == glycan_to_wurcs('GlcAGroN(b1-4)Glc') == 'WURCS=2.0/2,2,1/[a2122h-1x_1-5][a2122A-1b_1-5_6*NCCO/3CO]/1-2/a4-b1'
+    for glycan in ['GlcA6GroN(b1-4)Glc', 'Ribf(b1-5)GalfNAc(b1-4)GlcA6GroN(a1-2)Ribf', 'GalAGroN(b1-3)QuiNAc(b1-4)Sed']:  # df_glycan glycans; lib spells serinol's amide on GalA without its position
+        assert smiles_to_iupac(glycan_to_smiles(glycan), strict = True) == glycan
+    assert wurcs_to_iupac(glycan_to_wurcs('Ribf(b1-5)GalfNAc(b1-4)GlcA6GroN(a1-2)Ribf')) == 'Ribf(b1-5)GalfNAc(b1-4)GlcA6GroN(a1-2)Ribf'
+    with pytest.raises(GlycanSMILESError):  # only a carboxyl can carry it
+        glycan_to_smiles('GalGroN')
+    # canonicalize_iupac keeps a numbered EtN or GroN whole outside lib, where it made GalN6Et of Gal6EtN and GalAN6Gro of GalA6GroN, as wurcs_to_iupac reads GalAGroN
+    for glycan in ['Gal6EtN(b1-4)Glc', 'GalNAc6EtN', 'GalA6GroN(b1-3)GalNAc']:
+        assert canonicalize_iupac(glycan) == glycan
+    assert canonicalize_iupac(glycan_to_wurcs('GalAGroN(b1-3)QuiNAc(b1-4)Sed')) == 'GalA6GroN(b1-3)QuiNAc(b1-4)Sed'
 
 
 def test_wurcs_deoxy_uronic_acid():
@@ -2674,6 +2717,15 @@ def test_wurcs_1_5_anhydro_glcnac_ol_round_trip():
     for glycan in ["Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)1,5-Anhydro-GlcNAc-ol", "GlcNAc(b1-4)[Fuc(b1-6)]1,5-Anhydro-GlcNAc-ol"]:  # df_glycan glycans
         assert compare_glycans(wurcs_to_iupac(glycan_to_wurcs(glycan)), glycan)
     assert wurcs_to_iupac("WURCS=2.0/1,1,0/[h2122h_2*NCC/3=O]/1/") == "GlcNAc-ol"  # the plain alditol, without the bridge, stays as it is
+
+
+def test_wurcs_ethyl():
+    # an ethyl group is *OCC, its oxygen bearing the first of two chained carbons; glycan_to_wurcs wrote *OC/2C, an oxygen bearing two carbons, which GlyCosmos reads as two methyls (Gal3DiMe)
+    assert glycan_to_wurcs('Gal3Et(b1-4)Glc') == 'WURCS=2.0/2,2,1/[a2122h-1x_1-5][a2112h-1b_1-5_3*OCC]/1-2/a4-b1'
+    assert glycan_to_wurcs('Neu5Ac1Et(a2-3)Gal(b1-4)Glc') == 'WURCS=2.0/3,3,2/[a2122h-1x_1-5][a2112h-1b_1-5][Aad21122h-2a_2-6_1*OCC_5*NCC/3=O]/1-2-3/a4-b1_b3-c2'  # the ethyl ester of a sialic acid
+    for glycan in ['Gal3Et(b1-4)Glc', 'Glc1Et', 'Neu5Ac1Et(a2-3)Gal(b1-4)Glc', 'IdoA2S3Et(a1-4)GlcNS6S', 'Man1Me2Et', 'Gal2Et3S4S6Et(b1-3)Gal']:
+        assert wurcs_to_iupac(glycan_to_wurcs(glycan)) == glycan
+    assert wurcs_to_iupac('WURCS=2.0/2,2,1/[a2122h-1b_1-5][a2112h-1b_1-5_3*OC/2C]/1-2/a4-b1') == 'Gal3Et(b1-4)Glc'  # GlyTouCan's G58755BP, and WURCS glycowork wrote before, still read as the ethyl
 
 
 def test_oxford_to_iupac():
@@ -4083,6 +4135,11 @@ def test_impute_biosynthetic():
     out = impute_biosynthetic(loaded, glycans = glycans)
     out['s0'] /= 7
     assert np.allclose(out, imputed, rtol = 1e-9)
+    # the cross-validation folds stop early, as they only choose the model: fitted to convergence, they choose the same one, with the same imputations
+    fit, censored = stats_module._factor_fit, impute_biosynthetic(pd.DataFrame(X), unmeasured = unmeasured)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(stats_module, '_factor_fit', lambda *args, tol = 1e-6, **kwargs: fit(*args, **kwargs))
+        assert impute_biosynthetic(data, glycans = glycans).equals(imputed) and impute_biosynthetic(pd.DataFrame(X), unmeasured = unmeasured).equals(censored)
 
 
 def test_impute_biosynthetic_edge_cases():
@@ -9284,6 +9341,9 @@ def test_get_differential_biosynthesis(abundance_data):
     assert "p-val" in results.columns
     assert "significant" in results.columns
     assert len(results) > 0
+    # A lone flow that does not change stays in the results, untouched by 0 / 0
+    still = get_differential_biosynthesis(abundance_data, group1 = [1, 2], group2 = [3, 4], analysis = 'flow', paired = True)
+    assert len(still) == 1 and still['p-val'].iloc[0] == 1 and still['Effect size'].iloc[0] == 0
     # One glycan split over two rows (isomer peaks) counts with its whole abundance, not only its last row
     branched = pd.DataFrame(np.random.default_rng(1).random((5, 6)) * 10, columns = [f's{i}' for i in range(6)])
     branched.insert(0, 'glycan', ['Gal(b1-4)Glc-ol', 'Fuc(a1-2)Gal(b1-4)Glc-ol', 'Gal(b1-4)[Fuc(a1-3)]Glc-ol',

@@ -38,7 +38,7 @@ _POST_PROCESS = {'u5Ac(b1': 'u5Ac(b2', 'u5Gc(b1': 'u5Gc(b2', 'Fuc(?': 'Fuc(a',
                  'GalS': 'GalOS', 'GlcS': 'GlcOS', 'GlcNAcS': 'GlcNAcOS', 'GalNAcS': 'GalNAcOS', 'SGal': 'GalOS', 'Kdn(?': 'Kdn(a', '5Ac(a2-?': '5Ac(a2-3/6', '5Gc(a2-?': '5Gc(a2-3/6',
                  'Kdn(a1': 'Kdn(a2', 'Kdn(b1': 'Kdn(b2', '(x': '(?', 'manHep': 'ManHep', 'amino': 'N'}
 _MOD_NAMES = 'OPPEtN|OPEtN|PPEtN|PEtN|OPCho|PCho|NAc|NGc|NAm|NFo|NMe|NS|OAc|OMe|OS|OPP|OP|PP|CMe|Lac|Pyr|SH|Ac|Gc|Me|Et|Fo|A|N|S|P'
-_MOD_UNIT = re.compile(rf'\d+(?:{_MOD_NAMES}|[A-Z][a-z]*)|{_MOD_NAMES}|[A-Z]')
+_MOD_UNIT = re.compile(rf'\d+(?:EtN|GroN|{_MOD_NAMES}|[A-Z][a-z]*)|{_MOD_NAMES}|[A-Z]')  # a numbered ethanolamine (Gal6EtN) or serinol amide (GalA6GroN) is one unit, not 6Et or 6Gro plus an amine
 CSDB_COMMENT = re.compile(r'\s*//.*$')
 CSDB_SUBSTITUENT = re.compile(r'\bSubst\b', flags = re.IGNORECASE)
 COMMON_ENANTIOMER = {"L-Fuc": "Fuc", "D-Gal": "Gal", "D-Man": "Man", "D-Glc": "Glc", "L-Alt": "Alt", "L-All": "All", "L-Ara": "Ara", "D-Gul": "Gul", "D-Lyx": "Lyx",
@@ -122,17 +122,18 @@ _GLYCOCT_BASETYPE = {'Glc': ('dglc', 'HEX', 1, ''), 'Gal': ('dgal', 'HEX', 1, ''
                      'Hex': ('', 'HEX', 1, '')}  # stem: (stereocode, superclass, anomeric carbon, ring-independent modifications) for writing GlycoCT
 _GLYCOCT_SUB = {'n-acetyl': 'NAc', 'n-sulfate': 'NS', 'sulfate': 'OS', 'phosphate': 'OP', 'n-glycolyl': 'NGc', 'glycolyl': 'OGc', 'acetyl': 'OAc', 'methyl': 'OMe', 'amino': 'N'}  # applied in order, so n-acetyl and n-glycolyl go before acetyl and glycolyl
 _WURCS_MOD = {'Br': 'Br', 'C': 'CMe', 'Cl': 'Cl', 'F': 'F', 'I': 'I', 'N': 'N', 'NC': 'NMe', 'NC=O': 'NFo',
-              'NCC/3=O': 'NAc', 'NCCO/3=O': 'NGc', 'NCN/3=N': 'NAm', 'NSO/3=O/3=O': 'NS', 'OC': 'Me', 'OC/2C': 'Et', 'OCCN': 'EtN',
+              'NCC/3=O': 'NAc', 'NCCO/3=O': 'NGc', 'NCN/3=N': 'NAm', 'NSO/3=O/3=O': 'NS', 'OC': 'Me', 'OCC': 'Et', 'OC/2C': 'Et', 'OCCN': 'EtN',
               'OC=O': 'Fo', 'OCC/3=O': 'Ac', 'OCCO': 'Gc', 'OCCO/3=O': 'Gc', 'OCC^RC/4O/3=O': 'Lac', 'OCC^SC/4O/3=O': 'Lac', 'OC^RCO/4=O/3C': 'Lac',
               'OPO/3O/3=O': 'P', 'PO/2O/2=O': 'P', 'OP^XOCCN/3O/3=O': 'PEtN', 'OP^XOCCNC/7C/7C/3O/3=O': 'PCho', 'OP^XOPO/5O/5=O/3O/3=O': 'PP',
-              'OP^XOP^XOCCN/5O/5=O/3O/3=O': 'PPEtN', 'OSO/3=O/3=O': 'S', 'S': 'SH'}
+              'OP^XOP^XOCCN/5O/5=O/3O/3=O': 'PPEtN', 'OSO/3=O/3=O': 'S', 'S': 'SH'}  # MAP: glycowork modification; OC/2C, an oxygen bearing two carbons, was glycan_to_wurcs's ethyl up to 1.12.2 and is that of 8 GlyTouCan records (Gal3DiMe to GlyCosmos), so it stays Et
 _WURCS_MODSPLIT = re.compile(r'_(?=(?:\?|\d+(?:\|\d+)*)\*)')
 _WURCS_SIA_N = {'N': 'Neu', 'NCC/3=O': 'Neu5Ac', 'NCCO/3=O': 'Neu5Gc'}
 _WURCS_HLOSE = str.maketrans('5678', '1234')
 _WURCS_FROM_C5 = {'h221h': 'h211h'}  # alditols that WURCS numbers from C5, where its backbone score is lower, but whose glycowork name numbers them from C1: L-Ara-ol
-_WURCS_MAPS = {'Ac': 'OCC/3=O', 'Me': 'OC', 'Et': 'OC/2C', 'EtN': 'OCCN', 'S': 'OSO/3=O/3=O', 'P': 'OPO/3O/3=O', 'PEtN': 'OP^XOCCN/3O/3=O', 'PCho': 'OP^XOCCNC/7C/7C/3O/3=O',
+_WURCS_MAPS = {'Ac': 'OCC/3=O', 'Me': 'OC', 'Et': 'OCC', 'EtN': 'OCCN', 'S': 'OSO/3=O/3=O', 'P': 'OPO/3O/3=O', 'PEtN': 'OP^XOCCN/3O/3=O', 'PCho': 'OP^XOCCNC/7C/7C/3O/3=O',
                'PP': 'OP^XOPO/5O/5=O/3O/3=O', 'PPEtN': 'OP^XOP^XOCCN/5O/5=O/3O/3=O', 'Gc': 'OCCO/3=O', 'Fo': 'OC=O', 'N': 'N', 'NAc': 'NCC/3=O', 'NGc': 'NCCO/3=O',
                'NS': 'NSO/3=O/3=O', 'NMe': 'NC', 'NFo': 'NC=O', 'NAm': 'NCN/3=N', 'F': 'F', 'Cl': 'Cl', 'Br': 'Br', 'I': 'I', 'SH': 'S', 'Lac': 'OC^RCO/4=O/3C'}  # glycowork modification: the MAP GlyTouCan writes for it in place of the hydroxyl
+_WURCS_CARBOXYL = {'EtN': 'NCCO', 'GroN': 'NCCO/3CO'}  # glycowork modification on the carboxyl of a uronic or ulosonic acid: its MAP there, the amide of ethanolamine (GlcA6EtN) or serinol (GlcA6GroN), as smiles.py's CARBOXYL builds them
 _WURCS_SCORE = ({'m': 4, 'M': 10, 'h': 6, 'c': 8, 'C': 10, '1': 10, '2': 9, '3': 10, '4': 9, 'x': 8, '5': 12, '6': 11, '7': 12, '8': 11, 'X': 10, 'o': 17, 'A': 14, 'n': 4,
                  'N': 8, 'e': 8, 'z': 7, 'f': 7, 'E': 10, 'Z': 9, 'F': 8, 'T': 10, 'K': 6, 't': 4, 'a': 17, 'u': 17},
                 {'d': 4, 'C': 8, '1': 8, '2': 7, '3': 8, '4': 7, 'x': 6, '5': 10, '6': 9, '7': 10, '8': 9, 'X': 8, 'O': 17, 'e': 6, 'z': 5, 'n': 4, 'f': 4, 'E': 8, 'Z': 7, 'N': 6,
@@ -1301,7 +1302,7 @@ def get_mono(token: str # WURCS monosaccharide token
             base, mods = base[:len(base) - len(tail)] if base and tail else base, []
             for m in (chunks[1:] if base else []):
                 pos, _, chem = m.partition('*')
-                suffix, pos = _WURCS_MOD.get(chem), pos.replace('|', '/')
+                suffix, pos = next((name for name, group in _WURCS_CARBOXYL.items() if group == chem and pos.isdigit() and descriptor[int(pos) - 1:int(pos)] == 'A'), None) or _WURCS_MOD.get(chem), pos.replace('|', '/')  # an amide on the carboxyl of a uronic or ulosonic acid has a name of its own (GlcA6EtN, GlcA6GroN)
                 if not suffix:
                     base = None
                     break
@@ -1582,6 +1583,9 @@ def glycan_to_wurcs(glycan: str # Glycan in IUPAC-condensed format
             elif pos is None and mod[0] == 'N':  # an unnumbered amine makes a uronic acid its amide (GlcAN), acylates the skeleton's amine (LegNAc), or sits on C2 of an aldose or its alditol (GlcNAc, L-GulANAc, GlcNAc-ol), else its position is unknown
                 pos = len(code) if previous == 'A' and mod == 'N' else next((p for p, held in sorted(subs.items()) if held == 'N'), 2 if apos < 2 and 2 not in subs else None)
                 previous = mod
+            if mod in _WURCS_CARBOXYL and (code[pos - 1:pos] == 'A' if pos else previous == 'A' and mod not in _WURCS_MAPS):  # on the carboxyl of a uronic or ulosonic acid, EtN is ethanolamine's amide (GlcA6EtN), not its ether, and GroN serinol's, also written without its position (GlcAGroN)
+                subs[pos or len(code)] = _WURCS_CARBOXYL[mod]
+                continue
             if mod not in _WURCS_MAPS:
                 raise ValueError(f"'{labels[node]}' in '{glycan}' carries '{mod}', which glycan_to_wurcs cannot write yet.")
             if pos is None:
