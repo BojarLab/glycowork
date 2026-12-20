@@ -44,7 +44,7 @@ from glycowork.motif.processing import (
     bracket_removal, check_nomenclature, sanitize_iupac, IUPAC_to_SMILES, get_mono, iupac_to_smiles,
     max_specify_glycan, parse_floating_bit, rescue_compositions, rescue_glycans, split_glycoform_id, glycan_to_oxford,
     glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf, glycan_to_csdb, csdb_to_iupac, glycan_to_glycoworkbench,
-    glycan_to_linearcode
+    glycan_to_linearcode, OTHER_FORMS
 )
 from glycowork.motif.smiles import (SKELETONS, ALDITOLS, SUBSTITUENTS, ENANTIOMER, CERAMIDE, GlycanSMILESError,
                                     glycan_to_smiles, glycan_to_molecule, smiles_to_iupac, looks_like_smiles,
@@ -1845,6 +1845,27 @@ def test_map_to_basic():
     # the rarer enantiomer is of the same class, and a residue without a class keeps its prefix
     assert [map_to_basic(x) for x in ("D-Rha", "L-Gal", "L-IdoA2S", "D-Neu5Ac")] == ["dHex", "Hex", "HexAOS", "D-Neu5Ac"] and map_to_basic("L-IdoA2S", obfuscate_ptm = False) == "HexA2S"
     assert structure_to_basic("D-Rha(a1-3)D-Rha(a1-2)D-Fuc") == "dHex(?1-?)dHex(?1-?)dHex"
+
+
+def test_glycan_to_composition_furanoses_and_ketoses():
+    # a furanose (Araf), a ketose (Fru) and apiose have the formula of their class, as Galf has that of Hex, so they no longer leave the composition empty
+    assert [map_to_basic(x) for x in ("Araf", "Xylf", "Ribf", "Glcf", "Fucf", "GalfNAc", "Fru", "Fruf", "L-Psif", "Xluf", "D-Apif")] == ["Pen", "Pen", "Pen", "Hex", "dHex", "HexNAc", "Hex", "Hex", "Hex", "Pen", "Pen"]
+    assert [map_to_basic(x) for x in ("Kdof", "FucfNAc", "5dAraf", "Sedf")] == ["Kdof", "FucfNAc", "5dAraf", "Sedf"]  # no class has their formula
+    assert glycan_to_composition("Araf(a1-5)Araf(a1-3)Gal") == {'Pen': 2, 'Hex': 1}
+    assert glycan_to_composition("Glc(a1-2)Fru") == glycan_to_composition("Fruf(b2-1)Glc") == {'Hex': 2}
+    assert glycan_to_composition("Fruf6Ac(b2-1)Glc") == {'Hex': 2, 'Ac': 1}
+    assert structure_to_basic("Araf(a1-5)Araf") == "Pen(?1-?)Pen"
+    # their modified forms too, as Galf6P is HexOP
+    assert [map_to_basic(x) for x in ("Fruf6P", "Fruf6S", "GalfNAc4S", "Fru1Ac")] == ["HexOP", "HexOS", "HexNAcOS", "Fru1Ac"] and map_to_basic("Fruf6P", obfuscate_ptm = False) == "Hex6P"
+    # the class wildcard matches them, so a glycan still matches its basic structure, but de_wildcard_glycoletter draws none of them
+    assert all(map_to_basic(x) == cls and x in get_possible_monosaccharides(cls) for cls, forms in OTHER_FORMS.items() for x in forms)
+    for glycan in ("Fruf(b2-1)Glc", "Glc(a1-2)Fru", "Araf(a1-5)Araf", "GalfNAc4S(b1-3)Gal", "Fruf6P(b2-1)Glc", "Fucf(a1-3)Glc"):
+        assert compare_glycans(glycan, structure_to_basic(glycan)) and compare_glycans(structure_to_basic(glycan), glycan)
+    assert not {de_wildcard_glycoletter(cls) for cls in OTHER_FORMS for _ in range(50)} & set().union(*OTHER_FORMS.values())
+    # the composition weighs what the molecule did (a fructan, an arabinan)
+    assert glycan_to_mass("Fruf(b2-1)Fruf(b2-1)Glc") == pytest.approx(504.169, abs = 1e-3)
+    assert glycan_to_mass("Fruf(b2-1)Fruf(b2-1)Glc", sample_prep = 'permethylated') == pytest.approx(658.3412, abs = 1e-3)
+    assert glycan_to_mass("Araf(a1-5)Araf(a1-3)Gal", sample_prep = 'peracetylated') == pytest.approx(glycan_to_mass("Ara(a1-5)Ara(a1-3)Gal", sample_prep = 'peracetylated'))
 
 
 def test_mask_rare_glycoletters():
