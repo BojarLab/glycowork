@@ -2704,7 +2704,7 @@ def test_wurcs_deoxy_uronic_acid():
 def test_wurcs_l_arabinitol_round_trip():
     # glycan_to_wurcs numbers L-arabinitol from C5 (h221h), so wurcs_to_iupac has to number it back from C1 to keep the name Ara-ol
     assert glycan_to_wurcs("Man(b1-5)Ara-ol") == "WURCS=2.0/2,2,1/[h221h][a1122h-1b_1-5]/1-2/a1-b1"
-    for glycan in ["Man(b1-5)Ara-ol", "Rha(a1-2)Ara-ol", "Man4Ac6Ac(b1-5)Ara-ol", "Gal(b1-3)Ara-ol", "Gal(b1-1)Ara-ol"]:
+    for glycan in ["Man(b1-5)Ara-ol", "Rha(a1-2)Ara-ol", "Man4Ac6Ac(b1-5)Ara-ol", "Man3S(b1-5)Ara2Ac-ol", "Man(b1-3)Ara5P-ol", "Gal(b1-3)Ara-ol", "Gal(b1-1)Ara-ol"]:
         assert canonicalize_iupac(glycan_to_wurcs(glycan)) == glycan
     assert wurcs_to_iupac("WURCS=2.0/3,3,2/[a2112h-1x_1-5][h221h][a2112h-1b_1-5]/1-2-3/a1-b5_b1-c1") == "Gal(b1-5)Ara-ol(1-1)Gal"  # both ends of the chain
     assert canonicalize_iupac(glycan_to_wurcs("Man(b1-5)D-Ara-ol")) == "Man(b1-5)D-Ara-ol"  # D-arabinitol keeps its numbering
@@ -2935,7 +2935,8 @@ def test_linearcode_to_iupac():
                                ("Ab4GNb2Ma3(Ma6)Mb4GNb4GN,NNa?", "{Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"),  # GlycomeAtlas' floating parts after commas, and its Hex and HexNAc
                                ("ZN??Z??Ab3ANb4(NNa3)Ab4G#Cer", "HexNAc(?1-?)Hex(?1-?)Gal(b1-3)GalNAc(b1-4)[Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer"), ("A#Cer", "Gal1Cer"), ("M[6EP]a6M;", "Man6Aep(a1-6)Man")]:
         assert canonicalize_iupac(linearcode) == glycan
-    for linearcode, message in [("{nGb4}", "repeats"), ("NNa6=1%|1%Ab4GN;", "anchored"), ("A[2X]b4G;", "modifications"), ("NN'a3A;", "no other configuration"), ("Ab4Gob3G;", "not LinearCode")]:
+    for linearcode, message in [("{nGb4}", "repeats"), ("NNa6=1%|1%Ab4GN;", "anchored"), ("A[2X]b4G;", "modifications"), ("NN'a3A;", "no other configuration"), ("Ab4Gob3G;", "not LinearCode"),
+                                ("A-b4G;", "not LinearCode"), ("A[3SX6S]b4G;", "modifications"), ("Ab4G,NNo;", "open-chain"), ("A[N]b4G;", "where its amino group sits"), ("Ab4)G;", "not LinearCode"), ("AG;", "no linkage")]:
         with pytest.raises(ValueError, match = message):
             linearcode_to_iupac(linearcode)
 
@@ -2953,7 +2954,9 @@ def test_glycan_to_linearcode():
                    "Galf(b1-3)Gal", "Gal(?1-?)GlcNAc", "Gal(b1-3/4)GlcNAc", "Glc(b1-?)[Glc(b1-?)]Glc", "Man6PEtN(a1-2)Man", "Glc6PCho(b1-3)Gal", "Neu5Ac8Me(a2-3)Gal", "Neu(a2-8)Neu5Ac(a2-3)Gal", "Glc1Cer", "Man6Aep(a1-6)Man", "Hexf(?1-?)Xyl"]:
         assert canonicalize_iupac(glycan_to_linearcode(glycan)) == canonicalize_iupac(glycan)
     for glycan, message in [("GlcNAc1P(a1-6)Man", "substituent"), ("Qui(b1-3)Gal", "not a residue"), ("LDManHep(a1-3)Kdo", "not a residue"), ("Glc6Vac(b1-2)Glc", "substituent"),
-                            ("{Fuc^(a1-3)|Fuc^(a1-6)}GlcNAc(b1-4)GlcNAc", "anchored floating parts"), ("Glc(a1-2)Fru(b1-2)Fru", "not from its anomeric carbon")]:
+                            ("{Fuc^(a1-3)|Fuc^(a1-6)}GlcNAc(b1-4)GlcNAc", "anchored floating parts"), ("Glc(a1-2)Fru(b1-2)Fru", "not from its anomeric carbon"),
+                            ("Gal(b1-4)Foo", "'Foo'.*not a residue"), ("3,6-Anhydro-Gal(a1-3)Gal", "not a residue"), ("GlcNGc(b1-4)Glc", "amino group"), ("D-Hex(a1-3)Gal", "not a residue"), ("Gal(b1-P-4)Glc", "not a linkage"),
+                            ("{Neu5Ac}Gal(b1-4)Glc", "floating part"), ("{Neu5Ac(a1-3)}Gal(b1-4)Glc", "links from C1, not from its anomeric carbon")]:
         with pytest.raises(ValueError, match = message):
             glycan_to_linearcode(glycan)
 
@@ -4027,6 +4030,12 @@ def test_detection_test_is_exact():
     y = np.array([3.5, 3.8, 3.3, 3.6, 3.2, 3.9, 3.4, 3.7, 3.1, -9, -9, -9])
     p, F, h = censored_interaction_test(y[None], (y > 0)[None], np.zeros((1, 12)), a, b)
     assert np.isclose(p[0], 0.1) and np.isclose(h[0], -np.pi)
+    # hundreds of samples per cell: the exact test of the strata taken together gives way to Bonferroni over each stratum's own
+    a, b = np.tile(np.repeat([0, 1, 2], 150), 2), np.repeat([0, 1], 450)
+    rng = np.random.default_rng(0)
+    seen = rng.random(900) < np.where((a == 2) & (b == 1), 0.2, 0.8)
+    p, F, h = censored_interaction_test(np.where(seen, rng.normal(3, 1, 900), -9)[None], seen[None], np.zeros((1, 900)), a, b)
+    assert p[0] < 1e-20 and F[0] > 50 and h[0] < -1
 
 
 def test_get_BF_small_p():
@@ -7158,6 +7167,30 @@ def test_get_differential_expression():
     lost.loc[1, q[3]] = 0
     res = get_differential_expression(lost, group1 = q[0], group2 = q[1], interaction = (q[2], q[3])).set_index('Glycan')
     assert np.isclose(res.loc[glycans_i[1], 'p-val'], 2 / comb(12, 6)) and res.loc[glycans_i[1], 'significant'] and np.isclose(res.loc[glycans_i[1], 'Effect size'], -np.pi)
+    # Motifs: the same holds for the residual and redistribution tests. Paired changes are the unpaired model with an indicator per patient (the redistribution up to the ridge of
+    # Hotelling's T2), a motif every glycan has is not tested, and a parent whose own context a whole group lacks, or whose measured samples
+    # cannot tell a covariate from the groups, is tested on its other contexts
+    patients = skin.columns[1:].tolist()
+    q_s = [patients[:20:2], patients[1:20:2], patients[20::2], patients[21::2]]
+    order_s, kw = sum(q_s, []), dict(group1 = q_s[0], group2 = q_s[1], interaction = (q_s[2], q_s[3]), motifs = True, moderate_variance = False, gamma = 0, random_state = 0)
+    indicators = pd.DataFrame({f'{level}_{k}': [float(i // 20 == level and i % 10 == k) for i in range(40)] for level in (0, 1) for k in range(9)}, index = order_s)
+    changes, within = [get_differential_expression(skin, **kw, **extra).set_index('Glycan') for extra in (dict(paired = True), dict(paired = False, covariates = indicators))]
+    within = within.loc[changes.index]
+    assert changes['Residual p-val'].notna().any() and np.allclose(changes[['Log2FC', 'p-val', 'Residual p-val']], within[['Log2FC', 'p-val', 'Residual p-val']], equal_nan = True)
+    assert changes['Redistribution p-val'].notna().any() and np.allclose(changes['Redistribution p-val'], within['Redistribution p-val'], rtol = 1e-3, equal_nan = True)
+    cored = skin.iloc[:4].copy()
+    cored['glycan'] = ['Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc', 'Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc',
+                       'Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc', 'Man(a1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc']
+    assert get_differential_expression(cored, **kw, paired = False).set_index('Glycan').loc['Trimannosylcore', 'p-val'] == 1
+    gone = skin.copy()
+    gone.loc[gone['glycan'] == 'Neu5Ac(a2-3)Gal(b1-3)[Gal(b1-4)GlcNAc6S(b1-6)]GalNAc', q_s[3]] = 0
+    res = get_differential_expression(gone, **kw, paired = False).set_index('Glycan')
+    assert np.isfinite(changes.loc['Gal', 'Residual p-val']) and np.isnan(res.loc['Gal', 'Residual p-val']) and 0 < res.loc['Gal', 'Redistribution p-val'] <= 1
+    status, late = np.tile(np.repeat([0.0, 1.0], 10), 2), np.arange(40) % 10 > 4
+    gone.loc[:, order_s] = skin[order_s].to_numpy()
+    gone.loc[gone['glycan'] == 'Neu5Ac(a2-3)Gal(b1-3)[Gal(b1-4)GlcNAc6S(b1-6)]GalNAc', np.array(order_s)[late]] = 0
+    res = get_differential_expression(gone, **kw, paired = False, impute = False, covariates = pd.Series(np.where(late, 1 - status, status), index = order_s)).set_index('Glycan')
+    assert 0 < res.loc['Gal', 'Redistribution p-val'] <= 1
     for bad, msg in ((dict(interaction = (q[2], q[3]), sets = True), 'sets'), (dict(interaction = (q[2], q[3]), monte_carlo = True), 'monte_carlo'), (dict(interaction = q[2]), 'second pair'),
                      (dict(interaction = (q[2], ['x', 'y'])), 'not in the input'), (dict(interaction = (q[2], q[3][:1])), 'at least two'), (dict(interaction = (q[2], q[3][:4]), paired = True), 'same size'),
                      (dict(interaction = (q[2], q[0][:3])), 'more than one'), (dict(interaction = (q[2], q[3]), custom_scale = 2.0), 'custom_scale')):
@@ -7570,6 +7603,21 @@ def test_get_glycanova():
     two = get_glycanova(df_i, groups = a2, interaction = b3, posthoc = False, **kw)[0].set_index('Glycan')
     de = get_differential_expression(df_i, group1 = samples_i[:6], group2 = samples_i[6:12], interaction = (samples_i[12:18], samples_i[18:]), **kw).set_index('Glycan')
     assert np.allclose(two.loc[de.index, 'p-val'], de['p-val'])
+    # a glycan lost in one of six cells: its contrasts come from the censored test of their four cells, Holm-adjusted and without intervals, and those with the empty cell are the calls
+    lost = pd.DataFrame(2 ** rng.normal(4, 0.5, (20, 36)), columns = [f's{i}' for i in range(36)])
+    lost.loc[1] *= 8
+    lost.loc[1, [f's{i}' for i in range(30, 36)]] = 0
+    lost.insert(0, 'glycan', glycans_i)
+    res, posthoc_i = get_glycanova(lost, groups = np.tile(np.repeat([0, 1, 2], 6), 2).tolist(), interaction = [0] * 18 + [1] * 18)
+    contrasts = posthoc_i[glycans_i[1]]
+    assert res.set_index('Glycan').loc[glycans_i[1], 'significant'] and contrasts['reject'].tolist() == [False, True, True] and contrasts[['lower', 'upper']].isna().all(axis = None)
+    # Motifs: for two groups and two levels the marginal, residual, and redistribution tests are those of the DE interaction
+    patients = skin.columns[1:].tolist()
+    q_s, kw = [patients[:20:2], patients[1:20:2], patients[20::2], patients[21::2]], dict(motifs = True, moderate_variance = False, min_change = 0, gamma = 0, random_state = 0)
+    res = get_glycanova(skin, groups = [0, 1] * 20, interaction = [0] * 20 + [1] * 20, **kw)[0].set_index('Glycan')
+    de = get_differential_expression(skin, group1 = q_s[0], group2 = q_s[1], interaction = (q_s[2], q_s[3]), paired = False, **kw).set_index('Glycan')
+    tests = ['p-val', 'Residual p-val', 'Redistribution p-val']
+    assert de[tests].notna().any().all() and np.allclose(res.loc[de.index, tests], de[tests], equal_nan = True) and np.allclose(res.loc[de.index, 'Share shift'], de['Share shift'].abs(), equal_nan = True)
     for bad, msg in (([0] * 24, 'two or more factor levels'), ([0 if a == 2 else b for a, b in zip(a3, b3)], 'none for'), (b3[:-1], 'interaction')):
         with pytest.raises(ValueError, match = msg):
             get_glycanova(df_i, groups = a3, interaction = bad, impute = False)

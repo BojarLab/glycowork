@@ -2,12 +2,12 @@
 
 ## [1.12.3]
 - The desktop app marks each sample group in the sample list and the Assign menu with the color its points have in the PCA and PCoA (e772034)
-- The desktop app analyzes tables whose samples have numbers (`1`) or composition-like names (`S1`), and takes groups from a text column of tables with samples as rows ()
-- The desktop app shows the coverage plot and heatmap of large datasets, such as 7,108 glycoforms ()
-- The desktop app shows masses in full in the Sequences tab (`2530.8938`, not `2.53e+03`) ()
-- The desktop app opens files dropped on its text boxes ()
-- The desktop app says when it cannot write a CSV, and asks before quitting while a table is being written ()
-- The desktop app no longer installs an update whose download broke off ()
+- The desktop app analyzes tables whose samples have numbers (`1`) or composition-like names (`S1`), and takes groups from a text column of tables with samples as rows (736696d)
+- The desktop app shows the coverage plot and heatmap of large datasets, such as 7,108 glycoforms (736696d)
+- The desktop app shows masses in full in the Sequences tab (`2530.8938`, not `2.53e+03`) (736696d)
+- The desktop app opens files dropped on its text boxes (736696d)
+- The desktop app says when it cannot write a CSV, and asks before quitting while a table is being written (736696d)
+- The desktop app no longer installs an update whose download broke off (736696d)
 - Bumped `viscose` requirement to `0.4.4` (151c952)
 - The `ml` extra requires `torch<2.16`, as torch 2.16 removed `torch.jit.script`, without which `torch_geometric` fails to import (b98bbf5)
 
@@ -22,8 +22,8 @@
 - `map_to_basic` maps D-/L-prefixed residues (`D-Rha`) to their class (141887d)
 - `glycan_to_composition` reads residues outside `lib` whose substituents it counts (`GalNAc3S4S6S`) and anhydro residues (141887d)
 - `glycan_to_mass` and `get_formula` no longer cap the hydroxyls an anhydro bridge or unsaturated uronic acid removed when permethylated or peracetylated (`Gal(b1-4)3,6-Anhydro-Gal`) (bde4b05)
-- Permethylated free amines (`Gal(b1-4)GlcN`) weigh as trimethylammonium in `composition_to_mass`, `glycan_to_mass` and `get_formula` ()
-- `glycan_to_mass` and `get_formula` no longer derivatize serinol amides written without a position (`GlcAGroN`) under `sialic_derivatization` ()
+- Permethylated free amines (`Gal(b1-4)GlcN`) weigh as trimethylammonium in `composition_to_mass`, `glycan_to_mass` and `get_formula` (736696d)
+- `glycan_to_mass` and `get_formula` no longer derivatize serinol amides written without a position (`GlcAGroN`) under `sialic_derivatization` (736696d)
 
 #### processing
 ##### Added ✨
@@ -34,7 +34,7 @@
 
 ##### Fixed 🐛
 - `glycan_to_smiles`, `glycan_to_mass`, `smiles_to_iupac`, `glycan_to_wurcs`, and `wurcs_to_iupac` read `EtN` as ethanolamine (2-aminoethyl, as in df_glycan's `Man1EtN` and `GlcNAc1EtN`), where they read an ethyl group plus an amine on the next free carbon, so that `Glc1EtN` came out as `GlcN1Et`, 16 Da too light (dd51821)
-- `glycan_to_smiles`, `glycan_to_mass`, `get_formula`, `smiles_to_iupac`, `glycan_to_wurcs`, `wurcs_to_iupac` and `canonicalize_iupac` read `EtN` and `GroN` on a uronic acid's carboxyl (`GlcA6EtN`, `GalAGroN`) as its ethanolamine and serinol amides ()
+- `glycan_to_smiles`, `glycan_to_mass`, `get_formula`, `smiles_to_iupac`, `glycan_to_wurcs`, `wurcs_to_iupac` and `canonicalize_iupac` read `EtN` and `GroN` on a uronic acid's carboxyl (`GlcA6EtN`, `GalAGroN`) as its ethanolamine and serinol amides (736696d)
 - `smiles_to_iupac` names an alditol that has two names by IUPAC's alphabetical rule (2-Carb-2.2.2: `D-Ara-ol`, not `Lyx-ol`; `L-Glc-ol`, not `Gul-ol`; `D-Alt-ol`, not `Tal-ol`), keeps the numbering of an amino alditol's amino sugar (`TalNAc-ol`), and numbers an alditol from the end whose phosphate links it to the rest of the glycan, so that `D-Ara1P-ol(1-3)Rha` and the df_glycan glycans with it no longer fail with 'found 2 reducing ends', and `Man(b1-5)D-Ara-ol` no longer comes back as `Man(b1-1)Lyx-ol` (1879e85)
 - `linearcode_to_iupac`, and with it `canonicalize_iupac`, reads LinearCode residues better now (1a7c4b8)
 - `PDB_TO_IUPAC` maps `MFU` (methyl alpha-L-fucopyranoside) to `Fuc1Me(a`, with its anomer like every other code (1a7c4b8)
@@ -42,7 +42,7 @@
 - `wurcs_to_iupac`, and with it `canonicalize_iupac`, reads uronic acids that `wurcs_tokens.json` lacks from their skeleton, so that 2-deoxy-D-arabino-hexuronic acid (WURCS `ad122A`, written by `glycan_to_wurcs` for `D-2dAraHexA`) comes back as `D-2dAraHexA`, where it was read as `HexA` of unknown stereochemistry (c1e8a75)
 - `wurcs_to_iupac`, and with it `canonicalize_iupac`, keeps the anhydro bridge of 1,5-anhydro-N-acetylglucosaminitol (WURCS `h2122h_1-5_2*NCC/3=O`), which it read as `GlcNAc-ol`, so that `GlcNAc(b1-4)1,5-Anhydro-GlcNAc-ol` and the other df_glycan glycans ending in it came back from WURCS as a different molecule (5d0314c)
 - `wurcs_to_iupac`, and with it `canonicalize_iupac`, numbers L-arabinitol (`Ara-ol`, WURCS `h221h`) from C1 again, so its linkage and substituent positions are no longer mirrored: `glycan_to_wurcs` writes it from C5, as WURCS does, and `Man(b1-5)Ara-ol` came back as `Man(b1-1)Ara-ol`; `glytoucan_to_glycan` returns G49912TC as `Rha(a1-2)Ara-ol` (df_glycan's G15645HT), where it gave `Rha(a1-4)Ara-ol` (1172c85)
-- `glycan_to_wurcs` writes ethyl groups (`Gal3Et`, `Neu5Ac1Et`) as `*OCC`, not `*OC/2C`, which GlyCosmos reads as two methyls ()
+- `glycan_to_wurcs` writes ethyl groups (`Gal3Et`, `Neu5Ac1Et`) as `*OCC`, not `*OC/2C`, which GlyCosmos reads as two methyls (736696d)
 - `get_class` and `enforce_class` recognize N-glycans with any branch on the reducing-end GlcNAc (`GlcNAc(b1-4)[Fuc(a1-3/6)]GlcNAc`) (2634df3)
 - Class wildcards (`Hex`, `HexN`, `HexOP`, `HexNAc-ol`) also match D-/L-prefixed, modified and alditol members (`L-Gal`, `Man6P`, `GlcNAc-ol`) (141887d)
 - `canonicalize_iupac` drops a stray slash before or after a linkage's positions (`Gal(?1-3/4/)`), which turned a floating residue into one named `Gal?1-3/4/` (bde4b05)
