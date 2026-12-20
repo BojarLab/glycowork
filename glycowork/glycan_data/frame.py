@@ -22,7 +22,7 @@ class NamedGroups(list):
 
 
 class GlycoDataFrame(pd.DataFrame):
-    _metadata = ['_contrasts', '_paired', '_glyco_name', '_provenance']
+    _metadata = ['_contrasts', '_paired', '_glyco_name', '_provenance', '_sample_metadata']
     _meta_groups = [('Species', 'Genus', 'Family', 'Order', 'Class', 'Phylum', 'Kingdom', 'Domain', 'ref'),
                     ('disease_association', 'disease_id', 'disease_sample', 'disease_direction', 'disease_ref', 'disease_species'),
                     ('tissue_sample', 'tissue_id', 'tissue_ref', 'tissue_species')]
@@ -120,10 +120,18 @@ class GlycoDataFrame(pd.DataFrame):
     def provenance(self):
         return self._provenance
 
+    @property
+    def metadata(self):
+        """Per-sample variables for formulas, indexed by the samples among the columns, in their order: group, subject where samples come from the same patient, donor or run, and curated factors such as day or genotype"""
+        if self._sample_metadata is None:
+            return pd.DataFrame(index = pd.Index([], name = 'sample'))
+        return self._sample_metadata.loc[[c for c in self.columns if c in self._sample_metadata.index]]
+
     def __init__(self, *args, **kwargs):
         contrasts = kwargs.pop('contrasts', None)
         paired = kwargs.pop('paired', None)
         name = kwargs.pop('name', None)
+        metadata = kwargs.pop('metadata', None)
         self._provenance = kwargs.pop('provenance', {})
         super().__init__(*args, **kwargs)
         if contrasts is not None:
@@ -138,6 +146,10 @@ class GlycoDataFrame(pd.DataFrame):
             self._glyco_name = name
         elif not hasattr(self, '_glyco_name'):
             self._glyco_name = ''
+        if metadata is not None:
+            self._sample_metadata = metadata
+        elif not hasattr(self, '_sample_metadata'):
+            self._sample_metadata = None
 
     def glyco_filter(self, motif: str | nx.DiGraph,  # Motif sequence, motif name (e.g., 'Internal_LewisX'), glyco-regular expression, or graph
                      termini_list: str | list = [],  # Monosaccharide position(s) from terminal/internal/flexible; default: the motif name's termini spec

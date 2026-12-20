@@ -67,6 +67,7 @@ from glycowork.glycan_data.stats import (
     variance_based_filtering, get_glycoform_diff, get_glm, process_glm_results,
     replace_outliers_winsorization, perform_tests_monte_carlo, hsic, pvca, cosinor_fit, spearman_exact_pvals, _studentized_range_sf, detection_test
 )
+from glycowork.glycan_data.design import _parse_formula, _design_matrix, _hypothesis
 from glycowork.motif.graph import (
     glycan_to_graph, glycan_to_nxGraph,
     compare_glycans, subgraph_isomorphism, generate_graph_features,
@@ -3498,6 +3499,14 @@ def test_glycomics_data_loader():
     # datasets above 1 MB ship as .csv.xz and load like any other
     assert 'mouse_tissues_N_PMID39930009' in dir(glycoproteomics_data_loader)
     assert glycoproteomics_data_loader.mouse_tissues_N_PMID39930009.shape == (38816, 19) and glycoproteomics_data_loader.mouse_tissues_N_PMID39930009._contrasts
+    # per-sample metadata: the group, the subject of paired samples, and curated factors, with the reference level first
+    m = glycomics_data_loader.human_keratinocyte_st3galko_N_PMID42275133.metadata
+    assert list(m.columns) == ['group', 'ST3GAL1', 'ST3GAL2', 'ST3GAL3', 'ST3GAL4', 'ST3GAL5', 'ST3GAL6'] and list(m.index) == [c for c in glycomics_data_loader.human_keratinocyte_st3galko_N_PMID42275133.columns if c in m.index]
+    assert (m.loc[m.group == 'ST3GAL1+2_KO', ['ST3GAL1', 'ST3GAL2']] == 'KO').all().all() and (m.loc[m.group == 'WT', 'ST3GAL1':] == 'WT').all().all()
+    assert _design_matrix(m[m.group.isin(['WT', 'ST3GAL1_KO', 'ST3GAL2_KO', 'ST3GAL1+2_KO'])], '~ ST3GAL1 * ST3GAL2')['columns'] == ['Intercept', 'ST3GAL1[KO]', 'ST3GAL2[KO]', 'ST3GAL1[KO]:ST3GAL2[KO]']
+    assert glycomics_data_loader.human_colorectal_butyrate_O_PMID36669592.metadata['day'].dtype.kind == 'i'  # numbers stay numeric
+    m = glycomics_data_loader.human_colorectal_O_PMC9254241.metadata
+    assert m.loc['C4', 'subject'] == m.loc['T4', 'subject'] == 'P4' and pd.isna(m.loc['ST4', 'subject'])  # nothing confirms the patient of an ST sample
 
 
 def test_count_nested_brackets():
@@ -3588,6 +3597,11 @@ def test_GlycoDataFrame():
     assert df2.paired is False
     assert df_paired.name == "test_df"
     assert df_paired.iloc[:1].name == "test_df"  # preserved through slicing
+    # Per-sample metadata covers the samples among the columns, in their order
+    meta = pd.DataFrame({'group': ['disease', 'control'], 'age': [50, 60]}, index = pd.Index(['s2', 's1'], name = 'sample'))
+    df_meta = GlycoDataFrame(pd.DataFrame({'glycan': ['Gal'], 's1': [1.0], 's2': [2.0]}), metadata = meta)
+    assert list(df_meta.metadata.index) == ['s1', 's2'] and list(df_meta[['glycan', 's2']].metadata.index) == ['s2']
+    assert df_meta.iloc[:1].metadata.shape == (2, 2) and df.metadata.empty
     # A motif name resolves to its sequence and termini spec
     df_motif = GlycoDataFrame(
         pd.DataFrame({'glycan': ['Gal(b1-4)[Fuc(a1-3)]GlcNAc', 'Man(a1-3)Man'], 's1': [1.0, 2.0]}))
@@ -5795,6 +5809,13 @@ def test_draw_chem2d_file_formats(tmp_path):
     assert not (tmp_path / "chem.jpg").exists()
 
 
+def test_pdb_to_iupac_glycam_codes():
+    from glycowork.motif.processing import PDB_TO_IUPAC
+    # GLYCAM's third letter is the anomer and ring: A/D alpha, B/U beta
+    assert PDB_TO_IUPAC['WOA'] == 'GalA(a' and PDB_TO_IUPAC['ZaD'] == 'Araf(a' and PDB_TO_IUPAC['5AU'] == 'D-Araf(b'
+    assert PDB_TO_IUPAC['8SB'] == PDB_TO_IUPAC['0SB'] == 'Neu5Ac(b' and PDB_TO_IUPAC['0CD'] == 'Fruf(a'
+
+
 def test_draw_chem3d():
     missing_deps = []
     try:
@@ -7476,6 +7497,11 @@ def test_power_defaults():
     assert moderated_variance(np.full(30, 1.0), df_resid = 8.0)[1][0] == 9.0
     spread = np.array([0.5, 2.0, 0.5, 2.0])
     assert moderated_variance(spread, df_resid = 8.0, neighbors = [[1], [0], [3], [2]])[0][0] > 0.5
+    # a variance without any spread (a glycosite's reference glycoform) is moderated but leaves the prior, globally and among neighbors, to the others
+    s2 = np.random.default_rng(0).chisquare(5, 200) / 5
+    base, flat = moderated_variance(s2, df_resid = 5.0), moderated_variance(np.r_[s2, np.zeros(20)], df_resid = 5.0)
+    assert np.allclose(flat[0][:200], base[0]) and np.allclose(flat[1], base[1][0]) and (flat[0][200:] > 0).all()
+    assert np.allclose(moderated_variance(np.r_[spread, 0.0], df_resid = 8.0, neighbors = [[1, 4], [0], [3], [2], [0]])[0][:4], moderated_variance(spread, df_resid = 8.0, neighbors = [[1], [0], [3], [2]])[0])
     # a residual carries the scale uncertainty, and without it stays scipy's
     x, y = np.array([1.0, 1.4, 0.8, 1.2]), np.array([1.9, 2.3, 2.0, 2.2])
     assert np.isclose(_ttest_pvalue(x, y), ttest_ind(x, y, equal_var = False)[1]) and np.isclose(_ttest_pvalue(x, y, paired = True), ttest_rel(x, y)[1])
@@ -12895,7 +12921,7 @@ def test_choose_path_missing_alternative():
 def test_lazy_loader_missing_metadata():
     loader = LazyLoader("glycowork", "motif")  # directory without contrasts.csv/datasets_metadata.csv
     loader._load_contrasts()
-    assert loader._contrasts_map == {} and loader._paired_map == {} and loader._provenance_map == {}
+    assert loader._contrasts_map == {} and loader._paired_map == {} and loader._provenance_map == {} and loader._metadata_map == {}
     # a sample listed under two groups raises, since the loader keeps one group per sample and the last row would silently win
     tmp_dir = Path("test_tmp_contrasts")
     tmp_dir.mkdir(exist_ok = True)
@@ -12905,6 +12931,18 @@ def test_lazy_loader_missing_metadata():
             LazyLoader("glycowork", "glycan_data")._load_contrasts()
     finally:
         shutil.rmtree(tmp_dir, ignore_errors = True)
+
+
+def test_sample_metadata_table():
+    glycomics_data_loader._load_contrasts()
+    contrasts, meta = glycomics_data_loader._contrasts_map, glycomics_data_loader._metadata_map
+    for d, variables in meta.items():
+        for v, values in variables.items():
+            assert values.index.is_unique and set(values.index) <= set(contrasts[d]), (d, v)
+    for d in [d for d, p in glycomics_data_loader._paired_map.items() if p]:
+        groups, subject = list(dict.fromkeys(contrasts[d].values())), meta[d]['subject']
+        for a, b in zip(groups[0::2], groups[1::2]):  # subjects pair samples exactly as the paired tests always have, by position within the two groups
+            assert [subject[s] for s in contrasts[d] if contrasts[d][s] == a] == [subject[s] for s in contrasts[d] if contrasts[d][s] == b], d
 
 
 def test_permanova_with_permutation_sampled():
@@ -13154,3 +13192,127 @@ def test_clean_protein_sequences_filters_and_raises():
 
 def test_glycoworkbench_to_iupac_unparseable():
     assert glycoworkbench_to_iupac("nonsense") == "nonsense"
+
+
+def test_parse_formula():
+    assert _parse_formula('~ a * b + x') == ([('a',), ('b',), ('x',), ('a', 'b')], [])
+    assert _parse_formula('~ (a + b + c)^2')[0] == [('a',), ('b',), ('c',), ('a', 'b'), ('a', 'c'), ('b', 'c')]
+    assert _parse_formula('~ (a + b + x)^3 - a:b:x')[0] == [('a',), ('b',), ('x',), ('a', 'b'), ('a', 'x'), ('b', 'x')]
+    assert _parse_formula('~ a * b - a:b')[0] == [('a',), ('b',)]
+    assert _parse_formula('~ C(t) + a:b') == ([('t',), ('a', 'b')], ['t'])
+    assert _parse_formula('~ 0 + g')[0] == _parse_formula('g - 1')[0] == [('g',)]  # no intercept to drop, as contrasts are taken over cells
+    assert _parse_formula('~ b:a + a')[0] == [('a',), ('b', 'a')]  # by degree, variables in order of appearance, as R orders them
+    assert _parse_formula('~ `ST3GAL1+2` + a')[0] == [('ST3GAL1+2',), ('a',)]
+    for bad, msg in [('y ~ a', 'left-hand side'), ('~ 1', 'no terms'), ('~ a +', 'unexpected end'), ('~ (a + b', 'expected'), ('~ a:1', 'stand alone'),
+                     ('~ C(a + b)', 'expected'), ('~ a^x', 'positive whole number'), ('~ 3b', 'backticks')]:
+        with pytest.raises(ValueError, match = msg):
+            _parse_formula(bad)
+
+
+def test_design_matrix_and_hypothesis():
+    meta = pd.DataFrame({'a': list('ppppqqqrrrrrpq'), 'b': pd.Categorical(['WT', 'KO', 'WT', 'KO', 'WT', 'KO', 'KO', 'WT', 'KO', 'WT', 'KO', 'KO', 'WT', 'WT'], categories = ['WT', 'KO']),
+                         'x': [1.2, 0.4, 2.2, 1.9, 0.7, 1.1, 2.8, 0.3, 1.6, 2.4, 0.9, 1.3, 2.0, 1.5], 't': [0, 4, 8, 0, 4, 8, 0, 4, 8, 0, 4, 8, 0, 4]}, index = [f's{i}' for i in range(14)])
+    y = np.array([3.1, 4.0, 3.6, 5.2, 2.2, 3.9, 4.8, 1.0, 2.9, 2.1, 3.3, 3.0, 3.9, 2.6])
+    d = _design_matrix(meta, '~ a * b + x')
+    assert d['columns'] == ['Intercept', 'a[q]', 'a[r]', 'b[KO]', 'x', 'a[q]:b[KO]', 'a[r]:b[KO]']  # categories keep their order, other levels are sorted
+    assert np.allclose(d['X'][1], [1, 0, 0, 1, 0.4 - meta['x'].mean(), 0, 0])  # numeric variables are centered
+    # type II sums of squares and equally weighted cell-mean contrasts as R gives them (lm of nested models; predict over every cell, x at its mean)
+    for term, ss in [('a', 6.64112089051859), ('b', 7.54940588111388), ('x', 1.73149016285419), ('a:b', 0.0119569152113598)]:
+        cols, L, _ = _hypothesis(d, term)
+        X = d['X'][:, cols]
+        est = L @ np.linalg.lstsq(X, y, rcond = None)[0]
+        assert est @ np.linalg.solve(L @ np.linalg.inv(X.T @ X) @ L.T, est) == pytest.approx(ss, rel = 1e-10)
+    assert _hypothesis(d, 'a')[0] == [0, 1, 2, 3, 4]  # a main effect beside its interaction is tested in the additive model
+    beta = np.linalg.lstsq(d['X'], y, rcond = None)[0]
+    for contrast, ref in [(('b', 'KO', 'WT'), 1.49004675389877), ('r - p', -1.66805751670903), (('a', 'r', 'p'), -1.66805751670903),
+                          ('q:KO - q:WT - (p:KO - p:WT)', 0.0708509837145801), ('(q:KO - q:WT - p:KO + p:WT) * 2 / 2', 0.0708509837145801)]:
+        assert (_hypothesis(d, contrast)[1] @ beta)[0] == pytest.approx(ref, rel = 1e-10)
+    assert _hypothesis(d, [('b', 'KO', 'WT'), 'r - p'])[1].shape == (2, 7) and _hypothesis(d, 'a:b')[1].shape == (2, 7)
+    for bad, msg in [('p', 'sum to 1'), ('p - p', 'zero'), ('zz - p', 'not a level'), ('p:p - q', 'each variable once'), ('2 * p', 'sum to 2'), ('p * q - r', 'nonzero numbers'),
+                     (['a', 'r - p'], 'on its own'), (('a', 'r'), 'variable, level, reference'), (np.ones((1, 3)), 'one column per design column'), (['r - p', 'p - r'], 'linearly independent')]:
+        with pytest.raises(ValueError, match = msg):
+            _hypothesis(d, bad)
+    # R's coding: a factor is coded by indicators where the term without it is absent
+    assert _design_matrix(meta, '~ a + a:b')['columns'] == ['Intercept', 'a[q]', 'a[r]', 'a[p]:b[KO]', 'a[q]:b[KO]', 'a[r]:b[KO]']
+    slopes = _design_matrix(meta, '~ x:a + b')
+    assert slopes['columns'] == ['Intercept', 'b[KO]', 'x:a[p]', 'x:a[q]', 'x:a[r]']
+    with pytest.raises(ValueError, match = 'zero'):  # without a main effect, a's levels do not differ at the mean of x
+        _hypothesis(slopes, ('a', 'r', 'p'))
+    timed = _design_matrix(meta, '~ C(t) * b')
+    assert timed['levels']['t'] == ['0', '4', '8'] and _hypothesis(timed, 't[8]:KO - t[0]:KO')[1].shape == (1, 6)
+    assert _design_matrix(meta, '~ t')['centers'] == {'t': meta['t'].mean()}
+    knockouts = _design_matrix(pd.DataFrame({'g1': ['WT', 'KO'] * 4, 'g2': ['WT'] * 4 + ['KO'] * 4}), '~ g1 * g2')
+    with pytest.raises(ValueError, match = r'write it as g1\[KO\]'):  # a level two variables share needs its variable
+        _hypothesis(knockouts, 'KO - WT')
+    assert _hypothesis(knockouts, 'g1[KO]:g2[KO] - g1[WT]:g2[KO]')[1].tolist() == [[0, -1, 0, 0]]  # strings sort, so KO is the reference here
+    rev = _design_matrix(meta, '~ a', samples = meta.index[::-1])
+    assert np.array_equal(rev['X'], _design_matrix(meta, '~ a')['X'][::-1]) and _design_matrix(meta['a'], '~ a')['columns'] == ['Intercept', 'a[q]', 'a[r]']
+    for formula, data, msg in [('~ a + zz', meta, "lacks"), ('~ a', meta.assign(a = meta['a'].where(meta['x'] > 0.5)), 'missing values'), ('~ a + b', meta.assign(b = 'WT'), 'for every sample'),
+                               ('~ a * b', meta[~((meta['a'] == 'r') & (meta['b'] == 'WT'))], 'No sample has a = r, b = WT'), ('~ a:b', meta, 'confounded'), ('~ a', pd.concat([meta, meta]), 'more than once')]:
+        with pytest.raises(ValueError, match = msg):
+            _design_matrix(data, formula)
+    with pytest.raises(ValueError, match = 'no row for samples'):
+        _design_matrix(meta, '~ a', samples = ['s1', 'zz'])
+
+
+def test_linear_fit():
+    from glycowork.glycan_data.stats import _linear_fit, _covariate_fit
+    meta = pd.DataFrame({'a': list('ppppqqqrrrrrpq'), 'b': pd.Categorical(['WT', 'KO', 'WT', 'KO', 'WT', 'KO', 'KO', 'WT', 'KO', 'WT', 'KO', 'KO', 'WT', 'WT'], categories = ['WT', 'KO']),
+                         'x': [1.2, 0.4, 2.2, 1.9, 0.7, 1.1, 2.8, 0.3, 1.6, 2.4, 0.9, 1.3, 2.0, 1.5]}, index = [f's{i}' for i in range(14)])
+    y = np.array([3.1, 4.0, 3.6, 5.2, 2.2, 3.9, 4.8, 1.0, 2.9, 2.1, 3.3, 3.0, 3.9, 2.6])
+    Y = np.vstack([y, np.where(np.arange(14) < 2, np.nan, y)])  # the second feature was not measured in two samples
+    d = _design_matrix(meta, '~ a * b + x')
+    # residual SS and df, type II SS and an equally weighted comparison with its variance factor, as R's lm gives them (each feature over the samples it was measured in)
+    for term, ss in [('a', 6.64112089051859), ('b', 7.54940588111388), ('x', 1.73149016285419), ('a:b', 0.0119569152113598)]:
+        assert _linear_fit(Y, d, _hypothesis(d, term))['ssh'][0] == pytest.approx(ss, rel = 1e-10)
+    r = _linear_fit(Y, d, _hypothesis(d, ('b', 'KO', 'WT')))
+    assert np.allclose(r['ssr'], [0.491843170479149, 0.363591660110148], rtol = 1e-10) and r['dfr'].tolist() == [7, 5]
+    assert np.allclose(r['est'][:, 0], [1.49004675389877, 1.55388145816942], rtol = 1e-10) and np.allclose(r['var'], [0.296552553683308, 0.378791852434654], rtol = 1e-10)
+    # a design of cells alone, solved in closed form
+    cells = _design_matrix(meta, '~ a * b')
+    r = _linear_fit(Y, cells, _hypothesis(cells, ('b', 'KO', 'WT')))
+    assert r['ssr'][0] == pytest.approx(2.22333333333333, rel = 1e-10) and r['dfr'][0] == 8 and r['est'][0, 0] == pytest.approx(1.51111111111111, rel = 1e-10) and r['var'][0] == pytest.approx(0.296296296296296, rel = 1e-10)
+    assert _linear_fit(Y, cells, _hypothesis(cells, 'a:b'))['ssh'][0] == pytest.approx(0.427431372549019, rel = 1e-10)
+    # one-way and ANCOVA agree with _covariate_fit
+    rng = np.random.default_rng(0)
+    Z = rng.normal(size = (30, 14))
+    Z[rng.random(Z.shape) < 0.1] = np.nan
+    for formula, cov in [('~ a', None), ('~ a + x', meta[['x']])]:
+        des = _design_matrix(meta, formula)
+        r, old = _linear_fit(Z, des, _hypothesis(des, 'a')), _covariate_fit(Z, meta['a'].to_numpy(), cov, list(meta.index))
+        assert np.allclose(r['ssr'], old[1], equal_nan = True) and np.allclose(r['dfr'], old[2], equal_nan = True) and np.allclose(r['ssh'], old[3], equal_nan = True)
+    # a level not measured drops out, as R's lm drops it, unless the hypothesis involves it
+    W = np.where(meta['a'].to_numpy() == 'r', np.nan, y)[None]
+    assert np.isfinite(_linear_fit(W, d, _hypothesis(d, ('a', 'q', 'p')))['est']).all() and np.isnan(_linear_fit(W, d, _hypothesis(d, ('b', 'KO', 'WT')))['est']).all()
+    # a paired design: subject absorbs the factor that varies only between subjects, and the interaction is the difference of the mean differences within subjects
+    pm = pd.DataFrame({'s': [f'S{i // 2}' for i in range(16)], 'e': pd.Categorical(['pre', 'post'] * 8, ['pre', 'post']), 'w': ['G1'] * 8 + ['G2'] * 8}, index = [f'x{i}' for i in range(16)])
+    with pytest.warns(UserWarning, match = "'w' only varies between the levels of other terms"):
+        paired = _design_matrix(pm, '~ w + s + e + e:w')
+    assert paired['absorbed'] == [('w',)] and 'w[G2]' not in paired['columns']
+    for bad, msg in [('w', 'absorbed'), (('w', 'G2', 'G1'), 'not estimable')]:
+        with pytest.raises(ValueError, match = msg):
+            _hypothesis(paired, bad)
+    P = rng.normal(size = (5, 16))
+    P[0, 3] = np.nan  # one pair left incomplete
+    r = _linear_fit(P, paired, _hypothesis(paired, 'post:G2 - pre:G2 - (post:G1 - pre:G1)'))
+    D = P[:, 1::2] - P[:, 0::2]
+    U, V = D[:, :4], D[:, 4:]
+    nu, nv = np.isfinite(U).sum(axis = 1), np.isfinite(V).sum(axis = 1)
+    pooled = ((nu - 1) * np.nanvar(U, axis = 1, ddof = 1) + (nv - 1) * np.nanvar(V, axis = 1, ddof = 1)) / (nu + nv - 2)
+    assert np.allclose(r['est'][:, 0], np.nanmean(V, axis = 1) - np.nanmean(U, axis = 1)) and np.array_equal(r['dfr'], nu + nv - 2)
+    assert np.allclose(r['est'][:, 0] / np.sqrt(r['ssr'] / r['dfr'] * r['var']), (np.nanmean(V, axis = 1) - np.nanmean(U, axis = 1)) / np.sqrt(pooled * (1 / nu + 1 / nv)))
+    hidden = _linear_fit(P, dict(paired, data = None), _hypothesis(paired, 'e'))  # without the pairing, the general least squares
+    assert np.allclose(hidden['ssh'], _linear_fit(P, paired, _hypothesis(paired, 'e'))['ssh']) and np.allclose(hidden['ssr'], r['ssr'])
+    assert _linear_fit(P, _design_matrix(pm, '~ s'))['dfr'].tolist() == [7] + [8] * 4  # subject alone leaves nothing to difference
+    # a level seen only in subjects with no other sample: its column is absorbed, and the other levels are still compared within subjects
+    tri = pd.DataFrame({'s': ['S0', 'S0', 'S1', 'S1', 'S2', 'S2', 'S3', 'S3', 'S4', 'S5', 'S6'], 'g': ['NAT', 'tumor'] * 4 + ['tumor', 'duct', 'duct']}, index = [f'y{i}' for i in range(11)])
+    with pytest.warns(UserWarning, match = r"'g\[duct\]' only varies"):
+        tdes = _design_matrix(tri, '~ s + g')
+    with pytest.raises(ValueError, match = 'not estimable'):
+        _hypothesis(tdes, ('g', 'duct', 'NAT'))
+    T = rng.normal(size = (4, 11))
+    hyp = _hypothesis(tdes, ('g', 'tumor', 'NAT'))
+    fast, slow = _linear_fit(T, tdes, hyp), _linear_fit(T, dict(tdes, data = None), hyp)
+    assert np.allclose(fast['est'], (T[:, 1:8:2] - T[:, 0:8:2]).mean(axis = 1)[:, None]) and np.allclose(fast['ssh'], slow['ssh']) and np.allclose(fast['ssr'], slow['ssr']) and fast['dfr'].tolist() == [3] * 4
+    with pytest.raises(ValueError, match = 'goes in as those variables'):  # a group that merges a factor each subject keeps
+        _design_matrix(pd.DataFrame({'s': list('AABBCCDDEE'), 'g': ['hi_c', 'hi_s', 'lo_c', 'lo_s'] * 2 + ['hi_c', 'hi_s']}), '~ s + g')

@@ -1501,15 +1501,17 @@ def moderated_variance(residual_var: np.ndarray, # per-feature within-group vari
                        df_resid: float | np.ndarray,  # residual degrees of freedom of the design; per-feature when missingness makes it vary
                        neighbors: list[list[int]] | None = None  # per-feature indices of containment neighbors, for a local prior
                        ) -> tuple[np.ndarray, np.ndarray]:  # (posterior variance per feature, posterior degrees of freedom per feature)
-    "Empirical-Bayes moderation of feature variances; the prior is the geometric mean over each feature's containment neighborhood, or over all features when no graph is given"
+    "Empirical-Bayes moderation of feature variances; the prior is the geometric mean over each feature's containment neighborhood, or over all features when no graph is given. A variance at the floor (no spread at all) is moderated but takes no part in the prior"
     s2 = np.maximum(np.asarray(residual_var, dtype = float), 1e-12)
+    # a feature without any spread, such as a glycosite's reference glycoform (its log-ratio against itself), says nothing about the typical variance, and at log(1e-12) it collapsed the prior of every feature
+    info = s2 > 1e-12 if (s2 > 1e-12).any() else np.ones(len(s2), dtype = bool)
     d = np.maximum(np.broadcast_to(np.asarray(df_resid, dtype = float), s2.shape),
                    1e-6)  # a feature measured in fewer samples carries less information and must shrink harder, so the design df is kept per feature
     ls2 = np.log(s2)
     # Smyth's moment estimator for the prior degrees of freedom, so the amount of shrinkage is set by the data rather than chosen
     z = ls2 - digamma(d / 2) + np.log(d / 2)
-    v = (np.var(z, ddof = 1) if len(z) > 1 else 0.0) - np.mean(polygamma(1, d / 2))
-    cap = float(np.median(d)) / 8  # features sharing carriers share their sampling error, so the spread across them overstates how much the table knows about the prior
+    v = (np.var(z[info], ddof = 1) if info.sum() > 1 else 0.0) - np.mean(polygamma(1, d / 2)[info])
+    cap = float(np.median(d[info])) / 8  # features sharing carriers share their sampling error, so the spread across them overstates how much the table knows about the prior
     if v <= 0 or not np.isfinite(v):
         d0 = cap  # variances look homogeneous, so shrink as hard as the cap allows
     else:
@@ -1523,7 +1525,7 @@ def moderated_variance(residual_var: np.ndarray, # per-feature within-group vari
         # the prior may contribute a fraction of the typical feature's data, which stops a chance-homogeneous variance set from producing absurdly small p-values in tiny cohorts
         d0 = float(np.clip(2 * x, 0.1, cap))
     # Motifs that contain one another are measured on overlapping structures and so share measurement noise, which makes them a better variance reference than unrelated motifs
-    prior = np.array([np.exp(np.mean(ls2[nb + [i]])) if neighbors and nb else np.exp(np.mean(ls2))
+    prior = np.array([np.exp(np.mean(ls2[[j for j in nb + [i] if info[j]]])) if neighbors and any(info[j] for j in nb) else np.exp(np.mean(ls2[info]))
                       for i, nb in enumerate(neighbors if neighbors else [[]] * len(s2))])
     return (d0 * prior + d * s2) / (d0 + d), d + d0
 
@@ -1537,6 +1539,77 @@ def dag_neighbors(index: list[str], # feature labels in the order they are teste
     pos = {g: i for i, g in enumerate(index)}
     return [sorted({pos[x] for x in list(dag.predecessors(g)) + list(dag.successors(g)) if x in pos}) if g in dag else []
             for g in index]
+
+
+def _blocks(Y: np.ndarray, # features x samples, NaN where unmeasured
+            X: np.ndarray, # design, samples x columns
+            need: int | None = None # with a number, a block is skipped where one of the first need columns has no measured sample, the samples are too few for the model, or its columns are confounded
+            ):
+    "The least-squares fits of _covariate_fit and _linear_fit: one solve for every feature measured in every sample, one per feature for the rest (glycoproteomics leaves unmeasured cells NaN). Yields (features, samples used, design and values over them, solution, residual SS, rank)"
+    ok = np.isfinite(Y)
+    for rows, cols in ([np.flatnonzero(ok.all(axis = 1)), np.ones(Y.shape[1], dtype = bool)],) + tuple(([i], ok[i]) for i in np.flatnonzero(~ok.all(axis = 1))):
+        if not len(rows):
+            continue
+        Xf, Yb = X[cols], Y[np.ix_(rows, np.flatnonzero(cols))].T
+        if need is not None and (not Xf[:, :need].any(axis = 0).all() or Xf.shape[0] <= Xf.shape[1] or np.linalg.matrix_rank(Xf) < Xf.shape[1]):
+            continue
+        bf, _, rank, _ = np.linalg.lstsq(Xf, Yb, rcond = None)
+        yield rows, cols, Xf, Yb, bf, ((Yb - Xf @ bf) ** 2).sum(axis = 0), rank
+
+
+def _linear_fit(Y: np.ndarray, # features x samples, in the order of the design's samples, NaN where unmeasured
+                design: dict, # from _design_matrix
+                hypothesis: tuple | None = None # (cols, L, label) from _hypothesis
+                ) -> dict: # 'ssr', 'dfr'; with a hypothesis 'est' (features x its rows), 'ssh' and, for one row, 'var' (its variance over the residual variance); NaN for a feature the samples it was measured in cannot fit or test
+    "Least squares of every feature on a design, over the samples it was measured in, as R's lm does (a column those samples leave empty or confounded drops out, which leaves a hypothesis testable as long as it does not involve that column). A design of cells alone (each combination of its categorical variables its own mean) is solved in closed form, as cell means and the variance pooled within them; a subject term with at most two samples per subject, as the differences within subjects, which a paired two-group or paired 2 x 2 design turns into cells again"
+    X, Y = design['X'], np.asarray(Y, dtype = float)
+    p = X.shape[1]
+    cols, L = (list(range(p)), np.zeros((0, p))) if hypothesis is None else (list(hypothesis[0]), np.atleast_2d(hypothesis[1]))
+    scale, data, levels = 1.0, design.get('data'), design['levels']
+    for s in [s for s in levels if design['coding'].get((s,)) == ('contrast',) and len(design['term_columns'][(s,)]) == len(levels[s]) - 1] if data is not None else []:
+        own = [0] + design['term_columns'][(s,)]
+        rest = [k for k, c in enumerate(cols) if c in own]
+        if len(own) == p or data[s].astype(str).value_counts().max() > 2 or [cols[k] for k in rest] != own or np.abs(L[:, rest]).max(initial = 0) > 1e-12:
+            continue
+        # one mean per subject (s) and at most two samples each: the difference within each subject with two fits the other columns, with twice the residual variance, and a sample alone fits its own mean; each difference is taken in the direction that makes its design row's first nonzero entry positive, so pairs that differ alike share a cell
+        ecols, sv = [c for c in range(p) if c not in own], data[s].astype(str).to_numpy()
+        pairs = np.array([np.flatnonzero(sv == x) for x in levels[s] if (sv == x).sum() == 2]).reshape(-1, 2)
+        XD = X[pairs[:, 1]][:, ecols] - X[pairs[:, 0]][:, ecols]
+        flip = np.where(XD[np.arange(len(XD)), (XD != 0).argmax(axis = 1)] < 0, -1.0, 1.0)
+        Y, X, scale = (Y[:, pairs[:, 1]] - Y[:, pairs[:, 0]]) * flip, XD * flip[:, None], 2.0
+        L, cols, p = np.delete(L, rest, axis = 1), [ecols.index(c) for c in cols if c in ecols], len(ecols)
+        break
+    ok = np.isfinite(Y)
+
+    def solve(Xd, Lh):  # residual SS and df of the design Xd, and the estimates of the hypothesis Lh over its columns with their covariance over the residual variance
+        m, q = len(Y), len(Lh)
+        ss, df, est, W = np.full(m, np.nan), np.full(m, np.nan), np.full((m, q), np.nan), np.full((m, q, q), np.nan)
+        cells, code = np.unique(Xd, axis = 0, return_inverse = True)
+        if len(cells) == Xd.shape[1] == np.linalg.matrix_rank(cells):  # one mean per cell: L b = C mu with C = L T^-1 (T the cells' rows), whose covariance is C diag(1 / n) C'; a cell without samples drops out where C does not involve it
+            K, C = [code.ravel() == c for c in range(len(cells))], Lh @ np.linalg.inv(cells)
+            cnt = np.stack([ok[:, k].sum(axis = 1) for k in K], axis = 1)
+            mu = np.stack([np.nansum(Y[:, k], axis = 1) for k in K], axis = 1) / np.maximum(cnt, 1)
+            fit = (cnt.sum(axis = 1) > (cnt > 0).sum(axis = 1)) & ~((cnt == 0) & (np.abs(C) > 1e-9).any(axis = 0)).any(axis = 1)
+            ss[fit] = sum(np.nansum((Y[fit][:, k] - mu[fit, c, None]) ** 2, axis = 1) for c, k in enumerate(K))
+            df[fit], est[fit], W[fit] = cnt[fit].sum(axis = 1) - (cnt[fit] > 0).sum(axis = 1), mu[fit] @ C.T, np.einsum('qc,fc,rc->fqr', C, 1 / np.maximum(cnt[fit], 1), C)
+            return ss, df, est, W
+        for rows, _, Xf, _, b, r, rank in _blocks(Y, Xd):
+            sing, Vt = np.linalg.svd(Xf)[1:]
+            if len(Xf) <= rank or np.abs(Lh @ Vt[rank:].T).max(initial = 0) > 1e-8 * max(np.abs(Lh).max(initial = 0), 1):
+                continue  # no residual df, or the hypothesis involves a column the measured samples leave empty or confounded
+            LV = Lh @ Vt[:rank].T / sing[:rank]
+            ss[rows], df[rows], est[rows], W[rows] = r, len(Xf) - rank, (Lh @ b).T, LV @ LV.T
+        return ss, df, est, W
+
+    ssr, dfr, est, W = solve(X, L if len(cols) == p else np.zeros((0, p)))
+    if len(cols) < p:  # a type II term: its sum of squares in the model of the terms that do not contain it, over the residual variance of the whole design
+        est, W = solve(X[:, cols], L)[2:]
+    ssh, fin = np.full(len(Y), np.nan), np.isfinite(dfr) & np.isfinite(W).all(axis = (1, 2))
+    ssh[fin] = (est[fin] * np.linalg.solve(W[fin], est[fin][..., None])[..., 0]).sum(axis = 1)
+    out = dict(ssr = ssr / scale, dfr = dfr)
+    if hypothesis is not None:
+        out.update(est = np.where(fin[:, None], est, np.nan), ssh = ssh / scale, var = np.where(fin, W[:, 0, 0] * scale, np.nan) if len(L) == 1 else np.full(len(Y), np.nan))
+    return out
 
 
 def _moderated_test(s2: np.ndarray, # residual variance per feature
@@ -1658,17 +1731,9 @@ def _covariate_fit(X: np.ndarray, # features x samples, NaN where a cell was nev
         raise ValueError("The covariates are confounded with the groups or with each other (a covariate is constant within each group, repeats the grouping, or repeats another covariate), so their effects cannot be told apart.")
     n, p = X.shape[0], Z.shape[1]
     adj, ssr, dfr, ssb, cvar = np.full(X.shape, np.nan), np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan)
-    ok = np.isfinite(X)
-    # one least-squares solve for every feature measured in every sample, a solve per feature for the rest (glycoproteomics leaves unmeasured cells NaN)
-    for rows, cols in ([np.flatnonzero(ok.all(axis = 1)), np.ones(X.shape[1], dtype = bool)],) + tuple(([i], ok[i]) for i in np.flatnonzero(~ok.all(axis = 1))):
-        if not len(rows):
-            continue
-        Xf, Xr, Y = full[cols], reduced[cols], X[np.ix_(rows, np.flatnonzero(cols))].T
-        if not Xf[:, :G.shape[1]].any(axis = 0).all() or Xf.shape[0] <= Xf.shape[1] or np.linalg.matrix_rank(Xf) < Xf.shape[1]:
-            continue  # a group without measured samples, too few samples for the model, or the covariates confounded with the groups among them
-        bf = np.linalg.lstsq(Xf, Y, rcond = None)[0]
-        res = Y - Xf @ bf
-        ssr[rows] = (res ** 2).sum(axis = 0)
+    for rows, cols, Xf, Y, bf, ss, _ in _blocks(X, full, G.shape[1]):
+        Xr = reduced[cols]
+        ssr[rows] = ss
         dfr[rows] = Xf.shape[0] - Xf.shape[1]
         adj[np.ix_(rows, np.flatnonzero(cols))] = (Y - Z[cols] @ bf[Xf.shape[1] - p:]).T
         if C is not None:  # the Wald form of the contrasts' sum of squares, (C.b)' (C V C')^-1 C.b, with V the cell means' part of (X'X)^-1

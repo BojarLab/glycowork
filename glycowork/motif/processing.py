@@ -188,7 +188,7 @@ PDB_TO_IUPAC = {'NDG': 'GlcNAc(a', 'NAG': 'GlcNAc(b', 'MAN': 'Man(a', 'BMA': 'Ma
                 'GLC': 'Glc(a', '0WB': 'ManNAc(b', 'ZAD': 'D-Araf(a', '0aD': 'Araf(a', '2aD': 'Araf(a', '3aD': 'Araf(a', 'YIO': 'Gal1S(b', 'BDF': 'Fru(b', 'RIP': 'Rib(b',
                 'IDR': 'IdoA(a', 'RAM': 'Rha(a', 'RHM': 'Rha(b', 'RM4': 'Rha(b', 'XXR': 'D-Rha(a', '0aU': 'Araf(b', '2aU': 'Araf(b', '3aU': 'Araf(b', 'ZaU': 'Araf(b', 'TYV': 'Tyv(a', 'ABE': 'Abe(a', 'ARW': 'D-Ara1Me(b',
                 '0AU': 'D-Araf(b', '2AU': 'D-Araf(b', '3AU': 'D-Araf(b', '0AD': 'D-Araf(a', '2AD': 'D-Araf(a', '3AD': 'D-Araf(a', '5AD': 'D-Araf(a', '3HA': 'D-Rha(a', 'ARB': 'D-Ara(b', 'MUR': 'MurNAc(b', 'MGC': 'GalNAc1Me(a', 'GXL': 'L-Gal(a',
-                'A2G': 'GalNAc(a', 'NGA': 'GalNAc(b', 'YYQ': 'L-GlcNAc(a', 'XYP': 'Xyl(b', 'XYS': 'Xyl(a', 'WOA': 'GalA(b', '3OA': 'GalA(a', 'TOA': 'GalA(a', 'GCV': 'GlcA4Me(a', 'VDV': 'D-Allf(a', 'VDS': 'D-Allf(b',
+                'A2G': 'GalNAc(a', 'NGA': 'GalNAc(b', 'YYQ': 'L-GlcNAc(a', 'XYP': 'Xyl(b', 'XYS': 'Xyl(a', 'WOA': 'GalA(a', '3OA': 'GalA(a', 'TOA': 'GalA(a', 'GCV': 'GlcA4Me(a', 'VDV': 'D-Allf(a', 'VDS': 'D-Allf(b',
                 'XYZ': 'Xylf(b', '1CU': 'Fruf(b', '0CU': 'Fruf(b', '4CD': 'Fruf(a', '1CD': 'Fruf(a', 'LXC': 'L-Xyl(b', 'HSY': 'L-Xyl(a', 'SIA': 'Neu5Ac(a', 'SLB': 'Neu5Ac(b', 'FRU': 'Fruf(b', 'AHR': 'Araf(a', '2GS': 'Gal2Me(a',
                 'NGC': 'Neu5Gc(a', 'NGE': 'Neu5Gc(b', 'BDP': 'GlcA(b', 'GCU': 'GlcA(a', 'VYS': 'GlcNS(a', '0YS': 'GlcNS(a', '4YS': 'GlcNS(a', '6YS': 'GlcNS(a', 'UYS': 'GlcNS(a', 'QYS': 'GlcNS(a', 'GCS': 'GlcN(b',
                 'PA1': 'GlcN(a', 'ROH': ' ', 'BGC': 'Glc(b', '0OA': 'GalA(a', '4OA': 'GalA(a', '4OB': 'GalA(b', 'ZOA': 'GalA(a', 'BCA': '2-4-diacetimido-2-4-6-trideoxyhexose(a', 'BTR': 'QuiNAc4NAc(b', 'ASO': '1,5-Anhydro-Glc-ol(?', 'L6N': 'Glc6Me(?', 'BM3': 'ManNAc(a',
@@ -204,7 +204,9 @@ PDB_TO_IUPAC = {'NDG': 'GlcNAc(a', 'NAG': 'GlcNAc(b', 'MAN': 'Man(a', 'BMA': 'Ma
                 "A2G6SO3": "GalNAc6S(a", "GLC6SO3": "Glc6S(a", "0KN": "Kdn(a", "0eB": "Alt(a", "0bA": "Sor(a", "0JA": "Tag(a", "0NB": "D-All(a", 'FUC2MEX': 'Fuc2Me(a', 'FUC3MEX': 'Fuc3Me(a', 'FUC4MEX': 'Fuc4Me(a',
                 'RAM2MEX': 'Rha2Me(a', 'RAM3MEX': 'Rha3Me(a', 'FUC2MEX3MEX': 'Fuc2Me3Me(a', 'FUC2MEX4MEX': 'Fuc2Me4Me(a', 'FUC3MEX4MEX': 'Fuc3Me4Me(a', '0WA': 'ManNAc(a', '0RU': 'Ribf(a',
                 '0QB': 'Qui(a', '0PD': 'Psif(a', '0DA': 'Lyx(a', '0kB': 'L-Gul(a', '0tA': 'L-Tal(a', 'NBG': 'GlcNAc(b', 'KDO': 'Kdo(a', '0KO': 'Kdo(a', '4aA': 'Ara(a', "UYS6SO36SO3": "GlcNS6S(a", "IDR2SO32SO3": "IdoA2S(a",
-                "BGC6SO3": "Glc6S(b", "NGA3SO3": "GalNAc3S(b", "NGA6SO3": "GalNAc6S(b", "NGA4SO36SO3": "GalNAc4S6S(b", "GAL3SO34SO3": "Gal3S4S(b"}
+                "BGC6SO3": "Glc6S(b", "NGA3SO3": "GalNAc3S(b", "NGA6SO3": "GalNAc6S(b", "NGA4SO36SO3": "GalNAc4S6S(b", "GAL3SO34SO3": "Gal3S4S(b",
+                "ZaD": "Araf(a", "5AU": "D-Araf(b", "3BC": "2-4-diacetimido-2-4-6-trideoxyhexose(a", "0eA": "Alt(a", "0NA": "D-All(a", "0CD": "Fruf(a", "0OB": "GalA(b", "0uB": "IdoA(b",
+                "0kA": "L-Gul(a", "0tB": "L-Tal(b", "0SB": "Neu5Ac(b", "8SB": "Neu5Ac(b", "0PU": "Psif(b", "0QA": "Qui(a", "0RD": "Ribf(a", "0bB": "Sor(b", "0JB": "Tag(b"}
 
 
 def rescue_glycans(func: Callable  # Function to wrap, taking its glycan(s) as first parameter

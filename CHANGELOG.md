@@ -9,7 +9,8 @@
 ##### Changed 🔄
 
 ##### Fixed 🐛
-- `PDB_TO_IUPAC` maps furanose residue codes to furanoses and D-arabinose codes to `D-Ara` (`0AD` is `D-Araf(a`) ()
+- `PDB_TO_IUPAC` maps furanose residue codes to furanoses and D-arabinose codes to `D-Ara` (`0AD` is `D-Araf(a`) (c4e0d93)
+- `PDB_TO_IUPAC` maps `WOA` to `GalA(a` (was `GalA(b`) and adds the 17 reducing-end GLYCAM codes of GlycoShape's current downloads (`ZaD`, `5AU`, `3BC`, `8SB`, and monosaccharide codes such as `0SB` and `0CD`), so glycontact annotates their structures ()
 
 ##### Deprecated ⚠️
 
@@ -19,4 +20,13 @@
 
 #### annotate
 ##### Fixed 🐛
-- `annotate_dataset` counts furanoses and ketoses (`Araf`, `Fru`) in the class columns (`Pen`, `Hex`) of datasets mixing structures and compositions ()
+- `annotate_dataset` counts furanoses and ketoses (`Araf`, `Fru`) in the class columns (`Pen`, `Hex`) of datasets mixing structures and compositions (c4e0d93)
+
+### glycan_data
+#### loader
+##### Added ✨
+- `GlycoDataFrame.metadata` holds a dataset's per-sample variables, such as `subject` or `day` ()
+
+#### stats
+##### Fixed 🐛
+- `moderated_variance` leaves zero variances, such as a glycosite's reference glycoform, out of the prior ()

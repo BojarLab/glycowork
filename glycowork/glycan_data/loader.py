@@ -138,6 +138,18 @@ class LazyLoader:
                     self._provenance_map = pd.read_csv(f).set_index('dataset').to_dict(orient = 'index')
             except FileNotFoundError:
                 self._provenance_map = {}
+            try:
+                with resources.files(f"{self.package}.{self.directory}").joinpath("sample_metadata.csv").open(
+                        encoding = 'utf-8-sig') as f:
+                    sm = pd.read_csv(f, dtype = str, keep_default_na = False)
+                self._metadata_map = {}
+                for (dataset, variable), sub in sm.groupby(['dataset', 'variable'], sort = False):
+                    num = pd.to_numeric(sub['value'], errors = 'coerce')
+                    # numbers stay numeric, so a formula fits a slope unless C() makes them categorical; other values keep the order the table lists them in, reference first
+                    values = num.to_numpy() if num.notna().all() else pd.Categorical(sub['value'], categories = list(dict.fromkeys(sub['value'])))
+                    self._metadata_map.setdefault(dataset, {})[variable] = pd.Series(values, index = sub['sample'].to_numpy())
+            except FileNotFoundError:
+                self._metadata_map = {}
         return
 
     def __getattr__(self, name):
@@ -158,10 +170,13 @@ class LazyLoader:
                     dataset_key = f"{self.prefix}{name}"
                     contrasts = self._contrasts_map.get(dataset_key, {})
                     paired = self._paired_map.get(dataset_key, False)
+                    metadata = pd.DataFrame({'group': pd.Categorical(list(contrasts.values()), categories = list(dict.fromkeys(contrasts.values())))}, index = pd.Index(list(contrasts), name = 'sample'))
+                    for variable, values in self._metadata_map.get(dataset_key, {}).items():
+                        metadata[variable] = values  # aligned on sample names, so a sample the table leaves out gets NaN
                     # contrasts.csv keys datasets with the loader prefix, datasets_metadata.csv without it, so accept either spelling
                     self._datasets[name] = GlycoDataFrame(_df, contrasts = contrasts, paired = paired, name = name,
                                                           provenance = self._provenance_map.get(
-                                                              dataset_key) or self._provenance_map.get(name, {}))
+                                                              dataset_key) or self._provenance_map.get(name, {}), metadata = metadata)
             except FileNotFoundError:
                 raise AttributeError(
                     f"No dataset named {name} available under {self.directory} with prefix {self.prefix}")
