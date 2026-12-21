@@ -418,13 +418,40 @@ def _factor_fit(L: np.ndarray, # log2 abundances, glycans as rows and samples as
     # crawled along it: 30 stopped up to 2.3 log2 short of the optimum, which took up to 9,000; every round now also takes the best shift, solved for exactly
     om = 1e-6 + np.broadcast_to(pw, (n,))
     q, pen_shift = np.broadcast_to(pw * pm, (n,)) / om, m * np.diag([1e-6] + [beta] * k + [1.0] * r)
-    R = None
+    # Glycans measured in the same samples share their normal equations, which are formed once per such pattern. The large work arrays are made by the first round's
+    # expressions and refilled in place: their memory layout (that of L, often column-major from pandas) decides how matmul hands them to BLAS, and so the last bits
+    Wu, inv = np.unique(W, axis = 0, return_inverse = True)
+    inv, WD, WS, E, Ey, R, R_old = inv.ravel(), None, None, None, None, None, None
     for _ in range(max_iter):
         D = np.column_stack([np.ones(n), F, U])
-        sol = np.linalg.solve((D.T * W.T[:, None]) @ D + pen_sample, (((Lz - mu[:, None]) * W).T @ D)[..., None])[..., 0]
+        E = (Lz - mu[:, None]) * W if E is None else np.multiply(np.subtract(Lz, mu[:, None], out = E), W, out = E)
+        if WD is None:  # each mask is laid out like its product, so a refill runs over whole rows instead of one design row at a time
+            WD = D.T * W.T[:, None]
+            WDm = np.empty_like(WD, dtype = bool)
+            WDm[...] = W.T[:, None] > 0
+        else:
+            np.multiply(D.T, WDm, out = WD)
+        lhs = WD @ D
+        lhs += pen_sample
+        sol = np.linalg.solve(lhs, (E.T @ D)[..., None])[..., 0]
         b, A, V = sol[:, 0], sol[:, 1:1 + k], sol[:, 1 + k:]
         S = np.column_stack([np.ones(m), V])
-        G, y = (S.T * W[:, None]) @ S + pen_glycan, (W * (Lz - b - F @ A.T)) @ S
+        if WS is None:
+            WS = S.T * Wu[:, None]
+            WSm = np.empty_like(WS, dtype = bool)
+            WSm[...] = Wu[:, None] > 0
+        else:
+            np.multiply(S.T, WSm, out = WS)
+        G = (WS @ S)[inv]
+        G += pen_glycan
+        if Ey is None:
+            Ey = W * (Lz - b - F @ A.T)
+        else:
+            np.subtract(Lz, b, out = Ey)
+            if k:
+                Ey -= F @ A.T
+            Ey *= W
+        y = Ey @ S
         if prior is not None:  # the prior enters as one more cell of its weight at its mean, on the intercept only
             G[:, 0, 0] += prior[1]
             y[:, 0] += prior[1] * prior[0]
@@ -435,8 +462,10 @@ def _factor_fit(L: np.ndarray, # log2 abundances, glycans as rows and samples as
         mu, b, A, V = mu + H @ g, b - g[0], A + g[1:1 + k], V + g[1 + k:]
         u = np.linalg.solve(n * np.eye(r) + 1e-6 * V.T @ V, 1e-6 * V.T @ b - U.sum(axis = 0))
         U, b = U + u, b - V @ u
-        R_old, R = R, mu[:, None] + b + F @ A.T + U @ V.T
-        if R_old is not None and np.abs(R - R_old).max() < tol:
+        R_old, R = R, (mu[:, None] + b if R_old is None else np.add(mu[:, None], b, out = R_old))
+        R += F @ A.T if k else 0.0  # as adding the empty product's zeros does
+        R += U @ V.T
+        if R_old is not None and np.abs(np.subtract(R, R_old, out = E), out = E).max() < tol:
             break
     return R
 
@@ -548,37 +577,50 @@ def _partner_fit(L: np.ndarray, # log2 abundances, glycans as rows and samples a
     Lz2 = Lz ** 2
     K, var_k, R = np.zeros((n, min(k, n)), dtype = int), np.zeros((n, min(k, n))), np.zeros((n, min(k, n)))
     step = max(1, int(1e7 // n))  # rows per block, so the n x n pairwise statistics of large glycoproteomics tables (tens of thousands of glycoforms) never sit in memory at once
+    # the blocks are made once and refilled in place rather than allocated anew for each of the hundreds of blocks of a large table
+    Qb, S1b, S2b, Tb, Mb = (np.empty((min(step, n), n)) for _ in range(5))
+    Bb, Fb, Lb, Eb = (np.empty((min(step, n), n), dtype = bool) for _ in range(4))
     for s in range(0, n, step):
         b = slice(s, min(s + step, n))
-        # co-observed sums of each pairwise log-ratio and its square, as matrix products instead of an n x n x samples tensor; the same operations as (S2 - S1 * mean) / (Q - 1) in the same order, but written into existing blocks, since allocating a fresh block of the pairwise statistics for every step cost as much as the arithmetic
-        Q, S1, S2, T = Oi[b] @ Oi.T, Lz[b] @ Oi.T, Lz2[b] @ Oi.T, 2 * Lz[b] @ Lz.T  # (2 * Lz[b]) @ Lz.T as before: Lz[b] @ Lz.T of a whole-table block is one buffer times its transpose, which numpy hands to BLAS syrk, rounding differently
-        S1 -= Oi[b] @ Lz.T
-        S2 += Oi[b] @ Lz2.T
+        h = b.stop - b.start
+        # co-observed sums of each pairwise log-ratio and its square, as matrix products instead of an n x n x samples tensor; the same operations as (S2 - S1 * mean) / (Q - 1) in the same order
+        Q, S1, S2, T, mean = np.matmul(Oi[b], Oi.T, out = Qb[:h]), np.matmul(Lz[b], Oi.T, out = S1b[:h]), np.matmul(Lz2[b], Oi.T, out = S2b[:h]), np.matmul(2 * Lz[b], Lz.T, out = Tb[:h]), Mb[:h]  # (2 * Lz[b]) @ Lz.T as before: Lz[b] @ Lz.T of a whole-table block is one buffer times its transpose, which numpy hands to BLAS syrk, rounding differently
+        S1 -= np.matmul(Oi[b], Lz.T, out = mean)
+        S2 += np.matmul(Oi[b], Lz2.T, out = mean)
         S2 -= T
         with np.errstate(divide = 'ignore', invalid = 'ignore'):
-            mean = S1 / Q
+            np.divide(S1, Q, out = mean)
             Q -= 1
             var = np.divide(np.subtract(S2, np.multiply(S1, mean, out = T), out = T), Q, out = T)
-        bad = Q < 2
-        bad |= ~np.isfinite(var)
-        bad[np.arange(b.stop - b.start), np.arange(b.start, b.stop)] = True
-        var[bad] = np.inf
+        bad = np.less(Q, 2, out = Bb[:h])
+        bad |= np.logical_not(np.isfinite(var, out = Fb[:h]), out = Fb[:h])
+        bad[np.arange(h), np.arange(b.start, b.stop)] = True
+        np.copyto(var, np.inf, where = bad)
         # rounded, so that ratios equally stable in exact arithmetic tie, as on data rounded to 0.1 %, instead of being ordered by the rounding of the sums above
         np.round(var, 10, out = var)
-        # the k most stable partners as a stable argsort would order them (ties by index), from a partition instead of sorting every row in full, which took half of the imputation on large glycoproteomics tables
-        kth = np.partition(var, K.shape[1] - 1, axis = 1)[:, K.shape[1] - 1:K.shape[1]]
-        less, tie = var < kth, var == kth
-        idx = np.nonzero(less | (tie & (np.cumsum(tie, axis = 1) <= K.shape[1] - less.sum(axis = 1, keepdims = True))))[1].reshape(-1, K.shape[1])
+        # the k most stable partners as a stable argsort would order them (ties by index), from a partition instead of sorting every row in full, which took half of the imputation on large glycoproteomics tables;
+        # where more partners tie at the k-th value than places are left, the first ones by position take them, and only those rows need the running count
+        np.copyto(S2, var)
+        S2.partition(K.shape[1] - 1, axis = 1)
+        less, tie = np.less(var, S2[:, K.shape[1] - 1:K.shape[1]], out = Lb[:h]), np.equal(var, S2[:, K.shape[1] - 1:K.shape[1]], out = Eb[:h])
+        need = K.shape[1] - less.sum(axis = 1)
+        sel, crowded = np.logical_or(less, tie, out = Fb[:h]), np.flatnonzero(tie.sum(axis = 1) > need)
+        sel[crowded] = less[crowded] | (tie[crowded] & (np.cumsum(tie[crowded], axis = 1) <= need[crowded, None]))
+        idx = np.nonzero(sel)[1].reshape(-1, K.shape[1])
         K[b] = np.take_along_axis(idx, np.argsort(np.take_along_axis(var, idx, axis = 1), axis = 1, kind = 'stable'), axis = 1)
         var_k[b], R[b] = np.take_along_axis(var, K[b], axis = 1), np.take_along_axis(mean, K[b], axis = 1)
     w = 1 / (var_k + 0.05)
     R[w == 0] = 0
     mu = Lz.sum(axis = 1) / np.maximum(Oi.sum(axis = 1), 1)
     Z, P = np.where(O, L, mu[:, None]), np.repeat(mu[:, None], m, axis = 1)
+    ww = w[..., None] * np.where(O[K], 1.0, 0.25)  # an imputed partner counts, but less than a measured one
+    den = ww.sum(axis = 1)
+    has, den, buf = den > 0, np.maximum(den, 1e-12), np.empty_like(ww)
     for _ in range(iters):
-        ww = w[..., None] * np.where(O[K], 1.0, 0.25)  # an imputed partner counts, but less than a measured one
-        den = ww.sum(axis = 1)
-        P = np.where(den > 0, (ww * (Z[K] + R[..., None])).sum(axis = 1) / np.maximum(den, 1e-12), mu[:, None])
+        np.take(Z, K, axis = 0, out = buf)
+        buf += R[..., None]
+        buf *= ww
+        P = np.where(has, buf.sum(axis = 1) / den, mu[:, None])
         Z = np.where(O, L, P)
     return P
 

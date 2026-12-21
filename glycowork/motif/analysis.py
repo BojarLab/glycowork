@@ -1682,7 +1682,7 @@ def get_glycanova(
     df_out['significant'] = significance
     if posthoc:
         ug_ph, srd = np.unique(garr), {}
-        iu = np.triu_indices(len(ug_ph), k = 1)
+        iu, members_ph = np.triu_indices(len(ug_ph), k = 1), [np.flatnonzero(garr == g).tolist() for g in ug_ph]
         for i, glycan in enumerate(df.index):
             if significance[i] and interaction is not None:
                 # The contrasts the interaction is made of: the difference between two groups at one factor level minus the one at another, t-tests on the variance pooled within cells with
@@ -1707,9 +1707,8 @@ def get_glycanova(
                                                          'reject': padj[j] < alpha} for j, (a1, a2, b1, b2) in enumerate(quads)])
                 continue
             if significance[i] and absent[i]:
-                means_ph = np.asarray([np.mean(X[i][garr == g]) for g in ug_ph])
-                pv = np.array([detection_test(absent_rows.loc[[glycan], df.columns].to_numpy(), [np.flatnonzero(garr == ug_ph[a]).tolist(), np.flatnonzero(garr == ug_ph[b]).tolist()])[0][0]
-                               for a, b in zip(*iu)])
+                means_ph, det = np.asarray([np.mean(X[i][garr == g]) for g in ug_ph]), absent_rows.loc[[glycan], df.columns].to_numpy()
+                pv = np.array([detection_test(det, [members_ph[a], members_ph[b]])[0][0] for a, b in zip(*iu)])
                 order = np.argsort(pv)
                 holm = np.empty(len(pv))
                 holm[order] = np.minimum(np.maximum.accumulate((len(pv) - np.arange(len(pv))) * pv[order]), 1)

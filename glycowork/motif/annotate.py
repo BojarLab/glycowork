@@ -548,7 +548,7 @@ def get_composition_dag(
     A = abundances.loc[cols].values if abundances is not None else None
     dag = nx.DiGraph()
     dag.add_nodes_from(cols)
-    blocks = {}
+    blocks, contained = {}, {}
     for i, c in enumerate(cols):
         blocks.setdefault(site[c], []).append(i)
     for members in blocks.values():
@@ -559,7 +559,11 @@ def get_composition_dag(
         for i, j in zip(*np.nonzero(le)):
             # decided per pair rather than per block, so one composition-only label no longer costs every sequence at its glycosite the real containment relation
             if i != j and cols[m[i]] in struct and cols[m[j]] in struct:
-                le[i, j] = subgraph_isomorphism(struct[cols[m[j]]], struct[cols[m[i]]])
+                # the same two structures meet at many glycosites, and whether one contains the other depends only on their sequences
+                key = (str(cols[m[j]]).rpartition('_')[2], str(cols[m[i]]).rpartition('_')[2])
+                if key not in contained:
+                    contained[key] = subgraph_isomorphism(struct[cols[m[j]]], struct[cols[m[i]]])
+                le[i, j] = contained[key]
         # equal parts are ordered by position, which makes the order total and the DAG acyclic
         M = le & (~le.T | (m[:, None] < m[None, :]))
         if A is not None:
