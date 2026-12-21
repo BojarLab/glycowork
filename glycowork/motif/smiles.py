@@ -481,20 +481,20 @@ def _place(token: str, # Monosaccharide token, for error messages
 
 _FLIP = str.maketrans('RL', 'LR')
 _FISCHER_NAMES = {sides: f"{dl}-{name}" for name, fischer in FISCHER.items() for dl, sides in (('D', fischer), ('L', fischer.translate(_FLIP)))}  # Fischer sides of either enantiomer: its name
+_FISCHER_SIDES = {name: sides for sides, name in _FISCHER_NAMES.items()}
 
 
-def _alditol_from_last_carbon(token: str # Alditol token, such as 'Rib5P-ol' or 'Glc6P-ol'
-                               ) -> tuple | None: # (The same alditol numbered from its other end, as in L-Rib1P-ol or L-Gul1P-ol, its number of carbons), or None if it cannot be renumbered
+def _alditol_from_last_carbon(token: str, # Alditol token, such as 'Rib5P-ol' or 'Glc6P-ol'
+                              donor: str # Position its linkage leaves from
+                              ) -> tuple | None: # (The same alditol numbered from its other end, as in L-Rib1P-ol or L-Gul1P-ol, its number of carbons), or None unless it leaves its last carbon and has a configuration to turn around
     "Name an alditol from its last carbon, so that a linkage leaving that carbon, as in the polyribitol phosphate Rib5P-ol(5-1)Rib5P-ol, leaves C1 instead"
-    skeleton, mods, enantiomer, form, anhydro = _split_token(token)
-    if form != '-ol' or anhydro or (skeleton not in FISCHER and skeleton not in ('Pen', 'Hex')):
+    skeleton, mods, enantiomer, _, anhydro = _split_token(token)
+    sides = _FISCHER_SIDES.get(f"{enantiomer or ENANTIOMER.get(skeleton, 'D')}-{skeleton}", '')
+    carbons = len(sides) + 2
+    if anhydro or not sides or donor != str(carbons):
         return None
-    sides = FISCHER.get(skeleton, '')
-    sides = sides if (enantiomer or ENANTIOMER.get(skeleton, 'D')) == 'D' else sides.translate(_FLIP)
-    name = _FISCHER_NAMES[sides[::-1].translate(_FLIP)] if sides else skeleton  # read from the other end, the Fischer projection turns upside down; Pen and Hex have no stereochemistry to turn
-    carbons = len(sides) + 2 if sides else CARBONS[skeleton]
-    # an amine or N-acyl without a position sits on C2 (GlcNAc-ol), which needs its number from the other end
-    return name + ''.join(f"{carbons + 1 - (position or 2) if position or mod[0] == 'N' else ''}{mod}" for position, mod in mods) + '-ol', carbons
+    # read from the other end, the Fischer projection turns upside down; an amine or N-acyl without a position sits on C2 (GlcNAc-ol), which needs its number from that end too
+    return _FISCHER_NAMES[sides[::-1].translate(_FLIP)] + ''.join(f"{carbons + 1 - (position or 2)}{mod}" if position or mod[0] == 'N' else mod for position, mod in mods) + '-ol', carbons
 
 
 def _ring_digit(n: int # Ring-closure index
@@ -516,15 +516,13 @@ def graph_to_smiles(graph: GlycanGraph | nx.DiGraph,  # Glycan graph, as produce
     if len(_component(graph, next(iter(graph)))) != len(graph):
         raise GlycanSMILESError('glycan graph is disconnected; a floating substituent has no defined attachment point')
     labels = {n: graph.nodes[n]['string_labels'] for n in graph.nodes}
-    for node, link in [(n, next(iter(graph.pred[n]))) for n in labels if labels[n].endswith('-ol') and graph.pred[n]]:  # an alditol linked from its last carbon is built as the same alditol numbered from that end
-        donor = labels[link].split('-')[0].lstrip('ab?')
-        renumbered = _alditol_from_last_carbon(labels[node]) if donor.isdigit() and donor != '1' else None
-        if renumbered and donor == str(renumbered[1]):
+    for node, link in ((node, link) for node in labels for link in graph.pred[node]):  # an alditol linked from its last carbon is built as the same alditol numbered from that end
+        if labels[node].endswith('-ol') and (renumbered := _alditol_from_last_carbon(labels[node], labels[link].split('-')[0].lstrip('ab?'))):
             labels[node], carbons = renumbered
             labels[link] = '1-' + labels[link].split('-', 1)[1]
             for child_link in graph.succ[node]:
                 start, target = labels[child_link].rsplit('-', 1)
-                labels[child_link] = start + '-' + '/'.join(str(carbons + 1 - int(p)) if p.isdigit() else p for p in target.split('/'))
+                labels[child_link] = start + '-' + re.sub(r'\d+', lambda m: str(carbons + 1 - int(m.group())), target)
 
     def splice(fragment, owners, slot, piece, piece_owners):
         start = fragment.index(slot)

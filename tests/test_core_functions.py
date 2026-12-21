@@ -1395,14 +1395,14 @@ def test_smiles_alditol_linked_from_its_last_carbon():
     assert smiles_to_iupac(glycan_to_smiles('Ribf(b1-1)Rib5P-ol(5-3)Ribf')) == 'Ribf(b1-5)L-Rib1P-ol(1-3)Ribf'  # the reader, which goes by the atoms, agrees
     assert Chem.CanonSmiles(glycan_to_smiles('Ribf(b1-1)Rib5P-ol(5-3)Ribf')) != Chem.CanonSmiles(glycan_to_smiles('Ribf(b1-5)Rib1P-ol(1-3)Ribf'))  # not the enantiomeric ribitol
     assert IUPAC_to_SMILES(['Ribf(b1-1)Rib5P-ol(5-3)Ribf(b1-1)Rib5P-ol(5-3)Ribf'])[0] != ''  # df_glycan's Hib repeat, which came back empty
-    # positions of the children move with it, also alternatives and unknown ones, and a chain without stereochemistry only renumbers
+    # positions of the children move with it, also alternatives and unknown ones
     for glycan, renumbered in [('Gal(b1-1/2)Rib5P-ol(5-3)Ribf', 'Gal(b1-5/4)L-Rib1P-ol(1-3)Ribf'), ('Gal(b1-?)Rib5P-ol(5-3)Ribf', 'Gal(b1-?)L-Rib1P-ol(1-3)Ribf'),
-                               ('Hex-ol(6-3)Gal', 'Hex-ol(1-3)Gal'), ('Pen2P-ol(5-1)Gal', 'Pen4P-ol(1-1)Gal'), ('Ery-ol(4-1)Gal', 'L-Ery-ol(1-1)Gal')]:
+                               ('Ery-ol(4-1)Gal', 'L-Ery-ol(1-1)Gal')]:
         assert Chem.CanonSmiles(glycan_to_smiles(glycan)) == Chem.CanonSmiles(glycan_to_smiles(renumbered)), glycan
-    assert _alditol_from_last_carbon('D-Ara2Ac5P-ol') == ('D-Lyx4Ac1P-ol', 5) and _alditol_from_last_carbon('GlcN-ol') == ('L-Gul5N-ol', 6)
-    for token in ['Glc', 'Fuc-ol', '2,5-Anhydro-Man-ol']:  # not an alditol, no Fischer sides to turn (its C6 is a methyl anyway), an anhydro bridge
-        assert _alditol_from_last_carbon(token) is None
-    for glycan in ['Ribf(b1-2)Rib-ol(3-5)Ribf', 'Fuc-ol(5-1)Gal', '2,5-Anhydro-Man-ol(6-4)Glc']:  # from the middle of the chain, or a skeleton that cannot be renumbered
+    assert _alditol_from_last_carbon('D-Ara2Ac5P-ol', '5') == ('D-Lyx4Ac1P-ol', 5) and _alditol_from_last_carbon('GlcN-ol', '6') == ('L-Gul5N-ol', 6)
+    for token, donor in [('Glc-ol', '5'), ('Glc-ol', '?'), ('Fuc-ol', '5'), ('Hex-ol', '6'), ('2,5-Anhydro-Man-ol', '6')]:  # not its last carbon, no Fischer sides to turn (Fuc-ol ends in a methyl, Hex-ol has no configuration), an anhydro bridge
+        assert _alditol_from_last_carbon(token, donor) is None
+    for glycan in ['Ribf(b1-2)Rib-ol(3-5)Ribf', 'Fuc-ol(5-1)Gal', 'Hex-ol(6-3)Gal', '2,5-Anhydro-Man-ol(6-4)Glc']:  # from the middle of the chain, or a skeleton that cannot be renumbered
         with pytest.raises(GlycanSMILESError, match = 'rather than its anomeric carbon'):
             glycan_to_smiles(glycan)
 
