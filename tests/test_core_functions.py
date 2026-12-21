@@ -46,7 +46,7 @@ from glycowork.motif.processing import (
     glycan_to_glycam, glycan_to_iupac_extended, glycan_to_glycoct, glycan_to_wurcs, glycan_to_kcf, glycan_to_csdb, csdb_to_iupac, glycan_to_glycoworkbench,
     glycan_to_linearcode, OTHER_FORMS
 )
-from glycowork.motif.smiles import (SKELETONS, ALDITOLS, SUBSTITUENTS, ENANTIOMER, CERAMIDE, GlycanSMILESError,
+from glycowork.motif.smiles import (SKELETONS, ALDITOLS, SUBSTITUENTS, ENANTIOMER, CERAMIDE, GlycanSMILESError, _alditol_from_last_carbon,
                                     glycan_to_smiles, glycan_to_molecule, smiles_to_iupac, looks_like_smiles,
                                     parse_smiles, _split_token, _anomeric_position)
 from glycowork.glycan_data.loader import (
@@ -1383,6 +1383,28 @@ def test_smiles_d_arabinitol():
         assert smiles_to_iupac(glycan_to_smiles(glycan)) == glycan
     assert smiles_to_iupac(glycan_to_smiles('Xyl(b1-3)Lyx-ol')) == 'Xyl(b1-3)D-Ara-ol'  # the same molecule
     assert smiles_to_iupac(glycan_to_smiles('Ara-ol')) == 'Ara-ol' and smiles_to_iupac(glycan_to_smiles('Gal-ol')) == 'Gal-ol'
+
+
+def test_smiles_alditol_linked_from_its_last_carbon():
+    # an alditol has no anomeric carbon, so the polyribitol phosphate of teichoic acids and the Hib capsule (PRP) leave it from C5; read from that end, it is the alditol numbered the other way
+    Chem = pytest.importorskip('rdkit.Chem')
+    # D-ribitol 5-phosphate is L-ribitol 1-phosphate (its enantiomer is D-ribitol 1-phosphate), D-glucitol from C6 is L-gulitol, L-arabinitol from C5 is L-lyxitol
+    for glycan, renumbered in [('Ribf(b1-1)Rib5P-ol(5-3)Ribf', 'Ribf(b1-5)L-Rib1P-ol(1-3)Ribf'), ('Rib5P-ol(5-1)Rib5P-ol(5-1)Rib5P-ol', 'L-Rib1P-ol(1-5)L-Rib1P-ol(1-1)Rib5P-ol'),
+                               ('Glc6P-ol(6-3)Gal', 'L-Gul1P-ol(1-3)Gal'), ('Ara-ol(5-1)Man4Ac6Ac', 'L-Lyx-ol(1-1)Man4Ac6Ac'), ('GlcNAc-ol(6-3)Gal', 'L-Gul5NAc-ol(1-3)Gal')]:
+        assert Chem.CanonSmiles(glycan_to_smiles(glycan)) == Chem.CanonSmiles(glycan_to_smiles(renumbered)), glycan
+    assert smiles_to_iupac(glycan_to_smiles('Ribf(b1-1)Rib5P-ol(5-3)Ribf')) == 'Ribf(b1-5)L-Rib1P-ol(1-3)Ribf'  # the reader, which goes by the atoms, agrees
+    assert Chem.CanonSmiles(glycan_to_smiles('Ribf(b1-1)Rib5P-ol(5-3)Ribf')) != Chem.CanonSmiles(glycan_to_smiles('Ribf(b1-5)Rib1P-ol(1-3)Ribf'))  # not the enantiomeric ribitol
+    assert IUPAC_to_SMILES(['Ribf(b1-1)Rib5P-ol(5-3)Ribf(b1-1)Rib5P-ol(5-3)Ribf'])[0] != ''  # df_glycan's Hib repeat, which came back empty
+    # positions of the children move with it, also alternatives and unknown ones
+    for glycan, renumbered in [('Gal(b1-1/2)Rib5P-ol(5-3)Ribf', 'Gal(b1-5/4)L-Rib1P-ol(1-3)Ribf'), ('Gal(b1-?)Rib5P-ol(5-3)Ribf', 'Gal(b1-?)L-Rib1P-ol(1-3)Ribf'),
+                               ('Ery-ol(4-1)Gal', 'L-Ery-ol(1-1)Gal')]:
+        assert Chem.CanonSmiles(glycan_to_smiles(glycan)) == Chem.CanonSmiles(glycan_to_smiles(renumbered)), glycan
+    assert _alditol_from_last_carbon('D-Ara2Ac5P-ol', '5') == ('D-Lyx4Ac1P-ol', 5) and _alditol_from_last_carbon('GlcN-ol', '6') == ('L-Gul5N-ol', 6)
+    for token, donor in [('Glc-ol', '5'), ('Glc-ol', '?'), ('Fuc-ol', '5'), ('Hex-ol', '6'), ('2,5-Anhydro-Man-ol', '6')]:  # not its last carbon, no Fischer sides to turn (Fuc-ol ends in a methyl, Hex-ol has no configuration), an anhydro bridge
+        assert _alditol_from_last_carbon(token, donor) is None
+    for glycan in ['Ribf(b1-2)Rib-ol(3-5)Ribf', 'Fuc-ol(5-1)Gal', 'Hex-ol(6-3)Gal', '2,5-Anhydro-Man-ol(6-4)Glc']:  # from the middle of the chain, or a skeleton that cannot be renumbered
+        with pytest.raises(GlycanSMILESError, match = 'rather than its anomeric carbon'):
+            glycan_to_smiles(glycan)
 
 
 def test_reading_does_not_depend_on_atom_order():
