@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache, reduce
 
 from glycowork.glycan_data import loader
-from glycowork.glycan_data.loader import lib, unwrap, Hex, dHex, HexA, HexN, HexNAc, Pen, linkages, multireplace, pd, np
+from glycowork.glycan_data.loader import lib, unwrap, Hex, dHex, dHexNAc, HexA, HexN, HexNAc, Pen, linkages, multireplace, pd, np
 from glycowork.motif.processing import min_process_glycans, rescue_glycans, rescue_compositions, parse_floating_bit, FLOATY_ALT, is_composition, canonicalize_composition
 from glycowork.motif.graph import compare_glycans, graph_to_string, IS_LINKAGE, _glycan_graph
 from glycowork.motif.smiles import glycan_to_molecule, _anomeric_position, GlycanSMILESError
@@ -34,7 +34,7 @@ _SPECIAL_MODS = {
 # aminoacetyl (glycyl) residues a thiol (DTT) or a phosphine (TCEP) reduces their azides to in sample preparation (HexNGly, Neu5Gly), each as the natural residue it stands in for
 REPORTER_RESIDUES = {'HexNAz': 'HexNAc', 'HexNGly': 'HexNAc', 'Neu5Az': 'Neu5Ac', 'Neu5Gly': 'Neu5Ac'}
 _REPORTER = re.compile(r'(?<![\w-])((?:[DL]-)?(?:Glc|Gal|Man|Hex)N|Neu5)(Az|Gly)(?=[\dO(]|-ol|$)')  # a reporter residue in a sequence (GalNAz, Neu5Az9Ac, D-GlcNGly): its natural residue's stem and its N-acyl
-_VALID_COMPONENTS = {'Hex', 'dHex', 'HexNAc', 'HexN', 'HexA', 'Neu5Ac', 'Neu5Gc', 'Kdn', 'Pen', 'Me', 'S', 'P', 'PCho', 'PEtN', 'Ac', '-H2O', '+N3', '-H', *REPORTER_RESIDUES,
+_VALID_COMPONENTS = {'Hex', 'dHex', 'dHexNAc', 'HexNAc', 'HexN', 'HexA', 'Neu5Ac', 'Neu5Gc', 'Kdn', 'Pen', 'Me', 'S', 'P', 'PCho', 'PEtN', 'Ac', '-H2O', '+N3', '-H', *REPORTER_RESIDUES,
                      'Neu5Ac_a2-6', 'Neu5Ac_a2-3', 'Neu5Gc_a2-6', 'Neu5Gc_a2-3', 'Kdn_a2-6', 'Kdn_a2-3'}
 _SAME_FORMULA = {'Fru': 'Hex', 'Psi': 'Hex', 'Sor': 'Hex', 'Tag': 'Hex', 'Xlu': 'Pen', 'Api': 'Pen'}  # the ketohexoses, xylulose and the branched apiose, with the formula of a hexose or pentose
 _RING_FORM = re.compile(r'^((?:\d?d)?[A-Z][a-z]{2})f(?=NAc|\d|O|$)')  # the furanose f after a residue's stem (Araf, GalfNAc4S, Fruf6P, 6dAltf)
@@ -78,7 +78,7 @@ PEPTIDE_MODIFICATIONS = {'Carbamidomethyl': '+C2H3NO', 'Carboxymethyl': '+C2H2O2
                          'TMT': '+224.152478', 'TMT2plex': '+225.155833', 'TMT6plex': '+229.162932', 'TMTpro': '+304.207146', 'iTRAQ4plex': '+144.102063', 'iTRAQ8plex': '+304.20536',
                          'Dimethyl:2H(4)': '+32.056407', 'Dimethyl:2H(4)13C(2)': '+34.063117', 'Dimethyl:2H(6)13C(2)': '+36.07567',
                          'Diethyl': '+C4H8', 'Diethyl:13C(4)': '+60.076021'}  # Unimod (PSI-MS) names of peptide modifications, as written in brackets after a residue ('NC[Carbamidomethyl]SK'), with their signed formula deltas; isotope-coded tags (TMT, iTRAQ, the deuterated and 13C dimethyl labels of stable-isotope dimethyl labeling, and diethyl labeling's 13C4 label, which Unimod does not list and which is named here after its pattern) as masses, which have no formula
-RESIDUE_FORMULAS = {'Hex': ('C6H10O5', 3, 3), 'HexNAc': ('C8H13NO5', 3, 2), 'dHex': ('C6H10O4', 2, 2), 'Pen': ('C5H8O4', 2, 2), 'Neu5Ac': ('C11H17NO8', 5, 3), 'Neu5Gc': ('C11H17NO9', 6, 4),
+RESIDUE_FORMULAS = {'Hex': ('C6H10O5', 3, 3), 'HexNAc': ('C8H13NO5', 3, 2), 'dHex': ('C6H10O4', 2, 2), 'dHexNAc': ('C8H13NO4', 2, 1), 'Pen': ('C5H8O4', 2, 2), 'Neu5Ac': ('C11H17NO8', 5, 3), 'Neu5Gc': ('C11H17NO9', 6, 4),
                     'Kdn': ('C9H14O8', 5, 4), 'HexA': ('C6H8O6', 3, 2), 'HexN': ('C6H11NO4', 5, 3), 'S': ('SO3', -1, -1), 'P': ('HPO3', 1, -1), 'PCho': ('C5H12NO3P', 0, -1),
                     'HexNAz': ('C8H12N4O5', 3, 2), 'HexNGly': ('C8H14N2O5', 6, 3), 'Neu5Az': ('C11H16N4O8', 5, 3), 'Neu5Gly': ('C11H18N2O8', 8, 4),
                     'PEtN': ('C2H6NO3P', 3, 0), 'Me': ('CH2', 0, 0), 'red_end': ('H2O', 2, 2)}  # composition key: (underivatized formula in a chain, caps it gains permethylated (CH2 each) and peracetylated (C2H2O each)), which mz_to_composition.csv's masses are computed from; permethylation quaternizes a free amine (HexN, the glycyl of HexNGly and Neu5Gly, PEtN to PCho), three CH2 counted as the trimethylammonium minus H, so that [M+H]+ is that cation
@@ -519,7 +519,7 @@ def map_to_basic(glycoletter: str, # Monosaccharide or linkage
     bare = _RING_FORM.sub(r'\1', bare)
     if (stem := bare[:3]) in _SAME_FORMULA and re.match(r'(?:[\dO]|$)', bare[3:]):
         bare = _SAME_FORMULA[stem] + bare[3:]
-    conditions = [(Hex, 'Hex'), (dHex, 'dHex'), (HexA, 'HexA'), (HexN, 'HexN'), (HexNAc, 'HexNAc'), (Pen, 'Pen'), (linkages, '?1-?')]
+    conditions = [(Hex, 'Hex'), (dHex, 'dHex'), (HexA, 'HexA'), (HexN, 'HexN'), (HexNAc, 'HexNAc'), (dHexNAc, 'dHexNAc'), (Pen, 'Pen'), (linkages, '?1-?')]
     for cond, ret in conditions:
         if bare in cond:
             return ret
@@ -615,7 +615,7 @@ def glycan_to_composition(glycan: str, # Glycan in IUPAC-condensed format
             glycan = glycan.replace(mod, info['replacement'])
 
     def countable(k):  # a residue lib lacks (HexNAc6PCho, Hex6P, GalNAc3S4S6S, Tal4S6S-ol) whose substituents are all counted below has the composition of its core, if that has a mass class
-        return '/' not in k and not IS_LINKAGE(k) and map_to_basic(get_core(k)) in ('Hex', 'HexNAc', 'HexN', 'HexA', 'dHex', 'Pen') and not _COUNTED_MODS.sub('', get_modification(k))
+        return '/' not in k and not IS_LINKAGE(k) and map_to_basic(get_core(k)) in ('Hex', 'HexNAc', 'HexN', 'HexA', 'dHex', 'dHexNAc', 'Pen') and not _COUNTED_MODS.sub('', get_modification(k))
 
     def dehydrate(m):  # the residue as its core plus '-H2O', where glycowork knows the core with its substituents
         core = 'HexA' + m[1] if m[2] is None else m[2]
@@ -846,7 +846,7 @@ def glycan_to_mass(glycan: str | dict[str, int], # Glycan in IUPAC-condensed for
         molecular = (sample_prep != 'underivatized' and '-H2O' in comp) or (sample_prep == 'permethylated' and {'HexN', 'S'} <= comp.keys())
         if not molecular and (sample_prep != 'peracetylated' or {'P', 'Me'}.isdisjoint(comp)):
             return mass
-    # residues no composition expresses (Kdo, heptoses, furanoses, QuiNAc, ...) are weighed atom by atom from the glycan's molecule
+    # residues no composition expresses (Kdo, heptoses, QuiNAc4NAc, ...) are weighed atom by atom from the glycan's molecule
     try:
         formula, caps = _molecule_formula(glycan, sample_prep = sample_prep)
     except ValueError:
