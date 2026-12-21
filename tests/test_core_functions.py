@@ -2184,6 +2184,7 @@ def test_composition_to_mass():
     # named modifications (PEPTIDE_MODIFICATIONS) weigh their deltas; a delta that loses atoms keeps its sign in the formula
     assert composition_to_mass('H5N4A2', peptide = 'NC[Carbamidomethyl]SK') == composition_to_mass('H5N4A2', peptide = 'NC[+C2H3NO]SK')
     assert composition_to_mass('H5N4A2', peptide = 'NC[Methylthio]SK') == composition_to_mass('H5N4A2', peptide = 'NC[+CH2S]SK')
+    assert composition_to_mass('H5N4A2', peptide = 'NC[Carboxymethyl]SK') == composition_to_mass('H5N4A2', peptide = 'NC[+C2H2O2]SK')
     assert get_formula('H5N4', peptide = 'N[Deamidated]GTK') == get_formula('H5N4', peptide = 'NGTK[+O-HN]') == 'C78H131N9O53'
     with pytest.raises(ValueError, match = 'Unknown peptide modification'):
         composition_to_mass('H5N4', peptide = 'N[Foo]K')
