@@ -1851,7 +1851,7 @@ def test_map_to_basic():
 def test_glycan_to_composition_furanoses_and_ketoses():
     # a furanose (Araf), a ketose (Fru) and apiose have the formula of their class, as Galf has that of Hex, so they no longer leave the composition empty
     assert [map_to_basic(x) for x in ("Araf", "Xylf", "Ribf", "Glcf", "Fucf", "GalfNAc", "Fru", "Fruf", "L-Psif", "Xluf", "D-Apif")] == ["Pen", "Pen", "Pen", "Hex", "dHex", "HexNAc", "Hex", "Hex", "Hex", "Pen", "Pen"]
-    assert [map_to_basic(x) for x in ("Kdof", "FucfNAc", "5dAraf", "Sedf")] == ["Kdof", "FucfNAc", "5dAraf", "Sedf"]  # no class has their formula
+    assert [map_to_basic(x) for x in ("Kdof", "5dAraf", "Sedf")] == ["Kdof", "5dAraf", "Sedf"]  # no class has their formula
     assert glycan_to_composition("Araf(a1-5)Araf(a1-3)Gal") == {'Pen': 2, 'Hex': 1}
     assert glycan_to_composition("Glc(a1-2)Fru") == glycan_to_composition("Fruf(b2-1)Glc") == {'Hex': 2}
     assert glycan_to_composition("Fruf6Ac(b2-1)Glc") == {'Hex': 2, 'Ac': 1}
@@ -1870,6 +1870,26 @@ def test_glycan_to_composition_furanoses_and_ketoses():
     assert glycan_to_mass("Fruf(b2-1)Fruf(b2-1)Glc") == pytest.approx(504.169, abs = 1e-3)
     assert glycan_to_mass("Fruf(b2-1)Fruf(b2-1)Glc", sample_prep = 'permethylated') == pytest.approx(658.3412, abs = 1e-3)
     assert glycan_to_mass("Araf(a1-5)Araf(a1-3)Gal", sample_prep = 'peracetylated') == pytest.approx(glycan_to_mass("Ara(a1-5)Ara(a1-3)Gal", sample_prep = 'peracetylated'))
+
+
+def test_glycan_to_composition_deoxy_hexnac():
+    # a 6-deoxy-HexNAc (QuiNAc, FucNAc, RhaNAc) has its own mass class, dHexNAc, so its glycans no longer get an empty composition
+    assert [map_to_basic(x) for x in ("QuiNAc", "L-QuiNAc", "FucNAc", "D-FucNAc", "RhaNAc", "6dTalNAc", "6dAltNAc", "FucfNAc", "D-FucfNAc")] == ["dHexNAc"] * 9
+    assert glycan_to_composition("QuiNAc(b1-3)Gal") == {'dHexNAc': 1, 'Hex': 1}
+    assert glycan_to_composition("D-FucNAc(a1-3)D-FucNAc(a1-4)GlcNAc") == {'dHexNAc': 2, 'HexNAc': 1}
+    assert glycan_to_composition("FucNAc4Ac(a1-3)FucNAc-ol") == {'dHexNAc': 2, 'Ac': 1}
+    assert glycan_to_composition("QuiNAc4NAc(b1-3)Gal") == {}  # a second amine has no mass class
+    assert structure_to_basic("QuiNAc(b1-3)Gal") == "dHexNAc(?1-?)Hex"
+    # compositions name it, and it weighs what the molecule does
+    assert canonicalize_composition("Hex1dHexNAc2") == {'Hex': 1, 'dHexNAc': 2}
+    assert composition_to_mass({'dHexNAc': 1}) == pytest.approx(composition_to_mass({'HexNAc': 1}) - 15.994915, abs = 1e-4)
+    for prep, delta in (("underivatized", "O"), ("permethylated", "CH2O"), ("peracetylated", "C2H2O2")):  # the 6-OH it lacks, and the cap a derivatization puts on it
+        for glycan, n in (("QuiNAc(b1-3)Gal", 1), ("D-FucNAc(a1-3)D-FucNAc(a1-4)GlcNAc", 2), ("RhaNAc(a1-2)Rha(a1-3)QuiNAc", 2)):
+            assert glycan_to_mass(glycan, sample_prep = prep) == pytest.approx(glycan_to_mass(glycan.replace("QuiNAc", "GlcNAc").replace("FucNAc", "GalNAc").replace("RhaNAc", "ManNAc"), sample_prep = prep) - n * calculate_adduct_mass(delta), abs = 1e-3)
+    # the class wildcard matches its members, and draws a common one
+    assert {"QuiNAc", "FucNAc", "D-FucNAc", "FucfNAc"} <= get_possible_monosaccharides("dHexNAc")
+    assert compare_glycans("QuiNAc(b1-3)Gal", "dHexNAc(b1-3)Hex")
+    assert {de_wildcard_glycoletter("dHexNAc") for _ in range(50)} <= {"QuiNAc", "FucNAc", "RhaNAc"}
 
 
 def test_mask_rare_glycoletters():

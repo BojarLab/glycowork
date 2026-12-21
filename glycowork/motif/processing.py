@@ -47,7 +47,7 @@ COMMON_ENANTIOMER = {"L-Fuc": "Fuc", "D-Gal": "Gal", "D-Man": "Man", "D-Glc": "G
                      "L-Asc": "Asc", "D-Bac": "Bac", "L-Col": "Col", "D-Dha": "Dha", "D-Dig": "Dig", "L-Fus": "Fus", "D-Ko": "Ko", "D-Leg": "Leg", "D-Par": "Par",
                      "L-Pau": "Pau", "D-Per": "Per", "L-Pse": "Pse", "D-Sed": "Sed", "D-Tyv": "Tyv", "D-Vio": "Vio", "L-Yer": "Yer"}  # every trivial name of up to three letters that smiles.ENANTIOMER configures, since glycan_to_iupac_extended states D/L for all of them
 # Named monosaccharides (Man9GlcNAc2, Glc3Man9GlcNAc2, GlcA, Xyl, ...) count as their base residue, like in glycan_to_composition
-_CODE_TO_NAME = {m: base for base, pool in (('Hex', Hex), ('HexNAc', HexNAc), ('dHex', dHex), ('HexA', HexA), ('HexN', loader.HexN), ('Pen', Pen)) for m in sorted(pool)} | {
+_CODE_TO_NAME = {m: base for base, pool in (('Hex', Hex), ('HexNAc', HexNAc), ('dHex', dHex), ('dHexNAc', loader.dHexNAc), ('HexA', HexA), ('HexN', loader.HexN), ('Pen', Pen)) for m in sorted(pool)} | {
                  'H': 'Hex', 'N': 'HexNAc', 'F': 'dHex', 'A': 'Neu5Ac', 'G': 'Neu5Gc', 'NeuGc': 'Neu5Gc', 'Gc': 'Neu5Gc', 'HexAc': 'HexNAc', 'deHex': 'dHex',
                  'Neu5Ac': 'Neu5Ac', 'NeuAc': 'Neu5Ac', 'NeuNAc': 'Neu5Ac', 'HexNac': 'HexNAc', 'HexNc': 'HexNAc', 'hex': 'Hex', 'KDN': 'Kdn', 'OAc': 'Ac',
                  'Su': 'S', 's': 'S', 'Sul': 'S', 'Sulfo': 'Sulf', 'Sulph': 'Sulf', 'Sulfate': 'Sulf', 'Sulphate': 'Sulf', 'p': 'P', 'Phospho': 'P', 'Phos': 'P', 'Phosphate': 'P',
@@ -79,15 +79,15 @@ _CLASS_POOLS = {
 _N_CORE_BRANCHED = re.compile(r'Man\(b1-4\)GlcNAc\(b1-4\)(?:\[[^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*\])+GlcNAc$')  # a chitobiose core whose reducing-end GlcNAc carries branches: Fuc(a1-3/6), Gal(b1-4)Fuc(a1-6), two fucoses
 # the furanoses (Araf), ketoses (Fru, Fruf) and apiose with the formula of a class, which map_to_basic counts to it, so that its wildcard matches them; de_wildcard_glycoletter draws none of them
 OTHER_FORMS = {'Hex': {'Glcf', 'Manf', 'Altf', 'Hexf', 'Fru', 'Fruf', 'Psi', 'Psif', 'Sor', 'Sorf', 'Tag', 'Tagf'}, 'dHex': {'Fucf', 'Rhaf', '6dAltf', '6dTalf'},
-               'HexNAc': {'GlcfNAc', 'GalfNAc', 'ManfNAc'}, 'Pen': {'Araf', 'Xylf', 'Ribf', 'Lyxf', 'Penf', 'Api', 'Apif', 'Xlu', 'Xluf'}}
+               'HexNAc': {'GlcfNAc', 'GalfNAc', 'ManfNAc'}, 'dHexNAc': {'FucfNAc'}, 'Pen': {'Araf', 'Xylf', 'Ribf', 'Lyxf', 'Penf', 'Api', 'Apif', 'Xlu', 'Xluf'}}
 _OTHER_FORM_NAMES = frozenset().union(*OTHER_FORMS.values())
 # a class holds its members written with a D-/L- prefix too, as the rarer enantiomer (L-Gal, D-Rha) is of the class
 _WILDCARD_MONO = {k: frozenset(m for x in v for m in (x, f'D-{x}', f'L-{x}')) for k, v in {
-    'Hex': Hex | OTHER_FORMS['Hex'], 'HexNAc': HexNAc | OTHER_FORMS['HexNAc'], 'HexN': loader.HexN, 'dHex': dHex | OTHER_FORMS['dHex'], 'Sia': Sia, 'HexA': HexA,
+    'Hex': Hex | OTHER_FORMS['Hex'], 'HexNAc': HexNAc | OTHER_FORMS['HexNAc'], 'HexN': loader.HexN, 'dHex': dHex | OTHER_FORMS['dHex'], 'dHexNAc': loader.dHexNAc | OTHER_FORMS['dHexNAc'], 'Sia': Sia, 'HexA': HexA,
     'Pen': Pen | OTHER_FORMS['Pen'], 'HexOS': HexOS | {f"{x}OS" for x in OTHER_FORMS['Hex']}, 'HexNAcOS': HexNAcOS | {f"{x}OS" for x in OTHER_FORMS['HexNAc']},
-    'Monosaccharide': set().union(*[Hex, HexOS, HexNAc, HexNAcOS, dHex, Sia, HexA, Pen], _OTHER_FORM_NAMES)}.items()}
+    'Monosaccharide': set().union(*[Hex, HexOS, HexNAc, HexNAcOS, dHex, loader.dHexNAc, Sia, HexA, Pen], _OTHER_FORM_NAMES)}.items()}
 # a class with a modification or as an alditol (HexOP, HexA2S, Hexf, HexNAc-ol), as map_to_basic writes it, stands for its members modified alike
-CLASS_FORM = re.compile(r'(HexNAc|HexN|HexA|Hex|dHex|Sia|Pen)(.*)')
+CLASS_FORM = re.compile(r'(HexNAc|HexN|HexA|Hex|dHexNAc|dHex|Sia|Pen)(.*)')
 OXFORD_MANN_ONLY = re.compile(r"\A(?:M|Man)-?\d+\Z", re.IGNORECASE)
 OXFORD_HAS_NONZERO_DIGIT = re.compile(r"[1-9]")
 OXFORD_FORBIDDEN_IUPAC = re.compile(r"\([a-z]?\d-\d\)")
@@ -339,7 +339,7 @@ def get_possible_linkages(wildcard: str, # Pattern to match, ? can be wildcard
     return _possible_linkages(wildcard, _LINKAGES_TUPLE if linkage_list is linkages else tuple(linkage_list))
 
 
-def get_possible_monosaccharides(wildcard: str # Monosaccharide type; options: Hex, HexNAc, HexN, dHex, Sia, HexA, Pen, HexOS, HexNAcOS, or one of them with a modification or as an alditol (HexOP, HexNAc-ol)
+def get_possible_monosaccharides(wildcard: str # Monosaccharide type; options: Hex, HexNAc, HexN, dHex, dHexNAc, Sia, HexA, Pen, HexOS, HexNAcOS, or one of them with a modification or as an alditol (HexOP, HexNAc-ol)
                                  ) -> frozenset[str]: # Matching monosaccharides
     "Retrieves all matching common monosaccharides of a type"
     if '/' in wildcard:
