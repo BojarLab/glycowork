@@ -1,7 +1,7 @@
 # Changelog
 
 ## [1.13.0]
-- The desktop app adjusts comparisons for the samples' variables (`~ group + C(day)`), reads sample tables, and tests trends over time ()
+- The desktop app adjusts comparisons for the samples' variables (`~ group + C(day)`), reads sample tables, and tests trends over time (ca0bfa6)
 
 ### motif
 #### processing
@@ -29,19 +29,21 @@
 #### analysis
 ##### Added ✨
 - `get_differential_expression` and `get_glycanova` take R-style `formula`, `contrast`/`test`, and `metadata` (`formula = '~ genotype * treatment'`) (f806ac8)
-- `get_time_series` and `get_lectin_array` take `formula`, `test`, and `metadata` (`formula = '~ day * group'` tests trends that differ between groups) ()
-- `get_glycoshift_per_site` takes `formula`, `contrast`, and `metadata` (`formula = '~ subject + group'` compares glycan shifts within subjects) ()
+- `get_time_series` and `get_lectin_array` take `formula`, `test`, and `metadata` (`formula = '~ day * group'` tests trends that differ between groups) (ca0bfa6)
+- `get_glycoshift_per_site` takes `formula`, `contrast`, and `metadata` (`formula = '~ subject + group'` compares glycan shifts within subjects) (ca0bfa6)
 
 ##### Changed 🔄
 - `get_differential_expression` and `get_glycanova` are faster on glycoproteomics data (5be93a1)
+- `get_pvals_motifs` needs a tenth of the memory on wide tables, with identical results ()
 - With covariates, effect sizes, equivalence tests, and post-hoc tests use the fitted model (residual SD; partial omega² in `get_glycanova`) (f806ac8)
 - `get_glycanova(interaction = ...)` tests part contexts with an empty cell on their remaining df, as R does (f806ac8)
 - `get_differential_expression(interaction = ..., paired = True)` tests Levene across the four cells (f806ac8)
 
 ##### Fixed 🐛
 - `get_differential_expression(paired = True)` sets the equivalence margin from the SD of the paired differences (f806ac8)
-- `get_time_series` reads timepoints with the unit after the number (`DMSO_8h_1`) ()
-- Which glycan comes first no longer decides between ALR and CLR; most glycans have to be N-glycans for ALR ()
+- `get_time_series` reads timepoints with the unit after the number (`DMSO_8h_1`) (ca0bfa6)
+- Which glycan comes first no longer decides between ALR and CLR; most glycans have to be N-glycans for ALR (ca0bfa6)
+- `get_pvals_motifs` names the problem when a table holds no measured value (was a ZeroDivisionError) ()
 
 ### glycan_data
 #### loader
@@ -51,13 +53,13 @@
 #### stats
 ##### Added ✨
 - `censored_contrast_test` and `manova_design` test any contrast of a linear model, for absent features and compositional shifts (f806ac8)
-- `get_glm` and `process_glm_results` take a per-sample `sample_design` with its `contrast`, and the `block` of paired samples ()
+- `get_glm` and `process_glm_results` take a per-sample `sample_design` with its `contrast`, and the `block` of paired samples (ca0bfa6)
 
 ##### Fixed 🐛
 - `moderated_variance` leaves zero variances, such as a glycosite's reference glycoform, out of the prior (1bf6a0e)
-- `impute_biosynthetic` no longer depends on the order of samples or glycans ()
+- `impute_biosynthetic` no longer depends on the order of samples or glycans (ca0bfa6)
 
 ### network
 #### biosynthesis
 ##### Added ✨
-- `get_differential_biosynthesis` takes `formula`, `contrast`, and `metadata` (`formula = '~ group + C(day)'`) ()
+- `get_differential_biosynthesis` takes `formula`, `contrast`, and `metadata` (`formula = '~ group + C(day)'`) (ca0bfa6)

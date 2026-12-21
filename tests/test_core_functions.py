@@ -7139,6 +7139,32 @@ def test_get_pvals_motifs_missing_label_column():
     df = pd.DataFrame({'glycan': ['Gal(b1-4)GlcNAc', 'Man(a1-6)Man'], 'target': [1.0, 2.0]})
     with pytest.raises(ValueError):
         get_pvals_motifs(df, label_col_name='not_a_column')
+    with pytest.raises(ValueError, match = 'no measured value'):  # was a ZeroDivisionError
+        get_pvals_motifs(df.assign(target = np.nan))
+
+
+def test_get_pvals_motifs_wide():
+    import tracemalloc
+    glycans = glycomics_data_loader.human_gastric_O_PMID28461410.iloc[:, 0].drop_duplicates().tolist()[:120]
+    rng = np.random.default_rng(0)
+    # a wide table gives what its glycan-sample pairs give as rows, with unmeasured pairs left out
+    vals = np.where(rng.random((120, 8)) < 0.3, np.nan, rng.normal(1, 2, (120, 8)))
+    wide = pd.DataFrame(vals.astype(np.float32), columns = [f's{i}' for i in range(8)])
+    wide.insert(0, 'glycan', glycans)
+    g, s = np.nonzero(~np.isnan(vals))
+    pairs = pd.DataFrame({'glycan': [glycans[i] for i in g], 'target': vals.astype(np.float32)[g, s].astype(float)})
+    for kwargs in ({}, {'moderate_variance': False}):
+        a, b = [x.set_index('motif') for x in (get_pvals_motifs(wide, multiple_samples = True, **kwargs), get_pvals_motifs(pairs, **kwargs))]
+        numbers = a.select_dtypes('number').columns
+        assert set(a.index) == set(b.index) and np.allclose(a[numbers], b.loc[a.index, numbers], rtol = 1e-6, atol = 1e-9, equal_nan = True)
+    # its motif counts were expanded to every pair at once, 7 GB for all of glycan_binding: 8 full copies, where 1.7 are enough
+    wide = pd.concat([wide[['glycan']], pd.DataFrame(rng.normal(1, 2, (120, 1000)), columns = [f's{i}' for i in range(1000)])], axis = 1)
+    tracemalloc.start()
+    try:
+        out = get_pvals_motifs(wide, multiple_samples = True)
+        assert tracemalloc.get_traced_memory()[1] < 3 * 120 * 1000 * len(out) * 8
+    finally:
+        tracemalloc.stop()
 
 
 def test_get_differential_expression():

@@ -422,39 +422,52 @@ def get_pvals_motifs(
                                 custom_motifs = custom_motifs)
     # Motifs with identical presence across all glycans are one hypothesis, not several, and would otherwise inflate their own family during correction
     df_motif = deduplicate_motifs(df_motif.T).T
-    # Every observed glycan-sample pair is a row, but its motif counts are always one of the glycan rows, so the observation matrix indexes into the motif matrix instead of materializing a copy of that matrix per sample
+    # Every observed glycan-sample pair is an observation, but its motif counts are always one of the glycan rows, so observations index into the motif matrix, which is only expanded for
+    # a block of motifs or one parent at a time: all of glycan_binding (161,068 pairs, 1,020 motifs) took 7 GB at once
     motif_names = df_motif.columns.tolist()
-    M = df_motif.values.astype(np.float32)  # motif counts are small integers and exact in float32, and this matrix dominates memory on wide datasets
+    M = df_motif.values.astype(np.float32).T  # motif counts are small integers and exact in float32
     if multiple_samples:
         vals = df.set_index(glycan_col_name).values.astype(np.float32)
-        rows, samples = np.nonzero(~np.isnan(vals))
-        labels, X = vals[rows, samples].astype(float), M[rows]
+        glycan_of, samples = np.nonzero(~np.isnan(vals))
+        labels = vals[glycan_of, samples].astype(float)
     else:
-        labels, X = df[label_col_name].values.astype(float), M
+        labels, glycan_of = df[label_col_name].values.astype(float), np.arange(M.shape[1])
     # Divide into motifs with expression above threshold & below, weighting each motif count by the binding strength it was observed at
     pos, neg = labels > thresh, labels <= thresh
-    B, A = (X[pos] * labels[pos, None]).T, (X[neg] * labels[neg, None]).T
-    na, nb = A.shape[1], B.shape[1]
+    na, nb = int(neg.sum()), int(pos.sum())
+    if not na + nb:
+        raise ValueError("The input holds no measured value, so there is nothing to compare; every sample or label is missing.")
+    size = max(1, 2 ** 22 // (na + nb))
+
+    def blocks(idx):  # the motifs of idx in blocks of about 32 MB: (their indices, weighted counts above the threshold, and below)
+        for b in (idx[i:i + size] for i in range(0, len(idx), size)):
+            yield b, np.take(M[b], glycan_of[pos], axis = 1) * labels[pos], np.take(M[b], glycan_of[neg], axis = 1) * labels[neg]
+
     # Sample-size aware alpha via Bayesian-Adaptive Alpha Adjustment
     alpha = get_alphaN(na + nb)
     dag = get_motif_dag(motif_names, carriers = df_motif)  # the decomposition reads it too, whatever the correction and the moderation
     # Test statistical enrichment for motifs in above vs below
-    live = (A.var(axis = 1, ddof = 1) > 1e-12) | (B.var(axis = 1, ddof = 1) > 1e-12)
-    Al, Bl = A[live], B[live]
-    ttests, effect_sizes = np.ones(len(motif_names)), np.zeros(len(motif_names))
-    if moderate_variance and len(Al) > 1 and na > 1 and nb > 1:
+    live, ttests, effect_sizes = np.zeros(len(motif_names), dtype = bool), np.ones(len(motif_names)), np.zeros(len(motif_names))
+    ss, est = np.zeros(len(motif_names)), np.zeros(len(motif_names))
+    for b, B, A in blocks(np.arange(len(motif_names))):
+        va, vb = A.var(axis = 1, ddof = 1), B.var(axis = 1, ddof = 1)
+        live[b] = ok = (va > 1e-12) | (vb > 1e-12)
+        if ok.any():
+            b, B, A = b[ok], B[ok], A[ok]
+            ss[b], est[b] = (na - 1) * va[ok] + (nb - 1) * vb[ok], B.mean(axis = 1) - A.mean(axis = 1)
+            effect_sizes[b] = cohen_d(B, A, paired = False)[0]
+    if moderate_variance and live.sum() > 1 and na > 1 and nb > 1:
         # Shrinking each motif's variance toward its containment neighborhood stabilizes the many rare motifs an exhaustive feature set produces
-        resid = ((na - 1) * Al.var(axis = 1, ddof = 1) + (nb - 1) * Bl.var(axis = 1, ddof = 1)) / (na + nb - 2)
-        ttests[live] = _moderated_test(resid, na + nb - 2, est = Bl.mean(axis = 1) - Al.mean(axis = 1), var = 1 / na + 1 / nb, neighbors = dag_neighbors([m for m, k in zip(motif_names, live) if k], dag))[0]
-    elif len(Al):
-        ttests[live] = _ttest_pvalue(Bl, Al)
+        ttests[live] = _moderated_test(ss[live] / (na + nb - 2), na + nb - 2, est = est[live], var = 1 / na + 1 / nb, neighbors = dag_neighbors([m for m, k in zip(motif_names, live) if k], dag))[0]
+    else:
+        for b, B, A in blocks(np.flatnonzero(live)):
+            ttests[b] = _ttest_pvalue(B, A)
     ttests = [1.0 if not np.isfinite(p) else float(p) for p in ttests]
-    if len(Al):
-        effect_sizes[live] = cohen_d(Bl, Al, paired = False)[0]
     equivalence_pvals = np.full(len(motif_names), np.nan)
     todo = (np.array(ttests) > alpha) & live
     if todo.any() and na > 1 and nb > 1:
-        equivalence_pvals[todo] = get_equivalence_test(A[todo], B[todo], paired = False)
+        for b, B, A in blocks(np.flatnonzero(todo)):
+            equivalence_pvals[b] = get_equivalence_test(A, B, paired = False)
         valid = ~np.isnan(equivalence_pvals)
         equivalence_pvals[valid] = correct_multiple_testing(equivalence_pvals[valid], alpha)[0]
     equivalence_pvals[np.isnan(equivalence_pvals)] = 1.0
@@ -466,16 +479,17 @@ def get_pvals_motifs(
         significance = [significance_dict[m] for m in motif_names]
     else:
         ttests_corr, significance = correct_multiple_testing(ttests, alpha)
-    atoms = {p: (labels, m[:, rows] if multiple_samples else m) for p, (labels, m) in get_motif_atoms(dag, df_motif).items()} if dag is not None else {}
     rows = {}
     if dag is not None:
         # A parent's count in a glycan is its children's counts plus whatever sits in a context no child covers, so the decomposition the differential functions report is available here too
-        F, pos_i, neg_i = X.T, np.where(pos)[0], np.where(neg)[0]
+        # The parts of a parent are the same in every sample of a glycan, so they are split per measured glycan (seen), and at[...] expands them to the pairs
+        seen, at = np.unique(glycan_of, return_inverse = True)
+        F, at_pos, at_neg, atoms = M[:, seen], at[pos], at[neg], get_motif_atoms(dag, df_motif)
         idx = {m: i for i, m in enumerate(motif_names)}
         for p in [m for m in motif_names if m in dag and dag.out_degree(m)]:
             kids = [c for c in dag.successors(p) if c in idx]
             kv = F[[idx[c] for c in kids]].astype(np.float64)  # promotes resid, parts, and bal below back to double, since F only stores counts
-            others, resid, names = _parent_parts(F[idx[p]].astype(np.float64), kv, atoms.get(p), kids)
+            others, resid, names = _parent_parts(F[idx[p]].astype(np.float64), kv, (atoms[p][0], atoms[p][1][:, seen]) if p in atoms else None, kids)
             usable = resid > 1e-6
             parts = np.vstack([others, np.where(usable, resid, np.nan)])
             parts = parts[(parts > 1e-6).any(
@@ -483,25 +497,24 @@ def get_pvals_motifs(
             with np.errstate(invalid = 'ignore', divide = 'ignore'), warnings.catch_warnings():
                 warnings.simplefilter('ignore', RuntimeWarning)
                 shares = np.vstack([others, resid]) / (others.sum(axis = 0) + resid)
-                shift = ((np.nanmean(shares[:, pos_i], axis = 1) - np.nanmean(shares[:, neg_i], axis = 1)) * 100)[:len(names) + int(usable.any())]  # a parent without an own context in any sample has no own share to move
-                stats = (np.nanmean(np.where(usable, resid, 0.0) / (others.sum(axis = 0) + resid)), np.nanmax(np.abs(shift)))
+                shift = ((np.nanmean(shares[:, at_pos], axis = 1) - np.nanmean(shares[:, at_neg], axis = 1)) * 100)[:len(names) + int(usable.any())]  # a parent without an own context in any sample has no own share to move
+                stats = (np.nanmean((np.where(usable, resid, 0.0) / (others.sum(axis = 0) + resid))[at]), np.nanmax(np.abs(shift)))
             # The parts sum to the parent, so subtracting one part gives the additive logratio of a genuine sub-composition
             # A balance is only defined in a glycan where every part was measured; leaving the NaN in makes that row's std NaN, so the residual direction silently drops out of the very test it belongs to
-            obs = ~np.isnan(parts).any(axis = 0)
-            cols_b = np.where(obs)[0]
-            bal = np.log2(parts[:, cols_b] + 0.0000001)
+            cols_b = np.where(~np.isnan(parts).any(axis = 0)[at])[0]
+            bal = np.log2(parts + 0.0000001)[:, at[cols_b]]
             bal = bal[1:] - bal[0] if len(bal) > 1 else bal[:0]
             bal = bal[bal.std(axis = 1, ddof = 1) > 1e-9] if len(bal) and len(cols_b) > 1 else bal[:0]
             bp_i, bn_i = np.where(pos[cols_b])[0], np.where(neg[cols_b])[0]
             bal_p = hotellings_t2(bal[:, bn_i].T, bal[:, bp_i].T)[1] if 0 < len(bal) < min(len(bp_i), len(bn_i)) else np.nan
             explained = _explained_by((names + ['own'])[:len(shift)], shift, top = top_explained)
-            okp, okn = usable[pos_i], usable[neg_i]
+            okp, okn = usable[at_pos], usable[at_neg]
             if okp.sum() < 2 or okn.sum() < 2:
                 rows[p] = (explained, np.nan, np.nan, bal_p, *stats)  # a parent that occurs only inside its children is purely inherited (Own share 0), and one whose own context is too rare in a group is untested: neither has a residual test
                 continue
             r = np.log2(np.maximum(resid, 0.0000001))
-            rows[p] = (explained, _ttest_pvalue(r[pos_i][okp], r[neg_i][okn]),
-                       cohen_d(r[pos_i][okp], r[neg_i][okn])[0], bal_p, *stats)
+            rows[p] = (explained, _ttest_pvalue(r[at_pos][okp], r[at_neg][okn]),
+                       cohen_d(r[at_pos][okp], r[at_neg][okn])[0], bal_p, *stats)
     out = GlycoDataFrame(pd.DataFrame({
         'motif': motif_names,
         'pval': ttests,
