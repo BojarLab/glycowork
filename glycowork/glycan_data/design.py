@@ -1,5 +1,6 @@
 import re
 import warnings
+from functools import reduce
 from itertools import product as iter_product
 import numpy as np
 import pandas as pd
@@ -281,3 +282,53 @@ def _hypothesis(design: dict, # from _design_matrix
     if np.linalg.matrix_rank(L) < len(L):
         raise ValueError(f"The rows of {label} are not linearly independent.")
     return list(range(p)), L, label
+
+
+def _layout(design: dict, # from _design_matrix
+            hypothesis: tuple # (cols, L, label) from _hypothesis
+            ) -> dict: # 'variables' (the categorical variables that form the cells), 'cells' (cell tuples in level order), 'code' (cell index per sample), 'C' (the hypothesis over the cell means, or None where it involves a numeric variable), 'involved' (per cell, whether the hypothesis compares it), 'tested' (the cell variables whose levels it compares), 'term' (the term it tests, or None), 'block' (a factor pairing samples within its levels, or None), 'reduced' (the design of the cells and the block alone, or None where that is the design)
+    "The cells a hypothesis is about: the combinations of the categorical variables it involves and of those that share a term with them, so that a covariate or a block of subjects forms no cells, while a factor that interacts with a tested one does. Preprocessing, floors, absent features, variance and effect-size columns, and decompositions all work within these cells"
+    levels, cols, L, label = design['levels'], list(hypothesis[0]), np.atleast_2d(hypothesis[1]), hypothesis[2]
+    term = next((t for t in design['terms'] if ':'.join(t) == label), None)
+    owner, weight = {c: t for t in design['terms'] for c in design['term_columns'][t]}, np.abs(L).max(axis = 0)
+    touched = list(term) if term else [v for j, c in enumerate(cols) if weight[j] > 1e-12 and c in owner for v in owner[c]]
+    cvars = {v for v in touched if v in levels}
+    while True:
+        more = {v for t in design['terms'] if cvars & set(t) for v in t if v in levels} - cvars
+        if not more:
+            break
+        cvars |= more
+    cvars = [v for v in levels if v in cvars]
+    data = design['data']
+    keys = list(zip(*(data[v].astype(str) for v in cvars))) if cvars else [()] * len(data)
+    grid = list(iter_product(*(levels[v] for v in cvars)))
+    cells = [g for g in grid if g in set(keys)]
+    code, C, present = np.array([cells.index(k) for k in keys]), None, [grid.index(c) for c in cells]
+
+    def kron(parts):  # an operator over the grid of cells, one factor per variable, the first varying slowest
+        return reduce(np.kron, [parts(v, len(levels[v])) for v in cvars], np.ones((1, 1)))
+
+    T = _encode(design, {v: [c[i] for c in cells] for i, v in enumerate(cvars)})[0][:, design['kept']] if cvars else None
+    if term and all(v in levels for v in term):  # the term's own effects: contrasts over its variables, averaged over the other cell variables
+        s, vt = np.linalg.svd(kron(lambda v, k: np.eye(k) - 1 / k if v in term else np.full((k, k), 1 / k)))[1:]
+        C = vt[:int((s > 1e-9).sum())][:, present]
+        if len(C) == 1:  # one df: on the scale and in the direction of the term's coefficient, which is what the test estimates
+            C = C / (C @ T[:, cols[int(np.flatnonzero(np.abs(L[0]) > 1e-12)[0])]])
+    elif not term and cvars:
+        A = L @ np.linalg.pinv(T)
+        C = A if np.abs(A @ T - L).max() < 1e-8 * max(np.abs(L).max(), 1) else None
+    C = None if C is None else np.round(C, 12)  # coefficients such as 1 and -1 exactly, which the inverses leave a few ulps off
+    involved = np.abs(C).max(axis = 0) > 1e-9 if C is not None else np.ones(len(cells), dtype = bool)
+    tested = []
+    if C is not None:
+        Cg = np.zeros((len(C), len(grid)))
+        Cg[:, present] = C
+        tested = [v for v in cvars if np.abs(Cg @ (np.eye(len(grid)) - kron(lambda u, k: np.full((k, k), 1 / k) if u == v else np.eye(k)))).max() > 1e-9]  # C applied to what varies with v (its effects and their interactions) leaves something
+    block = next((v for v in levels if v not in cvars and (v,) in design['terms'] and not any(v in t for t in design['terms'] if t != (v,)) and design['coding'][(v,)] == ('contrast',)
+                  and data[v].astype(str).value_counts().max() <= 2), None)
+    keep = [t for t in design['terms'] if set(t) <= set(cvars)] + ([(block,)] if block else [])
+    reduced = None
+    if cvars and len(keep) < len(design['terms']):
+        meta = pd.DataFrame({v: pd.Categorical(data[v].astype(str), categories = levels[v]) for v in cvars + ([block] if block else [])}, index = data.index)
+        reduced = _design_matrix(meta, '~ ' + ' + '.join(':'.join(f'`{v}`' for v in t) for t in keep), samples = design['samples'])
+    return dict(variables = cvars, cells = cells, code = code, C = C, involved = involved, tested = tested, term = term, block = block, reduced = reduced)

@@ -2532,6 +2532,7 @@ def test_get_possible_monosaccharides():
     assert subgraph_isomorphism('L-Gal(a1-3)Gal', 'Hex(?1-?)Gal') and compare_glycans('Hex(?1-?)Gal', 'L-Gal(a1-3)Gal', subsumes = True)
     assert not subgraph_isomorphism('L-Gal(a1-3)Gal', 'Gal(?1-?)Gal') and not compare_glycans('Gal/Glc(?1-?)Gal', 'L-Gal(a1-3)Gal', subsumes = True)
     assert get_k_saccharides(['D-Rha(a1-3)Glc', 'dHex(a1-3)Glc'], size = 2, up_to = True)['dHex'].tolist() == [1, 1]
+    assert get_k_saccharides(['QuiNAc(b1-3)Gal', 'Hex1dHexNAc1'], size = 2, up_to = True)['dHexNAc'].tolist() == [1, 1]
     # a class with a modification or as an alditol stands for its members modified alike, and a stated position has to agree
     assert subgraph_isomorphism('GlcN(b1-4)GlcNAc', 'HexN(?1-?)HexNAc') and subgraph_isomorphism('Man6P(a1-2)Man', 'HexOP(?1-?)Hex') and subgraph_isomorphism('Gal(b1-3)GlcNAc-ol', 'Hex(?1-?)HexNAc-ol')
     assert subgraph_isomorphism('IdoA2S(a1-4)GlcNAc6S', 'HexA2S(?1-?)HexNAcOS') and not subgraph_isomorphism('IdoA2S(a1-4)GlcNAc', 'HexA6S(?1-?)HexNAc') and not subgraph_isomorphism('Gal(b1-3)GlcNAc-ol', 'Hex(?1-?)HexNAc')
@@ -3231,6 +3232,7 @@ def test_max_specify_glycan():
     assert max_specify_glycan("Fuc(a1-?)[Gal(b1-?)]GlcNAc(b1-2)Man(a1-3/6)[Man(a1-?)Man(a1-3/6)Man(b1-4)GlcNAc(b1-4)GlcNAc") == "Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-2)Man(a1-3/6)[Man(a1-2/3/6)Man(a1-3/6)Man(b1-4)GlcNAc(b1-4)GlcNAc"
     assert max_specify_glycan("Man(b1-4)GlcNAc(b1-?)GlcNAc") == "Man(b1-4)GlcNAc(b1-4)GlcNAc"
     assert max_specify_glycan("Man(b1-4)GlcNAc(b1-4)[Fuc(a1-?)]GlcNAc") == "Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc"
+    assert max_specify_glycan("dHexNAc(a1-3)dHex(a1-2)Gal") == "dHexNAc(a1-3)Fuc(a1-2)Gal"  # a dHexNAc stays one, only a dHex is Fuc in animals
     assert max_specify_glycan("Fuc(a1-?)Gal(b1-4)Glc",
                               species = "Homo sapiens") == "Fuc(a1-2)Gal(b1-4)Glc"  # species written with a space
     assert max_specify_glycan("GlcNAc(b1-?)GlcNAc(b1-2)Man(b1-4)GlcNAc(b1-?)GlcNAc") == "GlcNAc(b1-?)GlcNAc(b1-2)Man(b1-4)GlcNAc(b1-4)GlcNAc"  # only the core chitobiose is b1-4
@@ -3740,7 +3742,7 @@ def test_get_equivalence_test():
     assert 0 <= p_val_paired <= 1
 
 
-def test_equivalence_test_takes_the_scale_uncertainty(monkeypatch):
+def test_equivalence_test_takes_the_scale_uncertainty():
     from scipy.stats import t as t_dist
     rng = np.random.default_rng(0)
     a, b = rng.normal(0, 1, (3, 300)), rng.normal(0, 1, (3, 300))
@@ -3751,13 +3753,11 @@ def test_equivalence_test_takes_the_scale_uncertainty(monkeypatch):
     se = np.sqrt((d.var(axis = 1, ddof = 1) + 0.08) / 300)
     assert np.allclose(get_equivalence_test(a, b, paired = True, scale_var = 0.04), np.maximum(t_dist.sf((d.mean(axis = 1) + delta) / se, 299), t_dist.cdf((d.mean(axis = 1) - delta) / se, 299)))
     assert (get_equivalence_test(a, b, scale_var = 0.04) > get_equivalence_test(a, b)).all()
-    seen = []
-    monkeypatch.setattr('glycowork.motif.analysis.get_equivalence_test', lambda x, y, paired = False, scale_var = 0: seen.append(scale_var) or get_equivalence_test(x, y, paired = paired, scale_var = scale_var))
     samples = ['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4']
     frame = pd.DataFrame([[16, 19, 16, 18, 19, 21, 19, 21], [23, 23, 22, 21, 22, 24, 21, 22], [13, 12, 11, 11, 15, 16, 16, 14], [14, 13, 15, 13, 22, 20, 21, 22]], columns = samples)
     frame.insert(0, 'glycan', ['Gal(b1-3)GalNAc', 'Neu5Ac(a2-3)Gal(b1-3)GalNAc', 'Gal(b1-3)[Neu5Ac(a2-6)]GalNAc', 'Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc'])
-    get_differential_expression(frame, group1 = samples[:4], group2 = samples[4:], gamma = 0.3)
-    assert seen and np.isclose(seen[0], 0.09)
+    wide, narrow = (get_differential_expression(frame, group1 = samples[:4], group2 = samples[4:], gamma = g).set_index('Glycan')['Equivalence p-val'] for g in (0.3, 0.0))
+    assert np.allclose(wide.loc[frame.glycan], 0.880896, atol = 1e-6) and np.allclose(narrow.loc[frame.glycan], [0.804556, 1, 0.804556, 1], atol = 1e-6)  # gamma widens the SE of every TOST
 
 
 def test_hotellings_t2():
@@ -5262,6 +5262,7 @@ def test_deduplicate_motifs():
     # A glyco-regex spells its own syntax with '?' and '/', which must not be counted as linkage ambiguity
     assert _motif_ambiguity('high_mannose')[0] == 0
     assert _motif_ambiguity('high_mannose') < _motif_ambiguity('Neu5Ac(a2-3/6)Gal')
+    assert _motif_ambiguity('QuiNAc(b1-3)Gal') < _motif_ambiguity('dHexNAc(b1-3)Gal')  # dHexNAc is a class wildcard, not dHex followed by text
 
 
 def test_quantify_motifs():
@@ -7554,6 +7555,65 @@ def test_alr_reference_is_stable_between_groups():
     # paired: the mean square of the paired differences
     _, _, paired_var = get_procrustes_scores(df, g1, g2, paired = True, random_state = 0)
     assert paired_var[0] > 0.45 and np.argmax(get_procrustes_scores(df, g1, g2, paired = True, random_state = 0)[0]) != 0
+
+
+def test_formula_contrasts():
+    # A formula of the samples' metadata runs every comparison through one linear model: the calls by groups are its translations, so each equals its formula
+    rng = np.random.default_rng(11)
+    glycans_m = ['Gal(b1-3)GalNAc', 'Neu5Ac(a2-3)Gal(b1-3)GalNAc', 'Gal(b1-3)[Neu5Ac(a2-6)]GalNAc', 'Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc', 'GlcNAc(b1-6)[Gal(b1-3)]GalNAc',
+                 'Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc', 'Fuc(a1-2)Gal(b1-3)GalNAc', 'GlcNAc(b1-3)GalNAc', 'Gal(b1-4)GlcNAc(b1-3)GalNAc', 'Neu5Ac(a2-6)GalNAc']
+    samples_m = [f's{i}' for i in range(24)]
+    X = 2 ** rng.normal(3, 0.5, (len(glycans_m), 24))
+    X[1, 6:12] *= 3
+    X[3, 18:] *= 4
+    df_m = pd.DataFrame(X, columns = samples_m)
+    df_m.insert(0, 'glycan', glycans_m)
+    meta = pd.DataFrame({'genotype': pd.Categorical(np.repeat(['WT', 'KO'], 12), categories = ['WT', 'KO']), 'treatment': np.tile(np.repeat(['ctrl', 'drug'], 6), 2),
+                         'age': rng.normal(50, 10, 24), 'subject': [f'p{i % 6 + 6 * (i // 12)}' for i in range(24)]}, index = samples_m)
+    wt, ko = samples_m[:12], samples_m[12:]
+    cmp = lambda a, b, cols: all(np.allclose(a.set_index('Glycan').loc[b['Glycan'], c].to_numpy(dtype = float), b.set_index('Glycan')[c].to_numpy(dtype = float), rtol = 1e-9, atol = 1e-12, equal_nan = True) for c in cols)
+    cols = ['Log2FC', 'p-val', 'corr p-val', 'Effect size', 'Equivalence p-val', 'corr Levene p-val', 'Redistribution p-val', 'Residual p-val', 'Share shift']
+    old = get_differential_expression(df_m, group1 = wt, group2 = ko, motifs = True, random_state = 0)
+    new = get_differential_expression(df_m, formula = '~ genotype', metadata = meta, motifs = True, random_state = 0)
+    assert cmp(old, new, cols) and new.attrs['test'] == 'moderated t-test of genotype: KO vs WT'
+    assert cmp(new, get_differential_expression(df_m, formula = '~ genotype', contrast = ('genotype', 'KO', 'WT'), metadata = meta, motifs = True, random_state = 0), cols)
+    cov = meta['age']
+    assert cmp(get_differential_expression(df_m, group1 = wt, group2 = ko, motifs = True, covariates = cov, random_state = 0),
+               get_differential_expression(df_m, formula = '~ genotype + age', metadata = meta, motifs = True, random_state = 0), cols)
+    # paired samples are a subject term; the second pair of groups of an interaction its difference in differences
+    paired_m = meta.iloc[:12].assign(subject = [f'p{i % 6}' for i in range(12)])
+    sub = df_m.iloc[:, :13]
+    assert cmp(get_differential_expression(sub, group1 = samples_m[:6], group2 = samples_m[6:12], paired = True, motifs = True, random_state = 0),
+               get_differential_expression(sub, formula = '~ subject + treatment', metadata = paired_m, motifs = True, random_state = 0), cols)
+    old = get_differential_expression(df_m, group1 = samples_m[:6], group2 = samples_m[12:18], interaction = (samples_m[6:12], samples_m[18:]), random_state = 0)
+    new = get_differential_expression(df_m, formula = '~ genotype * treatment', contrast = 'genotype:treatment', metadata = meta.assign(genotype = meta['genotype'].astype(str).replace({'WT': 'a', 'KO': 'b'})), random_state = 0)
+    assert cmp(old, new, cols[:5])
+    expr = get_differential_expression(df_m, formula = '~ genotype * treatment', contrast = 'KO:drug - KO:ctrl - (WT:drug - WT:ctrl)', metadata = meta, random_state = 0)
+    assert cmp(new, expr, ['Log2FC', 'p-val'])
+    # a comparison of two of three groups pools the variance of all three, as R's lm does, and reads its estimate off the cell means
+    meta3 = meta.assign(line = np.repeat(['A', 'B', 'C'], 8))
+    three = get_differential_expression(df_m, formula = '~ line', contrast = ('line', 'C', 'A'), metadata = meta3, random_state = 0, moderate_variance = False).set_index('Glycan')
+    alone = get_differential_expression(df_m, group1 = samples_m[:8], group2 = samples_m[16:], random_state = 0).set_index('Glycan')
+    assert three.attrs['test'] == 't-test of line: C vs A' and three['p-val'].between(0, 1).all() and not np.allclose(three['p-val'], alone.loc[three.index, 'p-val'])
+    an_old, ph_old = get_glycanova(df_m, groups = list(meta3['line']), motifs = True, random_state = 0)
+    an_new, ph_new = get_glycanova(df_m, formula = '~ line', metadata = meta3, motifs = True, random_state = 0)
+    assert cmp(an_old, an_new, ['F statistic', 'p-val', 'Effect size', 'Redistribution p-val', 'Residual p-val', 'Share shift']) and an_new.attrs['test'] == 'moderated F test of line'
+    assert all(np.allclose(ph_old[k][['meandiff', 'p-adj']], ph_new[k][['meandiff', 'p-adj']]) for k in ph_old)
+    an_old, ph_old = get_glycanova(df_m, groups = list(meta['genotype'].astype(str)), interaction = list(meta['treatment']), random_state = 0)
+    an_new, ph_new = get_glycanova(df_m, formula = '~ genotype * treatment', test = 'genotype:treatment', metadata = meta.assign(genotype = meta['genotype'].astype(str)), random_state = 0)
+    assert cmp(an_old, an_new, ['F statistic', 'p-val', 'Effect size']) and ph_new.keys() == ph_old.keys()
+    # the default term passes over a factor that pairs samples; a numeric term gets its F test too; a covariate-adjusted ANOVA is the formula with the covariate
+    rm = get_glycanova(df_m, formula = '~ subject + treatment', metadata = meta, random_state = 0)[0]
+    assert rm.attrs['test'] == 'moderated F test of treatment' and rm.attrs['paired'] and rm['p-val'].between(0, 1).all()
+    assert get_glycanova(df_m, formula = '~ genotype + age', test = 'age', metadata = meta, random_state = 0)[0]['p-val'].between(0, 1).all()
+    assert cmp(get_glycanova(df_m, groups = list(meta3['line']), covariates = meta3['age'], random_state = 0)[0], get_glycanova(df_m, formula = '~ line + age', metadata = meta3, random_state = 0)[0], ['F statistic', 'p-val'])
+    for kwargs, msg in ((dict(group1 = wt, group2 = ko), 'replaces group1'), (dict(sets = True), 'sets'), (dict(formula = '~ line', contrast = 'line'), 'degrees of freedom'), (dict(formula = '~ line'), 'Name the comparison')):
+        with pytest.raises(ValueError, match = msg):
+            get_differential_expression(df_m, metadata = meta3, **({'formula': '~ genotype'} | kwargs))
+    with pytest.raises(ValueError, match = 'needs metadata'):
+        get_differential_expression(df_m, formula = '~ genotype')
+    with pytest.raises(ValueError, match = 'replaces groups'):
+        get_glycanova(df_m, formula = '~ line', metadata = meta3, groups = list(meta3['line']))
 
 
 def test_get_glycanova():

@@ -17,7 +17,7 @@ from glycowork.motif.regex import get_match, compile_pattern, compile_component
 
 
 LINKAGE_NODE_PATTERN = re.compile(r'^[ab?]?[0-9?/]+-[0-9?/]+$')
-_WILDCARD_RE = re.compile(r'(?<![A-Za-z0-9])(?:Monosaccharide|HexNAcOS|HexNAcOP|HexNAc|HexAOS|HexOS|HexOP|HexNS|HexN|HexA|dHex|Hex|Sia|Pen)(?![A-Za-z0-9])')
+_WILDCARD_RE = re.compile(r'(?<![A-Za-z0-9])(?:Monosaccharide|HexNAcOS|HexNAcOP|HexNAc|HexAOS|HexOS|HexOP|HexNS|HexN|HexA|dHexNAc|dHex|Hex|Sia|Pen)(?![A-Za-z0-9])')
 _STRUCTURAL_ALDITOL = re.compile(r'(?:Thre|Ery|Rib|Gro|Ara)[A-Za-z0-9]*-ol$')
 _REGEX_LOOKAROUND = re.compile(r'\(\?<?[=!][^()]*\)')
 # Residue profile of each topology graph, keyed on the lru-cached feasible graphs so that a dataset with many floating glycans profiles each database glycan once
@@ -860,7 +860,7 @@ def get_k_saccharides(
         add_sia = {'Neu5Ac', 'Neu5Gc'}.issubset(lib)
         monos = [i for i in lib if i not in linkages and not LINKAGE_NODE_PATTERN.match(i)]
         # a class counts what its wildcard matches: its members, those with a D-/L- prefix (D-Rha in dHex), and their furanoses and ketoses (Araf in Pen, Fru in Hex)
-        classes = {cls: get_possible_monosaccharides(cls) for cls in ('Hex', 'dHex', 'HexNAc', 'HexA', 'Pen')}
+        classes = {cls: get_possible_monosaccharides(cls) for cls in ('Hex', 'dHex', 'HexNAc', 'dHexNAc', 'HexA', 'Pen')}
         # A composition's mass class counts as the residue it stands for (COMPOSITION_RESIDUES), unless the dataset's structures carry another member of the class
         residues = {cls: r for cls, r in COMPOSITION_RESIDUES.items() if not any(m in classes[cls] - {cls, r} for m in monos)}
         for g, gg in zip(glycans, ggraphs):

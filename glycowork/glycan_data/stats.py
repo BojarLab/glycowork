@@ -1053,6 +1053,39 @@ def manova_wilks(balances: np.ndarray, # log-ratios x samples, without NaN
     return F, fdtrc(df1, df2, F)
 
 
+def manova_design(balances: np.ndarray, # log-ratios x samples, without NaN
+                  X: np.ndarray, # the design's rows of these samples (design['X'] from _design_matrix)
+                  hypothesis: tuple, # (cols, L, label) from _hypothesis
+                  smallest: int # the fewest of these samples in a cell the hypothesis compares
+                  ) -> tuple[float, float]: # (F statistic, p-value); NaN where the log-ratios do not fit in the smallest cell or the residual df, or the hypothesis cannot be estimated from these samples
+    "Wilks' lambda with Rao's F for a linear hypothesis of the multivariate linear model, which is manova_wilks for groups, covariates and interactions: the residuals of the whole design against those plus the hypothesis, which for a term is what the model without it leaves over the model with it (on the levels these samples have, as anova() of nested lm fits), and otherwise its Wald form"
+    Y, (cols, L) = balances.T, (list(hypothesis[0]), np.atleast_2d(hypothesis[1]))
+    p, Xc = len(balances), X[:, cols]
+    bf, _, rank, _ = np.linalg.lstsq(X, Y, rcond = None)
+    R = Y - X @ bf
+    dfe = len(Y) - rank
+    if ((np.abs(L) > 1e-12).sum(axis = 1) == 1).all() and np.allclose(np.abs(L).max(axis = 1), 1):
+        red = [k for k in range(len(cols)) if not np.abs(L[:, k]).any()]
+        (bc, _, rc, _), (br, _, rr, _) = [np.linalg.lstsq(Xc[:, c], Y, rcond = None) for c in (list(range(len(cols))), red)]
+        Rc, Rr, h = Y - Xc @ bc, Y - Xc[:, red] @ br, rc - rr
+        H = Rr.T @ Rr - Rc.T @ Rc
+    else:
+        sing, Vt = np.linalg.svd(Xc)[1:]
+        rc = int((sing > 1e-10 * sing.max()).sum())
+        if np.abs(L @ Vt[rc:].T).max(initial = 0) > 1e-8 * max(np.abs(L).max(), 1):
+            return np.nan, np.nan
+        LB, LV = L @ np.linalg.lstsq(Xc, Y, rcond = None)[0], L @ Vt[:rc].T / sing[:rc]
+        H, h = LB.T @ np.linalg.solve(LV @ LV.T, LB), len(L)
+    if not h or not 0 < p < min(dfe, smallest):
+        return np.nan, np.nan
+    ridge = np.eye(p) * 1e-6 * dfe  # the ridge of hotellings_t2, for nearly collinear balances
+    lam = np.exp(np.linalg.slogdet(R.T @ R + ridge)[1] - np.linalg.slogdet(R.T @ R + H + ridge)[1])
+    s = np.sqrt((p ** 2 * h ** 2 - 4) / (p ** 2 + h ** 2 - 5)) if p ** 2 + h ** 2 > 5 else 1.0
+    df1, df2 = p * h, s * (dfe - (p - h + 1) / 2) - (p * h - 2) / 2
+    F = max((lam ** (-1 / s) - 1) * df2 / df1, 0.0)
+    return F, fdtrc(df1, df2, F)
+
+
 def sequence_richness(counts: np.ndarray # array of counts per feature
                       ) -> int: # number of non-zero features
     "counts number of features with non-zero abundance"
@@ -1173,7 +1206,6 @@ def censored_interaction_test(Y: np.ndarray, # log-ratio transformed values, fea
                               factor: np.ndarray | list # label of a second factor crossed with the groups, in column order
                               ) -> tuple[np.ndarray, np.ndarray, np.ndarray]: # (p-value, F statistic, Cohen's h effect) per feature
     "Tests the groups-by-factor interaction of features absent from a whole cell on the log-ratio scale of the others: each undetected value is censored below the lowest value detected in its sample, and the censored-normal likelihood of one mean per cell is held against that of the additive model of groups and factor, through the F distribution as exp(2 dlogL / n) - 1 = SSR ratio - 1, the F test itself without censoring (a cell without any detection leaves its mean unbounded below and adds nothing to the cell-means likelihood). A call also needs detection to differ beyond chance within the groups and within the levels (the larger p-value, an intersection-union test), the one-way detection test of an absent feature, so a glycan lost in one cell of three samples, like one lost in a group of three, is not called (p = 0.1); tests of detection alone (logistic, exact conditional) fit three detected cells and an empty one by the additive model in the limit and never call a glycan lost only in a double knockout. The effect size is the difference in differences of Cohen's h of the detection rates, (group 2 - group 1 at level 2) - (group 2 - group 1 at level 1), for two groups and two levels, else the largest such contrast between any two groups and levels"
-    from scipy.optimize import minimize
     a, b = np.unique(np.asarray(groups), return_inverse = True)[1], np.unique(np.asarray(factor), return_inverse = True)[1]
     k, m, n = a.max() + 1, b.max() + 1, len(a)
     cell = a * m + b
@@ -1182,64 +1214,100 @@ def censored_interaction_test(Y: np.ndarray, # log-ratio transformed values, fea
     h = (k - 1) * (m - 1)
     pairs = [(a1, a2, b1, b2) for a1 in range(k) for a2 in range(a1 + 1, k) for b1 in range(m) for b2 in range(b1 + 1, m)]
     pvals, fvals, effects, guards = [], [], [], []
-
-    def stratified(strata):
-        # Fisher's exact test of detection within each stratum, the strata taken together by the product of their table probabilities (exact, as they are independent given their detections); a stratum that detected all or none of its samples has one table and drops out
-        strata = [t for t in strata if 0 < sum(x for x, _ in t) < sum(n for _, n in t)]
-        if len(strata) < 2:
-            return _fisher_2xk(strata[0]) if strata else 1.0
-        dist, obs, den = {1: 1}, 1, 1
-        for t in strata:
-            det, states = sum(x for x, _ in t), {(0, 1): 1}
-            den *= comb(sum(n for _, n in t), det)
-            for x0, n in t:
-                if len(states) * (n + 1) * len(dist) > 200000:  # many large strata: Bonferroni over their own exact tests instead
-                    return min(1.0, len(strata) * min(_fisher_2xk(u) for u in strata))
-                obs, following = obs * comb(n, x0), {}
-                for (r, q), c in states.items():
-                    for x in range(min(n, det - r) + 1):
-                        following[(r + x, q * comb(n, x))] = following.get((r + x, q * comb(n, x)), 0) + c
-                states = following
-            merged = {}
-            for (r, q), c in states.items():
-                for v, e in dist.items() if r == det else ():
-                    merged[v * q] = merged.get(v * q, 0) + c * e
-            dist = merged
-        return sum(q * c for q, c in dist.items() if q <= obs) / den
-
     for y, d, c in zip(np.asarray(Y, dtype = float), np.asarray(detected, dtype = bool), np.asarray(censor, dtype = float)):
         # detection must also differ beyond chance across the levels within the groups, and across the groups within the levels: glycans present in some samples only (Neu5Gc, secretor status) empty a cell by chance,
         # even when their presence differs between groups, and the censored model reads that as a drop
-        guards.append(max(stratified([tuple(sorted((int(d[(by == s) & (other == j)].sum()), int(((by == s) & (other == j)).sum())) for j in range(no))) for s in range(nb)])
+        guards.append(max(_stratified_fisher([tuple(sorted((int(d[(by == s) & (other == j)].sum()), int(((by == s) & (other == j)).sum())) for j in range(no))) for s in range(nb)])
                           for by, other, nb, no in ((a, b, k, m), (b, a, m, k))))
         rate = np.array([d[cell == j].mean() for j in range(k * m)]).reshape(k, m)
         hh = 2 * np.arcsin(np.sqrt(rate))
         tetrads = [hh[a2, b2] - hh[a1, b2] - hh[a2, b1] + hh[a1, b1] for a1, a2, b1, b2 in pairs]
         effects.append(tetrads[0] if k == m == 2 else max(tetrads, key = abs))
         use = d | np.isfinite(c)
-        v = np.where(d, y, c)
-        lo, hi, sd0 = np.nanmin(v[use]) - 50, np.nanmax(v[use]) + 50, max(np.nanstd(v[use]), 0.1)
-
-        def fit(D, keep):
-            D, yy, cc, dd = D[keep][:, D[keep].any(axis = 0)], y[keep], c[keep], d[keep]
-
-            def nll(t):
-                mu, ls = D @ t[:-1], t[-1]
-                z, w = (yy - mu) / np.exp(ls), np.where(dd, 0.0, cc - mu) / np.exp(ls)
-                lcdf = log_ndtr(w)
-                lam = np.where(dd, 0.0, np.exp(-w ** 2 / 2 - _log_sqrt_2pi - lcdf))
-                dmu = np.where(dd, z, -lam) / np.exp(ls)
-                return -(np.where(dd, -z ** 2 / 2 - _log_sqrt_2pi - ls, lcdf).sum()), -np.append(D.T @ dmu, np.where(dd, z ** 2 - 1, -lam * w).sum())
-
-            beta = np.linalg.lstsq(D, np.where(dd, yy, cc), rcond = None)[0]
-            return minimize(nll, np.append(beta, np.log(sd0)), jac = True, method = 'L-BFGS-B', bounds = [(lo, hi)] * D.shape[1] + [(-10, 5)]).fun
-
         # a cell without any detection gives its own mean no lower bound, so the cell-means model leaves it out of the likelihood (it contributes log 1); both fits return the negative log-likelihood
         dfr = use.sum() - k * m
-        F = np.expm1(max(fit(additive, use) - fit(full, use & np.isin(cell, np.unique(cell[d]))), 0.0) * 2 / use.sum()) * dfr / h
+        F = np.expm1(max(_censored_fit(additive, use, y, d, c) - _censored_fit(full, use & np.isin(cell, np.unique(cell[d])), y, d, c), 0.0) * 2 / use.sum()) * dfr / h
         pvals.append(float(fdtrc(h, dfr, F)) if dfr > 0 else np.nan)
         fvals.append(F)
     return np.maximum(np.array(pvals, dtype = float), guards), np.array(fvals, dtype = float), np.array(effects, dtype = float)
+
+
+def _stratified_fisher(strata: list[tuple[tuple[int, int], ...]] # per stratum, (detected, samples) of each of its levels
+                       ) -> float: # p-value
+    "Fisher's exact test of detection within each stratum, the strata taken together by the product of their table probabilities (exact, as they are independent given their detections); a stratum that detected all or none of its samples has one table and drops out"
+    strata = [t for t in strata if 0 < sum(x for x, _ in t) < sum(n for _, n in t)]
+    if len(strata) < 2:
+        return _fisher_2xk(tuple(sorted(strata[0]))) if strata else 1.0
+    dist, obs, den = {1: 1}, 1, 1
+    for t in strata:
+        det, states = sum(x for x, _ in t), {(0, 1): 1}
+        den *= comb(sum(n for _, n in t), det)
+        for x0, n in t:
+            if len(states) * (n + 1) * len(dist) > 200000:  # many large strata: Bonferroni over their own exact tests instead
+                return min(1.0, len(strata) * min(_fisher_2xk(tuple(sorted(u))) for u in strata))
+            obs, following = obs * comb(n, x0), {}
+            for (r, q), c in states.items():
+                for x in range(min(n, det - r) + 1):
+                    following[(r + x, q * comb(n, x))] = following.get((r + x, q * comb(n, x)), 0) + c
+            states = following
+        merged = {}
+        for (r, q), c in states.items():
+            for v, e in dist.items() if r == det else ():
+                merged[v * q] = merged.get(v * q, 0) + c * e
+        dist = merged
+    return sum(q * c for q, c in dist.items() if q <= obs) / den
+
+
+def _censored_fit(D: np.ndarray, # design, samples x columns
+                  keep: np.ndarray, # samples in the likelihood
+                  y: np.ndarray, # values, any value where undetected
+                  d: np.ndarray, # detected
+                  c: np.ndarray # the bound below which each undetected value lies
+                  ) -> float: # negative log-likelihood at the optimum
+    "The censored-normal fit of one feature on a design: detected values by their density, undetected ones by the probability of lying below their bound"
+    from scipy.optimize import minimize
+    use = d | np.isfinite(c)
+    v = np.where(d, y, c)
+    lo, hi, sd0 = np.nanmin(v[use]) - 50, np.nanmax(v[use]) + 50, max(np.nanstd(v[use]), 0.1)
+    D, yy, cc, dd = D[keep][:, D[keep].any(axis = 0)], y[keep], c[keep], d[keep]
+
+    def nll(t):
+        mu, ls = D @ t[:-1], t[-1]
+        z, w = (yy - mu) / np.exp(ls), np.where(dd, 0.0, cc - mu) / np.exp(ls)
+        lcdf = log_ndtr(w)
+        lam = np.where(dd, 0.0, np.exp(-w ** 2 / 2 - _log_sqrt_2pi - lcdf))
+        dmu = np.where(dd, z, -lam) / np.exp(ls)
+        return -(np.where(dd, -z ** 2 / 2 - _log_sqrt_2pi - ls, lcdf).sum()), -np.append(D.T @ dmu, np.where(dd, z ** 2 - 1, -lam * w).sum())
+
+    beta = np.linalg.lstsq(D, np.where(dd, yy, cc), rcond = None)[0]
+    return minimize(nll, np.append(beta, np.log(sd0)), jac = True, method = 'L-BFGS-B', bounds = [(lo, hi)] * D.shape[1] + [(-10, 5)]).fun
+
+
+def censored_contrast_test(Y: np.ndarray, # log-ratio transformed values, features as rows and samples as columns; any value where undetected
+                           detected: np.ndarray, # booleans, same layout
+                           censor: np.ndarray, # the bound below which each undetected value lies (the lowest value detected in its sample), same layout
+                           cells: np.ndarray | list, # cell index of each sample, 0 to k - 1
+                           C: np.ndarray, # the hypothesis over the cell means, rows x k
+                           strata: list[list[list[np.ndarray]]] # for the detection guard: per tested variable, its strata (the levels of the other variables), each a list of the sample positions of its levels
+                           ) -> tuple[np.ndarray, np.ndarray, np.ndarray]: # (p-value, F statistic, effect: C's row applied to Cohen's h of the detection rates for one row, else NaN) per feature
+    "Tests a hypothesis about cell means for features absent from a whole cell, as censored_interaction_test does for the interaction of two factors: undetected values are censored below the lowest value detected in their sample, the censored-normal likelihood of one mean per cell is held against that of the cell means the hypothesis allows, through the F distribution, and a call also needs detection to differ beyond chance across the levels of each tested variable within the levels of the others"
+    cell, C = np.asarray(cells), np.atleast_2d(np.asarray(C, dtype = float))
+    k = C.shape[1]
+    full = (cell[:, None] == np.arange(k)).astype(float)
+    u, s, vt = np.linalg.svd(C)
+    h = int((s > 1e-9 * s.max()).sum())
+    reduced = full @ vt[h:].T  # cell means with C mu = 0
+    pvals, fvals, effects = [], [], []
+    for y, d, c in zip(np.asarray(Y, dtype = float), np.asarray(detected, dtype = bool), np.asarray(censor, dtype = float)):
+        guard = max(_stratified_fisher([tuple((int(d[g].sum()), len(g)) for g in stratum) for stratum in var]) for var in strata) if strata else 1.0
+        rate = np.array([d[cell == j].mean() if (cell == j).any() else np.nan for j in range(k)])
+        effects.append(float(C[0] @ (2 * np.arcsin(np.sqrt(rate)))) if len(C) == 1 else np.nan)
+        use = d | np.isfinite(c)
+        dfr = use.sum() - k
+        F = np.expm1(max(_censored_fit(reduced, use, y, d, c) - _censored_fit(full, use & np.isin(cell, np.unique(cell[d])), y, d, c), 0.0) * 2 / use.sum()) * dfr / h
+        pvals.append(max(float(fdtrc(h, dfr, F)), guard) if dfr > 0 else np.nan)
+        fvals.append(F)
+    return np.array(pvals, dtype = float), np.array(fvals, dtype = float), np.array(effects, dtype = float)
 
 
 def clr_transformation(df: pd.DataFrame, # dataframe with features as rows and samples as columns
@@ -1602,8 +1670,8 @@ def _blocks(Y: np.ndarray, # features x samples, NaN where unmeasured
 def _linear_fit(Y: np.ndarray, # features x samples, in the order of the design's samples, NaN where unmeasured
                 design: dict, # from _design_matrix
                 hypothesis: tuple | None = None # (cols, L, label) from _hypothesis
-                ) -> dict: # 'ssr', 'dfr'; with a hypothesis 'est' (features x its rows), 'ssh' and, for one row, 'var' (its variance over the residual variance); NaN for a feature the samples it was measured in cannot fit or test
-    "Least squares of every feature on a design, over the samples it was measured in, as R's lm does (a column those samples leave empty or confounded drops out, which leaves a hypothesis testable as long as it does not involve that column). A design of cells alone (each combination of its categorical variables its own mean) is solved in closed form, as cell means and the variance pooled within them; a subject term with at most two samples per subject, as the differences within subjects, which a paired two-group or paired 2 x 2 design turns into cells again"
+                ) -> dict: # 'ssr', 'dfr', 'n' (units fit: samples, or pairs within subjects), 'full' (whether no column dropped out), 'scale' (2 where pairs within subjects were fit as their differences, else 1); with a hypothesis 'est' (features x its rows), 'ssh', 'q' (its degrees of freedom) and, for one row, 'var' (its variance over the residual variance); NaN for a feature the samples it was measured in cannot fit or test
+    "Least squares of every feature on a design, over the samples it was measured in, as R's lm does (a column those samples leave empty or confounded drops out, which leaves a hypothesis testable as long as it does not involve that column, and a term is then tested on the levels that remain, as anova() of nested lm fits does). A design of cells alone (each combination of its categorical variables its own mean) is solved in closed form, as cell means and the variance pooled within them; a subject term with at most two samples per subject, as the differences within subjects, which a paired two-group or paired 2 x 2 design turns into cells again"
     X, Y = design['X'], np.asarray(Y, dtype = float)
     p = X.shape[1]
     cols, L = (list(range(p)), np.zeros((0, p))) if hypothesis is None else (list(hypothesis[0]), np.atleast_2d(hypothesis[1]))
@@ -1623,34 +1691,47 @@ def _linear_fit(Y: np.ndarray, # features x samples, in the order of the design'
         break
     ok = np.isfinite(Y)
 
-    def solve(Xd, Lh):  # residual SS and df of the design Xd, and the estimates of the hypothesis Lh over its columns with their covariance over the residual variance
+    def solve(Xd, Lh):  # residual SS, df, units and whether every column was estimable, for the design Xd, and the estimates of the hypothesis Lh over its columns with their covariance over the residual variance
         m, q = len(Y), len(Lh)
-        ss, df, est, W = np.full(m, np.nan), np.full(m, np.nan), np.full((m, q), np.nan), np.full((m, q, q), np.nan)
+        ss, df, n, full, est, W = np.full(m, np.nan), np.full(m, np.nan), np.full(m, np.nan), np.zeros(m, dtype = bool), np.full((m, q), np.nan), np.full((m, q, q), np.nan)
         cells, code = np.unique(Xd, axis = 0, return_inverse = True)
         if len(cells) == Xd.shape[1] == np.linalg.matrix_rank(cells):  # one mean per cell: L b = C mu with C = L T^-1 (T the cells' rows), whose covariance is C diag(1 / n) C'; a cell without samples drops out where C does not involve it
             K, C = [code.ravel() == c for c in range(len(cells))], Lh @ np.linalg.inv(cells)
             cnt = np.stack([ok[:, k].sum(axis = 1) for k in K], axis = 1)
             mu = np.stack([np.nansum(Y[:, k], axis = 1) for k in K], axis = 1) / np.maximum(cnt, 1)
-            fit = (cnt.sum(axis = 1) > (cnt > 0).sum(axis = 1)) & ~((cnt == 0) & (np.abs(C) > 1e-9).any(axis = 0)).any(axis = 1)
+            fit = cnt.sum(axis = 1) > (cnt > 0).sum(axis = 1)
             ss[fit] = sum(np.nansum((Y[fit][:, k] - mu[fit, c, None]) ** 2, axis = 1) for c, k in enumerate(K))
-            df[fit], est[fit], W[fit] = cnt[fit].sum(axis = 1) - (cnt[fit] > 0).sum(axis = 1), mu[fit] @ C.T, np.einsum('qc,fc,rc->fqr', C, 1 / np.maximum(cnt[fit], 1), C)
-            return ss, df, est, W
+            df[fit], n[fit], full[fit] = cnt[fit].sum(axis = 1) - (cnt[fit] > 0).sum(axis = 1), cnt[fit].sum(axis = 1), (cnt[fit] > 0).all(axis = 1)
+            fit &= ~((cnt == 0) & (np.abs(C) > 1e-9).any(axis = 0)).any(axis = 1)
+            est[fit], W[fit] = mu[fit] @ C.T, np.einsum('qc,fc,rc->fqr', C, 1 / np.maximum(cnt[fit], 1), C)
+            return ss, df, n, full, est, W
         for rows, _, Xf, _, b, r, rank in _blocks(Y, Xd):
+            if len(Xf) <= rank:
+                continue  # no residual df
+            ss[rows], df[rows], n[rows], full[rows] = r, len(Xf) - rank, len(Xf), rank == Xd.shape[1]
             sing, Vt = np.linalg.svd(Xf)[1:]
-            if len(Xf) <= rank or np.abs(Lh @ Vt[rank:].T).max(initial = 0) > 1e-8 * max(np.abs(Lh).max(initial = 0), 1):
-                continue  # no residual df, or the hypothesis involves a column the measured samples leave empty or confounded
-            LV = Lh @ Vt[:rank].T / sing[:rank]
-            ss[rows], df[rows], est[rows], W[rows] = r, len(Xf) - rank, (Lh @ b).T, LV @ LV.T
-        return ss, df, est, W
+            if np.abs(Lh @ Vt[rank:].T).max(initial = 0) <= 1e-8 * max(np.abs(Lh).max(initial = 0), 1):  # otherwise the hypothesis involves a column the measured samples leave empty or confounded
+                LV = Lh @ Vt[:rank].T / sing[:rank]
+                est[rows], W[rows] = (Lh @ b).T, LV @ LV.T
+        return ss, df, n, full, est, W
 
-    ssr, dfr, est, W = solve(X, L if len(cols) == p else np.zeros((0, p)))
+    ssr, dfr, n, full, est, W = solve(X, L if len(cols) == p else np.zeros((0, p)))
     if len(cols) < p:  # a type II term: its sum of squares in the model of the terms that do not contain it, over the residual variance of the whole design
-        est, W = solve(X[:, cols], L)[2:]
-    ssh, fin = np.full(len(Y), np.nan), np.isfinite(dfr) & np.isfinite(W).all(axis = (1, 2))
+        est, W = solve(X[:, cols], L)[4:]
+    ssh, fin, q = np.full(len(Y), np.nan), np.isfinite(dfr) & np.isfinite(W).all(axis = (1, 2)), np.where(np.isfinite(dfr), float(len(L)), np.nan)
     ssh[fin] = (est[fin] * np.linalg.solve(W[fin], est[fin][..., None])[..., 0]).sum(axis = 1)
-    out = dict(ssr = ssr / scale, dfr = dfr)
+    if len(L) and ((np.abs(L) > 1e-12).sum(axis = 1) == 1).all() and np.allclose(np.abs(L).max(axis = 1), 1):
+        # a term (each row one of its columns) that the measured samples cannot estimate whole is tested on what remains of it: the model without the term against the model with it, as nested lm fits in R
+        Xc, red = X[:, cols], [k for k in range(len(cols)) if not np.abs(L[:, k]).any()]
+        for i in np.flatnonzero(np.isfinite(dfr) & ~fin):
+            m = ok[i]
+            (bf, _, rf, _), (br, _, rr, _) = [np.linalg.lstsq(Xc[m][:, c], Y[i, m], rcond = None) for c in (list(range(len(cols))), red)]
+            if rf > rr:
+                ssh[i], q[i] = ((Y[i, m] - Xc[m][:, red] @ br) ** 2).sum() - ((Y[i, m] - Xc[m] @ bf) ** 2).sum(), rf - rr
+    q[np.isnan(ssh)] = np.nan
+    out = dict(ssr = ssr / scale, dfr = dfr, n = n, full = full, scale = scale)
     if hypothesis is not None:
-        out.update(est = np.where(fin[:, None], est, np.nan), ssh = ssh / scale, var = np.where(fin, W[:, 0, 0] * scale, np.nan) if len(L) == 1 else np.full(len(Y), np.nan))
+        out.update(est = np.where(fin[:, None], est, np.nan), ssh = ssh / scale, q = q, var = np.where(fin, W[:, 0, 0] * scale, np.nan) if len(L) == 1 else np.full(len(Y), np.nan))
     return out
 
 
@@ -1682,11 +1763,12 @@ def _moderated_test(s2: np.ndarray, # residual variance per feature
 
 
 def context_terms(parts: np.ndarray, # a parent's parts x samples, NaN where a part has no measurement
-                  groups: np.ndarray | list, # group label of each sample, in column order
+                  groups: np.ndarray | list | None = None, # group label of each sample, in column order (not needed with model)
                   paired: bool = False, # whether the two groups are pairs, in the same order
                   covariates: pd.DataFrame | pd.Series | dict | None = None, # per-sample nuisance variables indexed by sample name, as in _covariate_fit
                   samples: list | None = None, # sample names in column order, needed with covariates or factor
-                  factor: np.ndarray | list | None = None # labels of a second factor crossed with the groups, in column order: each context is then tested for their interaction (with paired, for whether the paired changes differ between its levels)
+                  factor: np.ndarray | list | None = None, # labels of a second factor crossed with the groups, in column order: each context is then tested for their interaction (with paired, for whether the paired changes differ between its levels)
+                  model = None # instead of groups and the options after them, a function of the contexts' log-ratios (contexts x samples, NaN where unmeasured) returning the hypothesis mean square, residual sum of squares, residual df and hypothesis df per context, NaN where untestable
                   ) -> np.ndarray: # one row per context: group mean square, residual sum of squares, residual df, group df, weight
     "The terms of an F test per context of a parent, each part against the rest of the parent. A sample's closure and scale cancel in log2(part / rest), so these tests need no reference frame and no scale uncertainty; two parts are one context. The weight is the part's label-blind share of the parent, or the rest's if smaller, so a rare part counts for little. A context without two measured samples in two groups keeps its weight, with NaN terms"
     m = np.nan_to_num(parts)
@@ -1697,6 +1779,9 @@ def context_terms(parts: np.ndarray, # a parent's parts x samples, NaN where a p
     L = np.log2(np.where(m > 1e-6, m, np.nan)) - np.log2(np.where(rest > 1e-6, rest, np.nan))
     out = np.full((len(L), 5), np.nan)
     out[:, 4] = np.maximum(np.minimum(m.mean(axis = 1), rest.mean(axis = 1)) / total.mean(), 1e-3)
+    if model is not None:
+        out[:, :4] = np.column_stack(model(L))
+        return out
     garr = np.asarray(groups)
     if factor is not None and paired:  # the change of each pair, compared between the levels of the factor as groups of changes
         farr, first = np.asarray(factor), np.unique(garr)[0]
