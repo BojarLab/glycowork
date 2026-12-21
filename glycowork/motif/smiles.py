@@ -479,6 +479,28 @@ def _place(token: str, # Monosaccharide token, for error messages
     return template.replace('{p%d}' % position, form), hetero
 
 
+def _alditol_from_last_carbon(token: str # Alditol token, such as 'Rib5P-ol' or 'Glc6P-ol'
+                               ) -> tuple | None: # (The same alditol numbered from its other end, as in Rib1P-ol or L-Gul1P-ol, its number of carbons), or None if it cannot be renumbered
+    "Name an alditol from its last carbon, so that a linkage leaving that carbon, as in the polyribitol phosphate Rib5P-ol(5-1)Rib5P-ol, leaves C1 instead"
+    skeleton, mods, enantiomer, form, anhydro = _split_token(token)
+    if form != '-ol' or anhydro:
+        return None
+    if skeleton in ('Pen', 'Hex'):  # no stereochemistry to turn around
+        name, carbons = skeleton, CARBONS[skeleton]
+    elif skeleton in FISCHER:
+        flip = str.maketrans('RL', 'LR')
+        sides = FISCHER[skeleton] if (enantiomer or ENANTIOMER.get(skeleton, 'D')) == 'D' else FISCHER[skeleton].translate(flip)
+        sides = sides[::-1].translate(flip)  # read from the other end, the Fischer projection turns upside down
+        name = next((f"{dl}-{n}" for n, f in FISCHER.items() for dl, side in (('D', f), ('L', f.translate(flip))) if side == sides), None)
+        carbons = len(sides) + 2
+    else:
+        return None
+    if name is None:
+        return None
+    mods = [(2 if position is None and mod[0] == 'N' else position, mod) for position, mod in mods]  # an amine or N-acyl without a position sits on C2 (GlcNAc-ol), which needs its number from the other end
+    return name + ''.join(f"{carbons + 1 - position if position else ''}{mod}" for position, mod in mods) + '-ol', carbons
+
+
 def _ring_digit(n: int # Ring-closure index
                 ) -> str: # SMILES ring-closure token
     "Ring-closure tokens above 9 need the '%' form"
@@ -498,6 +520,15 @@ def graph_to_smiles(graph: GlycanGraph | nx.DiGraph,  # Glycan graph, as produce
     if len(_component(graph, next(iter(graph)))) != len(graph):
         raise GlycanSMILESError('glycan graph is disconnected; a floating substituent has no defined attachment point')
     labels = {n: graph.nodes[n]['string_labels'] for n in graph.nodes}
+    for node in list(labels):  # an alditol linked from its last carbon is built as the same alditol numbered from that end
+        link = next(iter(graph.pred[node]), None)
+        donor = labels[link].split('-')[0].lstrip('ab?') if link is not None and '-ol' in labels[node] else ''
+        if donor.isdigit() and int(donor) > 1 and (renumbered := _alditol_from_last_carbon(labels[node])) and int(donor) == renumbered[1]:
+            labels[node], carbons = renumbered
+            labels[link] = '1-' + labels[link].split('-', 1)[1]
+            for child_link in graph.succ[node]:
+                donor_part, target = labels[child_link].rsplit('-', 1)
+                labels[child_link] = donor_part + '-' + '/'.join(str(carbons + 1 - int(p)) if p.isdigit() else p for p in target.split('/'))
 
     def splice(fragment, owners, slot, piece, piece_owners):
         start = fragment.index(slot)

@@ -12,6 +12,7 @@
 - `PDB_TO_IUPAC` maps furanose residue codes to furanoses and D-arabinose codes to `D-Ara` (`0AD` is `D-Araf(a`) (c4e0d93)
 - `PDB_TO_IUPAC` maps `WOA` to `GalA(a` (was `GalA(b`) and adds the 17 reducing-end GLYCAM codes of GlycoShape's current downloads (`ZaD`, `5AU`, `3BC`, `8SB`, and monosaccharide codes such as `0SB` and `0CD`), so glycontact annotates their structures (1bf6a0e)
 - `max_specify_glycan` keeps `dHexNAc` instead of turning it into `FucNAc` in animals ()
+- `glycan_to_smiles`, and with it `IUPAC_to_SMILES`, builds an alditol linked from its last carbon, such as the polyribitol phosphate of teichoic acids (`Rib5P-ol(5-1)Rib5P-ol`) and the Hib capsule (`Ribf(b1-1)Rib5P-ol(5-3)Ribf`), by numbering it from that end (`L-Rib1P-ol`), where it raised 'leaves from position 5 rather than its anomeric carbon' and `IUPAC_to_SMILES` returned an empty string for 126 df_glycan glycans ()
 
 ##### Deprecated ⚠️
 
