@@ -1,6 +1,7 @@
 # Changelog
 
 ## [1.13.0]
+- The desktop app adjusts comparisons for the samples' variables (`~ group + C(day)`), reads sample tables, and tests trends over time ()
 
 ### motif
 #### processing
@@ -11,8 +12,8 @@
 ##### Fixed 🐛
 - `PDB_TO_IUPAC` maps furanose residue codes to furanoses and D-arabinose codes to `D-Ara` (`0AD` is `D-Araf(a`) (c4e0d93)
 - `PDB_TO_IUPAC` maps `WOA` to `GalA(a` (was `GalA(b`) and adds the 17 reducing-end GLYCAM codes of GlycoShape's current downloads (`ZaD`, `5AU`, `3BC`, `8SB`, and monosaccharide codes such as `0SB` and `0CD`), so glycontact annotates their structures (1bf6a0e)
-- `max_specify_glycan` keeps `dHexNAc` instead of turning it into `FucNAc` in animals ()
-- `glycan_to_smiles`, and with it `IUPAC_to_SMILES`, builds an alditol linked from its last carbon, such as the polyribitol phosphate of teichoic acids (`Rib5P-ol(5-1)Rib5P-ol`) and the Hib capsule (`Ribf(b1-1)Rib5P-ol(5-3)Ribf`), by numbering it from that end (`L-Rib1P-ol`), where it raised 'leaves from position 5 rather than its anomeric carbon' and `IUPAC_to_SMILES` returned an empty string for 126 df_glycan glycans ()
+- `max_specify_glycan` keeps `dHexNAc` instead of turning it into `FucNAc` in animals (f806ac8)
+- `glycan_to_smiles` builds alditols linked from their last carbon (`Rib5P-ol(5-1)Rib5P-ol`) (2d50c6b)
 
 ##### Deprecated ⚠️
 
@@ -27,16 +28,20 @@
 
 #### analysis
 ##### Added ✨
-- `get_differential_expression` and `get_glycanova` take R-style `formula`, `contrast`/`test`, and `metadata` (`formula = '~ genotype * treatment'`) ()
+- `get_differential_expression` and `get_glycanova` take R-style `formula`, `contrast`/`test`, and `metadata` (`formula = '~ genotype * treatment'`) (f806ac8)
+- `get_time_series` and `get_lectin_array` take `formula`, `test`, and `metadata` (`formula = '~ day * group'` tests trends that differ between groups) ()
+- `get_glycoshift_per_site` takes `formula`, `contrast`, and `metadata` (`formula = '~ subject + group'` compares glycan shifts within subjects) ()
 
 ##### Changed 🔄
 - `get_differential_expression` and `get_glycanova` are faster on glycoproteomics data (5be93a1)
-- With covariates, effect sizes, equivalence tests, and post-hoc tests use the fitted model (residual SD; partial omega² in `get_glycanova`) ()
-- `get_glycanova(interaction = ...)` tests part contexts with an empty cell on their remaining df, as R does ()
-- `get_differential_expression(interaction = ..., paired = True)` tests Levene across the four cells ()
+- With covariates, effect sizes, equivalence tests, and post-hoc tests use the fitted model (residual SD; partial omega² in `get_glycanova`) (f806ac8)
+- `get_glycanova(interaction = ...)` tests part contexts with an empty cell on their remaining df, as R does (f806ac8)
+- `get_differential_expression(interaction = ..., paired = True)` tests Levene across the four cells (f806ac8)
 
 ##### Fixed 🐛
-- `get_differential_expression(paired = True)` sets the equivalence margin from the SD of the paired differences ()
+- `get_differential_expression(paired = True)` sets the equivalence margin from the SD of the paired differences (f806ac8)
+- `get_time_series` reads timepoints with the unit after the number (`DMSO_8h_1`) ()
+- Which glycan comes first no longer decides between ALR and CLR; most glycans have to be N-glycans for ALR ()
 
 ### glycan_data
 #### loader
@@ -45,7 +50,14 @@
 
 #### stats
 ##### Added ✨
-- `censored_contrast_test` and `manova_design` test any contrast of a linear model, for absent features and compositional shifts ()
+- `censored_contrast_test` and `manova_design` test any contrast of a linear model, for absent features and compositional shifts (f806ac8)
+- `get_glm` and `process_glm_results` take a per-sample `sample_design` with its `contrast`, and the `block` of paired samples ()
 
 ##### Fixed 🐛
 - `moderated_variance` leaves zero variances, such as a glycosite's reference glycoform, out of the prior (1bf6a0e)
+- `impute_biosynthetic` no longer depends on the order of samples or glycans ()
+
+### network
+#### biosynthesis
+##### Added ✨
+- `get_differential_biosynthesis` takes `formula`, `contrast`, and `metadata` (`formula = '~ group + C(day)'`) ()

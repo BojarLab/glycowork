@@ -233,10 +233,11 @@ class GlycanSMILESError(ValueError):
 
 
 def _free_slots(template: str, # Residue template, possibly already partly substituted
-                hetero: dict # Remaining {position: heteroatom} map
-                ) -> list: # Positions still open for a substituent or a linkage
+                hetero: dict, # Remaining {position: heteroatom} map
+                turned: int = 0 # Number of carbons of an alditol numbered from its last carbon, 0 for every other residue
+                ) -> list: # Positions still open for a substituent or a linkage, lowest first in the residue's own numbering
     "A slot only counts as free if nothing already hangs off it, as the lactyl ether of muramic acid does"
-    return sorted(p for p in hetero if '{p%d})' % p in template or template.endswith('{p%d}' % p))
+    return sorted((p for p in hetero if '{p%d})' % p in template or template.endswith('{p%d}' % p)), key = lambda p: (p == turned, -p if turned else p))  # a turned alditol's own C1 comes last
 
 
 @lru_cache(maxsize = 4096)
@@ -374,7 +375,8 @@ def _residue(token: str, # Monosaccharide token
              anomer: str, # 'a', 'b', or anything else for an undefined anomeric center
              ring: str, # Ring-closure digit for this residue
              bridge: str, # Second ring-closure digit, for a pyruvate ketal or an anhydro bridge
-             taken: set # Positions the linkages of this residue will need
+             taken: set, # Positions the linkages of this residue will need
+             turned: int = 0 # Number of carbons of an alditol numbered from its last carbon, 0 for every other residue
              ) -> tuple: # Template with linkage slots still open, its {position: heteroatom} map, and modifications whose position is unknown
     "Build the SMILES template of one monosaccharide, with every positioned modification applied"
     skeleton, mods, enantiomer, form, anhydro = _split_token(token)
@@ -427,7 +429,7 @@ def _residue(token: str, # Monosaccharide token
             pending.append((mod, group, prefixed))
             continue
         if position is None:  # an N-acyl belongs on the amine of the sugar, or on its lowest position that no linkage or numbered acyl needs
-            free = [p for p in _free_slots(template, hetero) if p != 1 and p not in taken and (mod == 'N' or all(q != p for q, m in mods))]
+            free = [p for p in _free_slots(template, hetero, turned = turned) if p != 1 and p not in taken and (mod == 'N' or all(q != p for q, m in mods))]
             position = next((p for p in free if hetero[p] == 'N'), free[0] if free else None)
             if position is None:
                 raise GlycanSMILESError(f"'{token}' has nowhere to put '{mod}'")
@@ -491,10 +493,10 @@ def _alditol_from_last_carbon(token: str, # Alditol token, such as 'Rib5P-ol' or
     skeleton, mods, enantiomer, _, anhydro = _split_token(token)
     sides = _FISCHER_SIDES.get(f"{enantiomer or ENANTIOMER.get(skeleton, 'D')}-{skeleton}", '')
     carbons = len(sides) + 2
-    if anhydro or not sides or donor != str(carbons):
+    if anhydro or not sides or donor != str(carbons) or any(mod == 'A' for _, mod in mods):  # the last carbon of GlcA-ol is its carboxyl
         return None
-    # read from the other end, the Fischer projection turns upside down; an amine or N-acyl without a position sits on C2 (GlcNAc-ol), which needs its number from that end too
-    return _FISCHER_NAMES[sides[::-1].translate(_FLIP)] + ''.join(f"{carbons + 1 - (position or 2)}{mod}" if position or mod[0] == 'N' else mod for position, mod in mods) + '-ol', carbons
+    # read from the other end, the Fischer projection turns upside down; a group without a position keeps none, and _free_slots finds its carbon
+    return _FISCHER_NAMES[sides[::-1].translate(_FLIP)] + ''.join(f"{carbons + 1 - position}{mod}" if position else mod for position, mod in mods) + '-ol', carbons
 
 
 def _ring_digit(n: int # Ring-closure index
@@ -515,10 +517,11 @@ def graph_to_smiles(graph: GlycanGraph | nx.DiGraph,  # Glycan graph, as produce
         raise GlycanSMILESError('glycan graph is empty')
     if len(_component(graph, next(iter(graph)))) != len(graph):
         raise GlycanSMILESError('glycan graph is disconnected; a floating substituent has no defined attachment point')
-    labels = {n: graph.nodes[n]['string_labels'] for n in graph.nodes}
+    labels, turned = {n: graph.nodes[n]['string_labels'] for n in graph.nodes}, {}
     for node, link in ((node, link) for node in labels for link in graph.pred[node]):  # an alditol linked from its last carbon is built as the same alditol numbered from that end
         if labels[node].endswith('-ol') and (renumbered := _alditol_from_last_carbon(labels[node], labels[link].split('-')[0].lstrip('ab?'))):
             labels[node], carbons = renumbered
+            turned[node] = carbons
             labels[link] = '1-' + labels[link].split('-', 1)[1]
             for child_link in graph.succ[node]:
                 start, target = labels[child_link].rsplit('-', 1)
@@ -530,7 +533,7 @@ def graph_to_smiles(graph: GlycanGraph | nx.DiGraph,  # Glycan graph, as produce
 
     def build(node, anomer, depth):
         taken = {int(p) for p in (labels[link].split('-')[-1] for link in graph.succ[node]) if p.isdigit()}
-        fragment, hetero, pending = _residue(labels[node], anomer, _ring_digit(depth + 1), _ring_digit(depth + 51) if 'Pyr' in labels[node] or 'Anhydro' in labels[node] else '', taken)
+        fragment, hetero, pending = _residue(labels[node], anomer, _ring_digit(depth + 1), _ring_digit(depth + 51) if 'Pyr' in labels[node] or 'Anhydro' in labels[node] else '', taken, turned = turned.get(node, 0))
         owners, first = [node] * len(fragment), _anomeric_position(labels[node])
         children = sorted(((graph.succ[link], labels[link]) for link in graph.succ[node]), key = lambda x: not x[1].split('-')[-1].isdigit())
         for successors, link in children:
@@ -544,7 +547,7 @@ def graph_to_smiles(graph: GlycanGraph | nx.DiGraph,  # Glycan graph, as produce
                 raise GlycanSMILESError(f"linkage '{link}' leaves '{labels[child]}' from position {donor} rather than its anomeric carbon")
             if anomeric is None:
                 raise GlycanSMILESError(f"'{labels[child]}' has no anomeric carbon to form linkage '{link}' with")
-            target, free = link.split('-')[-1], _free_slots(fragment, hetero)
+            target, free = link.split('-')[-1], _free_slots(fragment, hetero, turned = turned.get(node, 0))
             if not target.isdigit():
                 options = [int(p) for p in target.split('/') if p.isdigit()]
                 if strict or not (free or options):
@@ -565,7 +568,7 @@ def graph_to_smiles(graph: GlycanGraph | nx.DiGraph,  # Glycan graph, as produce
             fragment, owners = splice(fragment, owners, '{p%s}' % target, piece, piece_owners)
             hetero.pop(int(target), None)
         for mod, group, prefixed in pending:
-            free = [p for p in _free_slots(fragment, hetero) if p != first]
+            free = [p for p in _free_slots(fragment, hetero, turned = turned.get(node, 0)) if p != first]
             if strict or not free:
                 raise GlycanSMILESError(f"'{labels[node]}' has nowhere left to put '{mod}'")
             position = next((p for p in free if hetero[p] == ('N' if mod[0] == 'N' else 'O')), None) if mod[0] == 'N' or prefixed else None  # GlcNOMyr: an O-prefixed group never lands on the amine

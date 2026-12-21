@@ -1395,14 +1395,15 @@ def test_smiles_alditol_linked_from_its_last_carbon():
     assert smiles_to_iupac(glycan_to_smiles('Ribf(b1-1)Rib5P-ol(5-3)Ribf')) == 'Ribf(b1-5)L-Rib1P-ol(1-3)Ribf'  # the reader, which goes by the atoms, agrees
     assert Chem.CanonSmiles(glycan_to_smiles('Ribf(b1-1)Rib5P-ol(5-3)Ribf')) != Chem.CanonSmiles(glycan_to_smiles('Ribf(b1-5)Rib1P-ol(1-3)Ribf'))  # not the enantiomeric ribitol
     assert IUPAC_to_SMILES(['Ribf(b1-1)Rib5P-ol(5-3)Ribf(b1-1)Rib5P-ol(5-3)Ribf'])[0] != ''  # df_glycan's Hib repeat, which came back empty
-    # positions of the children move with it, also alternatives and unknown ones
-    for glycan, renumbered in [('Gal(b1-1/2)Rib5P-ol(5-3)Ribf', 'Gal(b1-5/4)L-Rib1P-ol(1-3)Ribf'), ('Gal(b1-?)Rib5P-ol(5-3)Ribf', 'Gal(b1-?)L-Rib1P-ol(1-3)Ribf'),
-                               ('Ery-ol(4-1)Gal', 'L-Ery-ol(1-1)Gal')]:
+    # positions of the children move with it, also alternatives; unknown positions take the lowest free carbon of the alditol as it is written, not of the renumbered one
+    for glycan, renumbered in [('Gal(b1-1/2)Rib5P-ol(5-3)Ribf', 'Gal(b1-5/4)L-Rib1P-ol(1-3)Ribf'), ('Ery-ol(4-1)Gal', 'L-Ery-ol(1-1)Gal'), ('Gal(b1-?)Rib5P-ol(5-3)Ribf', 'Gal(b1-2)Rib5P-ol(5-3)Ribf'),
+                               ('RibOP-ol(5-3)Gal', 'Rib2P-ol(5-3)Gal'), ('Gal(b1-2)RibOP-ol(5-3)Gal', 'Gal(b1-2)Rib3P-ol(5-3)Gal'), ('Gal(b1-1)RibOP-ol(5-3)Gal', 'Gal(b1-1)Rib2P-ol(5-3)Gal'),
+                               ('Gal(b1-2)GlcN-ol(6-3)Gal', 'Gal(b1-2)Glc3N-ol(6-3)Gal')]:
         assert Chem.CanonSmiles(glycan_to_smiles(glycan)) == Chem.CanonSmiles(glycan_to_smiles(renumbered)), glycan
-    assert _alditol_from_last_carbon('D-Ara2Ac5P-ol', '5') == ('D-Lyx4Ac1P-ol', 5) and _alditol_from_last_carbon('GlcN-ol', '6') == ('L-Gul5N-ol', 6)
-    for token, donor in [('Glc-ol', '5'), ('Glc-ol', '?'), ('Fuc-ol', '5'), ('Hex-ol', '6'), ('2,5-Anhydro-Man-ol', '6')]:  # not its last carbon, no Fischer sides to turn (Fuc-ol ends in a methyl, Hex-ol has no configuration), an anhydro bridge
+    assert _alditol_from_last_carbon('D-Ara2Ac5P-ol', '5') == ('D-Lyx4Ac1P-ol', 5) and _alditol_from_last_carbon('GlcN-ol', '6') == ('L-GulN-ol', 6)
+    for token, donor in [('Glc-ol', '5'), ('Glc-ol', '?'), ('Fuc-ol', '5'), ('Hex-ol', '6'), ('2,5-Anhydro-Man-ol', '6'), ('GlcA-ol', '6')]:  # not its last carbon, no Fischer sides to turn (Fuc-ol ends in a methyl, Hex-ol has no configuration), an anhydro bridge, a carboxyl
         assert _alditol_from_last_carbon(token, donor) is None
-    for glycan in ['Ribf(b1-2)Rib-ol(3-5)Ribf', 'Fuc-ol(5-1)Gal', 'Hex-ol(6-3)Gal', '2,5-Anhydro-Man-ol(6-4)Glc']:  # from the middle of the chain, or a skeleton that cannot be renumbered
+    for glycan in ['Ribf(b1-2)Rib-ol(3-5)Ribf', 'Fuc-ol(5-1)Gal', 'Hex-ol(6-3)Gal', '2,5-Anhydro-Man-ol(6-4)Glc', 'GlcA-ol(6-3)Gal']:  # from the middle of the chain, or a skeleton that cannot be renumbered
         with pytest.raises(GlycanSMILESError, match = 'rather than its anomeric carbon'):
             glycan_to_smiles(glycan)
 
@@ -4269,6 +4270,35 @@ def test_impute_biosynthetic_stable():
             assert np.abs(np.log2(impute_biosynthetic(nudged, glycans = glycans).to_numpy()) - base).max() < 1e-8
 
 
+def test_impute_biosynthetic_order():
+    # Held-out cells, partner ties, and drawn noise were taken by position, so listing the same samples or glycans in another order changed the imputations
+    df = glycomics_data_loader.human_gastric_O_PMC5762837  # lists two glycans twice
+    samples = list(df.group1) + list(df.group2)
+    data = df[samples].astype(float).replace(0, np.nan)
+    keep = data.notna().any(axis = 1).to_numpy()
+    data, glycans = data[keep].reset_index(drop = True), df.iloc[:, 0][keep].tolist()
+    rows, cols = np.random.default_rng(0).permutation(len(data)), np.random.default_rng(1).permutation(len(samples))
+    unmeasured = np.zeros(data.shape, bool)
+    unmeasured[:20, :2] = data.iloc[:20, :2].isna()
+    for kwargs in ({}, {'draw': True}, {'unmeasured': unmeasured}):
+        shuffled = {**kwargs, 'unmeasured': unmeasured[np.ix_(rows, cols)]} if 'unmeasured' in kwargs else kwargs
+        out = impute_biosynthetic(data.iloc[rows, cols], glycans = [glycans[i] for i in rows], **shuffled)
+        assert out.loc[data.index, data.columns].equals(impute_biosynthetic(data, glycans = glycans, **kwargs))
+    # so a trend test no longer depends on the order of the sample columns
+    df = glycomics_data_loader.human_colorectal_butyrate_O_PMID36669592
+    by_group = pd.DataFrame(df)[[df.columns[0]] + list(df.group1) + list(df.group2)]
+    a, b = [get_time_series(x, formula = '~ day * group', metadata = df.metadata).set_index('Glycan')['p-val'] for x in (pd.DataFrame(df), by_group)]
+    assert np.allclose(a, b.loc[a.index], rtol = 1e-9)
+    # nor does a comparison depend on which group comes first, or on the order of the glycans: 9 of these 100 are N-glycans, and one of them in the first row switched CLR to ALR
+    df = glycomics_data_loader.mouse_gastric_O_PMID40667878
+    data, group1, group2 = pd.DataFrame(df), list(df.group1), list(df.group2)
+    n_first = data.iloc[np.argsort([not enforce_class(g, 'N') for g in data.iloc[:, 0]], kind = 'stable')].reset_index(drop = True)
+    a, b, c = [get_differential_expression(x, g1, g2) for x, g1, g2 in ((data, group1, group2), (data, group2, group1), (n_first, group1, group2))]
+    assert a.attrs['transform'] == c.attrs['transform'] == 'CLR'
+    a, b, c = [x.set_index('Glycan')['p-val'] for x in (a, b, c)]
+    assert np.allclose(a, b.loc[a.index], rtol = 1e-6) and np.allclose(a, c.loc[a.index], rtol = 1e-6)
+
+
 def test_factor_fit_converges():
     # 30 rounds of alternating least squares stopped short of the optimum (0.064 log2 here, up to 2.3 on shipped tables), since shifting the glycan intercepts against
     # the sample activities changes no fitted value; at rank 0 the fit is a ridge regression, whose solution it now reaches, and with free factors a tighter tolerance no longer moves it
@@ -4403,6 +4433,21 @@ def test_get_glm():
     p_clustered = get_glm(clustered, glycan_features = ['H'])[0][1]['H_Condition']
     p_rows = get_glm(clustered.drop(columns = 'Sample'), glycan_features = ['H'])[0][1]['H_Condition']
     assert p_rows < p_clustered
+    # a per-sample design and the contrast of its columns give the same model as Condition
+    design = pd.DataFrame({'one': 1.0, 'condition': [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, index = [f's{i}' for i in range(6)])
+    coefs, pvals = get_glm(clustered, glycan_features = ['H'], sample_design = design, contrast = np.array([0.0, 1.0]))[0]
+    assert list(coefs.index) == ['Condition', 'H_Condition'] and np.isclose(pvals['H_Condition'], p_clustered, rtol = 1e-10)
+    # paired samples: each subject's own glycan profile is fit within it, so with complete pairs the shifts are the regression of the differences within subjects on the features
+    rows, base = [], rng.normal(0, 1, (8, 6))
+    for k in range(8):
+        for g in (0, 1):
+            rows += [dict(Sample = f's{k}_{g}', Row = j, H = float(j), Abundance = base[k, j] + g * 0.3 * j + rng.normal(0, 0.2)) for j in range(6)]
+    pairs = pd.DataFrame(rows)
+    design = pd.DataFrame({'group': [0.0, 1.0] * 8}, index = [f's{k}_{g}' for k in range(8) for g in (0, 1)])
+    coefs = get_glm(pairs, glycan_features = ['H'], sample_design = design, contrast = np.array([1.0]), block = pd.Series(np.repeat([f'k{k}' for k in range(8)], 2), index = design.index))[0][0]
+    D = pairs.pivot_table(index = 'Sample', columns = 'Row', values = 'Abundance')
+    d = (D.loc[[f's{k}_1' for k in range(8)]].to_numpy() - D.loc[[f's{k}_0' for k in range(8)]].to_numpy()).ravel()
+    assert np.allclose(coefs.to_numpy(), np.linalg.lstsq(np.column_stack([np.ones(48), np.tile(np.arange(6.0), 8)]), d, rcond = None)[0])
 
 
 def test_process_glm_results():
@@ -8019,6 +8064,23 @@ def test_get_time_series(sample_time_series_data):
     with pytest.raises(ValueError):  # sample columns have to carry their timepoint
         get_time_series(pd.DataFrame({'glycan': ['Gal(b1-4)Glc', 'Man(a1-3)Man'],
                                       'sampleA': [1.0, 2.0], 'sampleB': [2.0, 3.0]}), impute = False)
+    # Units after the timepoint read as units before it
+    base = get_time_series(df, impute = False).set_index('Glycan')
+    late = df.rename(columns = lambda c: c if c == 'glycan' else f"{c.split('_')[0]}_{c.split('_')[1][1:]}h_{c.split('_')[2]}")
+    assert np.allclose(get_time_series(late, impute = False).set_index('Glycan').loc[base.index, 'p-val'], base['p-val'])
+    # A formula fits the same linear model: '~ time' (read from the sample names) is the call without one, and '~ time * group' tests whether trends differ between groups
+    assert np.allclose(get_time_series(df, impute = False, formula = '~ time').set_index('Glycan').loc[base.index, 'p-val'], base['p-val'])
+    samples = df.columns[1:]
+    meta = pd.DataFrame({'time': [float(c.split('_')[1][1:]) for c in samples], 'group': pd.Categorical(['a', 'b', 'b'] * 5)}, index = samples)
+    steep = df.copy()
+    steep.loc[1, samples[::3]] *= 2 ** (meta['time'].to_numpy()[::3] / 6)
+    res = get_time_series(steep, impute = False, metadata = meta, formula = '~ time * group')
+    assert res.attrs['test'] == 'OLS test of time:group' and res.iloc[0]['Glycan'] == df['glycan'][1] and res.iloc[0]['Change'] < 0
+    assert res.iloc[0]['corr p-val'] < 0.05
+    with pytest.raises(ValueError, match = 'replaces covariates'):
+        get_time_series(df, formula = '~ time', covariates = meta['group'])
+    with pytest.raises(ValueError, match = 'no numeric variable'):
+        get_time_series(df, metadata = meta, formula = '~ group')
 
 
 def test_get_SparCC():
@@ -8256,6 +8318,17 @@ def test_get_lectin_array():
     assert get_lectin_array('bacteria_PMID20973590', group1 = [0, 1], group2 = [2, 3])['score'].notna().all()
     with pytest.raises(ValueError, match = 'log2'):
         get_lectin_array('bacteria_PMID20973590', group1 = [0, 1], group2 = [2, 3], transform = 'CLR')
+    # A formula compares any cells of a linear model: '~ group' is the call by groups, a covariate or subject adjusts the effect, and a term of several df gives partial omega squared
+    meta = pd.DataFrame({'group': pd.Categorical(['ctrl'] * 3 + ['case'] * 3, categories = ['ctrl', 'case']), 'batch': pd.Categorical(['x', 'y', 'x', 'y', 'x', 'y'])}, index = df['sample_id'])
+    assert get_lectin_array(df, metadata = meta, formula = '~ group').equals(results := get_lectin_array(df, group1 = group1, group2 = group2))
+    adjusted = get_lectin_array(df, metadata = meta, formula = '~ group + batch')
+    assert adjusted.attrs['test'] == "Cohen's d of group" and set(adjusted['motif']) == set(results['motif'])
+    three = meta.assign(group = pd.Categorical(['a', 'a', 'b', 'b', 'c', 'c']))
+    assert (get_lectin_array(df, metadata = three, formula = '~ group')['change'] == 'different').all()
+    with pytest.raises(ValueError, match = 'replaces group1'):
+        get_lectin_array(df, group1 = group1, group2 = group2, metadata = meta, formula = '~ group')
+    with pytest.raises(ValueError, match = 'compares groups'):
+        get_lectin_array(df, metadata = meta.assign(age = [30.0, 41, 52, 33, 47, 60]), formula = '~ age')
 
 
 @pytest.mark.parametrize("extension", ["csv", "xlsx"])
@@ -9121,6 +9194,13 @@ def test_get_glycoshift_per_site_glycan_class():
     out = get_glycoshift_per_site(df, random_state = 42)
     assert not [c for c in out.columns if c.startswith(('high_Man', 'hybrid', 'complex', 'antennary_Fuc'))]
     assert 'complex_Condition_corr_pval' in get_glycoshift_per_site(df, glycan_class = 'N', random_state = 42).columns
+    # a formula fits each site by its design and by the design's interaction with every glycan feature, so '~ group' is the two-group call
+    lv = df.metadata['group'].astype(str)
+    by_formula = get_glycoshift_per_site(df, formula = '~ group', contrast = ('group', lv[list(df.group2)[0]], lv[list(df.group1)[0]]), random_state = 42)
+    pd.testing.assert_frame_equal(by_formula, out)
+    assert by_formula.attrs['test'].startswith('clustered GLM of group')
+    with pytest.raises(ValueError, match = 'replaces group1'):
+        get_glycoshift_per_site(df, group1 = list(df.group1), group2 = list(df.group2), formula = '~ group')
 
 
 def test_get_glycoshift_per_site_basic(sample_glycoshift_df):
@@ -9576,6 +9656,17 @@ def test_get_differential_biosynthesis(abundance_data):
     assert adjusted.attrs['test'] == 'moderated t-test with covariates' and 'with covariates' in get_differential_biosynthesis(odf, group1 = samples[:8], group2 = samples[8:], covariates = cov).attrs['test']
     with pytest.raises(ValueError, match = "paired"):
         get_differential_biosynthesis(odf, group1 = samples[:8], group2 = samples[8:], analysis = 'steps', paired = True, covariates = cov)
+    # a formula fits the same model, with secretor status beside the group
+    meta = pd.DataFrame({'group': ['a'] * 8 + ['b'] * 8, 'secretor': cov}, index = samples)
+    by_formula = get_differential_biosynthesis(odf, analysis = 'steps', formula = '~ group + secretor', metadata = meta)
+    assert np.allclose(by_formula.loc[adjusted.index, 'p-val'], adjusted['p-val'], rtol = 1e-10) and by_formula.attrs['test'] == 'moderated t-test of group: b vs a'
+    # pairs as subjects equal the paired call
+    meta['subject'] = [f'p{i}' for i in range(8)] * 2
+    paired_call = get_differential_biosynthesis(odf, group1 = samples[:8], group2 = samples[8:], analysis = 'steps', paired = True)
+    by_formula = get_differential_biosynthesis(odf, analysis = 'steps', formula = '~ subject + group', metadata = meta, contrast = ('group', 'b', 'a'))
+    assert np.allclose(by_formula.loc[paired_call.index, ['p-val', 'Effect size']], paired_call[['p-val', 'Effect size']], rtol = 1e-10)
+    with pytest.raises(ValueError, match = 'replaces group1'):
+        get_differential_biosynthesis(odf, group1 = samples[:8], group2 = samples[8:], formula = '~ group', metadata = meta)
     results = get_differential_biosynthesis(
         abundance_data,
         group1=[1,2],

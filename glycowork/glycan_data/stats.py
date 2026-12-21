@@ -643,8 +643,14 @@ def impute_biosynthetic(df: pd.DataFrame, # glycans as rows, samples as columns;
     if M.all():
         warnings.warn("impute_biosynthetic got no observed value to impute from; the input is returned unchanged.")
         return df.copy()
+    # Held-out cells, ties between partner glycans, and the noise of draw are taken by position, so everything below runs in the order of the labels (copies of a glycan
+    # by their shares of the samples): in the order given, listing the same samples differently moved imputations by up to 3.7 log2 on the bundled datasets
+    labels, share, cols = list(df.index if glycans is None else glycans), np.where(M, 0, X), np.argsort([str(c) for c in df.columns], kind = 'stable')
+    share = np.round(share / np.maximum(share.sum(axis = 0), 1e-300), 9)  # equal shares stay equal whatever the rounding error of the sums
+    order = np.ix_(np.lexsort((*share[:, cols].T, [str(g) for g in labels])), cols)
+    X, L, M = (np.ascontiguousarray(a[order]) for a in (X, L, M))
     L[M] = np.nan
-    Mi = M & ~np.asarray(unmeasured, dtype = bool) if unmeasured is not None else M  # the non-detections; a cell never measured says nothing about abundance
+    Mi = M & ~np.asarray(unmeasured, dtype = bool)[order] if unmeasured is not None else M  # the non-detections; a cell never measured says nothing about abundance
     # Each sample is fitted as percent of its measured total and imputed in its own units: the fit is not exactly equivariant to a sample's scale (its starting
     # values), so a sample with more material loaded moved every imputation (7x on one sample of human_ovarian_O_PMC4468167: median 0.39 log2, up to 2.9)
     with np.errstate(divide = 'ignore'):
@@ -657,7 +663,7 @@ def impute_biosynthetic(df: pd.DataFrame, # glycans as rows, samples as columns;
         from glycowork.motif.graph import glycan_to_nxGraph
         rows = []
         try:
-            for g in glycans:
+            for g in (labels[i] for i in order[0].ravel()):
                 if is_composition(g):
                     rows.append(canonicalize_composition(g))
                     continue
@@ -721,7 +727,9 @@ def impute_biosynthetic(df: pd.DataFrame, # glycans as rows, samples as columns;
     if draw:
         # a conditional mean carries none of a measurement's noise, so a timepoint with imputed replicates would get a too-small standard error and too much weight in a rhythm test
         R = R + np.random.default_rng(0 if random_state is None else random_state).normal(0, sigma, R.shape)
-    return pd.DataFrame(np.where(M, np.exp2(R + off), X), index = df.index, columns = df.columns)
+    out = np.empty_like(X)
+    out[order] = np.where(M, np.exp2(R + off), X)
+    return pd.DataFrame(out, index = df.index, columns = df.columns)
 
 
 def impute_and_normalize(df_in: pd.DataFrame, # dataframe with glycan sequences in first col and abundances in subsequent cols
@@ -1858,7 +1866,7 @@ def _covariate_fit(X: np.ndarray, # features x samples, NaN where a cell was nev
         raise ValueError("The covariates are confounded with the groups or with each other (a covariate is constant within each group, repeats the grouping, or repeats another covariate), so their effects cannot be told apart.")
     n, p = X.shape[0], Z.shape[1]
     adj, ssr, dfr, ssb, cvar = np.full(X.shape, np.nan), np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan)
-    for rows, cols, Xf, Y, bf, ss, _ in _blocks(X, full, G.shape[1]):
+    for rows, cols, Xf, Y, bf, ss, _ in _blocks(X, full, need = G.shape[1]):
         Xr = reduced[cols]
         ssr[rows] = ss
         dfr[rows] = Xf.shape[0] - Xf.shape[1]
@@ -1961,8 +1969,11 @@ def get_glycoform_diff(df_res: pd.DataFrame, # result from .motif.analysis.get_d
 
 def get_glm(group: pd.DataFrame, # longform data of glycoform abundances for a glycosite
             glycan_features: list[str] = ['H', 'N', 'A', 'F', 'G'], # extracted glycan features to consider as variables
-            scale_var: float = 0 # scale uncertainty of a sample's log-ratio, added to the residual variance
-            ) -> tuple[tuple[pd.Series, pd.Series] | str, list[str]]: # ((coefficients, p-values) per term, or a failure message; retained variables)
+            scale_var: float = 0, # scale uncertainty of a sample's log-ratio, added to the residual variance
+            sample_design: pd.DataFrame | None = None, # per-sample design matrix (samples x columns, from a formula), in place of the intercept and Condition; needs a Sample column
+            contrast: np.ndarray | None = None, # with sample_design, the comparison of its columns that is tested, as one row of weights
+            block: pd.Series | None = None # with sample_design, the subject of each sample (indexed by sample name) for paired samples: each subject's own glycan profile (intercept and feature slopes) is fit within it, and subjects are the unit of replication
+            ) -> tuple[tuple[pd.Series, pd.Series] | str, list[str]]: # ((coefficients, p-values) per term, or a failure message; retained variables); with sample_design, the contrast of the intercepts ('Condition') and of each feature's slope ('{feature}_Condition')
     "given glycoform data from a glycosite, constructs & fits a GLM formula for main+interaction effects"
     retained_vars = [c for c in glycan_features if c in group.columns and max(group[c]) > 0]
     if not retained_vars:
@@ -1970,34 +1981,53 @@ def get_glm(group: pd.DataFrame, # longform data of glycoform abundances for a g
     terms = ['Condition']
     for col in retained_vars:  # Main and interaction effects
         terms += [col, f'{col}_Condition']
-    group = group.copy()  # the interaction columns below are scratch for the fit and must not widen the caller's frame
-    for col in retained_vars:
-        group[f'{col}_Condition'] = group[col] * group['Condition']
     try:
-        X = np.column_stack([np.ones(len(group))] + [group[c].values.astype(float) for c in terms])
+        # every column of the sample design, once as such and once per feature: each feature's effect on abundance is modeled by the design, which for Condition are its main effect and its interaction
+        base = np.column_stack([np.ones(len(group)), group['Condition'].values.astype(float)]) if sample_design is None else sample_design.loc[group['Sample']].to_numpy(dtype = float)
+        X = np.column_stack([base] + [base * group[c].values.astype(float)[:, None] for c in retained_vars])
         y = group['Abundance'].values.astype(float)
+        absorbed = 0
+        if block is not None:
+            # paired samples: the pairing factor gives each subject its own glycan profile, its intercept and feature slopes, which only that subject's rows inform, so they are projected out
+            # within each subject instead of fit as columns (thousands of them with every feature, beyond 10 s per site at 45 subjects)
+            subj = block.loc[group['Sample']].to_numpy()
+            Phi, Z = np.column_stack([np.ones(len(group))] + [group[c].values.astype(float) for c in retained_vars]), np.column_stack([y, X])
+            for k in pd.unique(subj):
+                r = subj == k
+                Z[r] -= Phi[r] @ np.linalg.lstsq(Phi[r], Z[r], rcond = None)[0]
+                absorbed += np.linalg.matrix_rank(Phi[r])
+            y, X = Z[:, 0], Z[:, 1:]
         beta, *_ = np.linalg.lstsq(X, y, rcond = None)
-        rank = np.linalg.matrix_rank(X)
+        rank = np.linalg.matrix_rank(X) + absorbed
         if X.shape[0] - rank < 1:
             return ("GLM fitting failed: insufficient residual degrees of freedom", [])
         A, e = np.linalg.pinv(X.T @ X), y - X @ beta
-        if 'Sample' in group:
-            # The glycoforms of one sample share its deviations from its group, so the sample is the unit of replication: the variance is clustered by sample, with the degrees of freedom of a
-            # two-group comparison of samples; rows treated as independent called 35% of IgG glycosites between random halves of healthy donors
-            clusters = pd.factorize(group['Sample'])[0]
+        if block is not None or 'Sample' in group:
+            # The glycoforms of one sample share its deviations from its group, so the sample is the unit of replication (the subject, for paired samples): the variance is clustered by it, with the
+            # degrees of freedom of the comparison of samples by their design; rows treated as independent called 35% of IgG glycosites between random halves of healthy donors
+            clusters, uniq = pd.factorize(group['Sample'] if block is None else subj)
             n_clusters = clusters.max() + 1
-            dof = n_clusters - 2
+            if block is None:
+                dof = n_clusters - (2 if sample_design is None else np.linalg.matrix_rank(sample_design.loc[uniq].to_numpy(dtype = float)))
+            else:  # the subjects, less the design's columns within subjects
+                seen = group['Sample'].unique()
+                dof = 2 * n_clusters - np.linalg.matrix_rank(np.column_stack([block.loc[seen].to_numpy()[:, None] == uniq[None, :], sample_design.loc[seen].to_numpy(dtype = float)]))
             if dof < 1:
-                return ("GLM fitting failed: fewer than three samples", [])
+                return ("GLM fitting failed: fewer than three samples" if block is None else "GLM fitting failed: too few subjects for the design", [])
             U = np.zeros((n_clusters, X.shape[1]))
             np.add.at(U, clusters, X * e[:, None])
-            var = np.diag(A @ U.T @ U @ A) * n_clusters / (n_clusters - 1) * (X.shape[0] - 1) / (X.shape[0] - rank)
+            V = A @ U.T @ U @ A * n_clusters / (n_clusters - 1) * (X.shape[0] - 1) / (X.shape[0] - rank)
         else:
             dof = X.shape[0] - rank
-            var = np.diag(A) * (e ** 2).sum() / dof
-        se = np.sqrt(var + np.diag(A) * scale_var)
-        names = ['Intercept'] + terms
-        return (pd.Series(beta, index = names), pd.Series(2 * stdtr(dof, -np.abs(beta / se)), index = names)), retained_vars
+            V = A * (e ** 2).sum() / dof
+        if sample_design is None:
+            se = np.sqrt(np.diag(V) + np.diag(A) * scale_var)
+            names = ['Intercept'] + terms
+            return (pd.Series(beta, index = names), pd.Series(2 * stdtr(dof, -np.abs(beta / se)), index = names)), retained_vars
+        K = np.kron(np.eye(1 + len(retained_vars)), np.atleast_2d(contrast))  # the contrast within each block of the design
+        est, se = K @ beta, np.sqrt(np.diag(K @ V @ K.T) + np.diag(K @ A @ K.T) * scale_var)
+        names = ['Condition'] + [f'{c}_Condition' for c in retained_vars]
+        return (pd.Series(est, index = names), pd.Series(2 * stdtr(dof, -np.abs(est / se)), index = names)), retained_vars
     except Exception as e:
         return (f"GLM fitting failed: {str(e)}", [])
 
@@ -2005,10 +2035,13 @@ def get_glm(group: pd.DataFrame, # longform data of glycoform abundances for a g
 def process_glm_results(df: pd.DataFrame, # long-form per-site log-ratios: one row per glycoform and sample, with Glycosite, Sample, Condition, Abundance, and the glycan features
                         alpha: float, # significance threshold
                         glycan_features: list[str], # extracted glycan features to consider as variables
-                        scale_var: float = 0 # scale uncertainty of a sample's log-ratio, added to the residual variance
+                        scale_var: float = 0, # scale uncertainty of a sample's log-ratio, added to the residual variance
+                        sample_design: pd.DataFrame | None = None, # per-sample design matrix (samples x columns, from a formula), in place of Condition
+                        contrast: np.ndarray | None = None, # with sample_design, the comparison of its columns that is tested, as one row of weights
+                        block: pd.Series | None = None # with sample_design, the subject of each sample for paired samples, as get_glm takes it
                         ) -> pd.DataFrame: # regression coefficients, p-values, and significance for each condition/interaction
     "tests for interaction effects of glycan features and the condition on glycoform abundance via a GLM"
-    results = df.groupby('Glycosite', group_keys = False)[df.columns].apply(lambda x: get_glm(x.reset_index(drop = True), glycan_features = glycan_features, scale_var = scale_var))
+    results = df.groupby('Glycosite', group_keys = False)[df.columns].apply(lambda x: get_glm(x.reset_index(drop = True), glycan_features = glycan_features, scale_var = scale_var, sample_design = sample_design, contrast = contrast, block = block))
     all_retained_vars = set()
     for _, retained_vars in results:
         all_retained_vars.update(retained_vars)

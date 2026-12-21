@@ -14,7 +14,7 @@ from scipy.special import fdtrc, stdtr, stdtrit
 
 from glycowork.glycan_data import loader
 from glycowork.glycan_data.loader import strip_suffixes, download_model, GlycoDataFrame, nx
-from glycowork.glycan_data.design import _design_matrix, _hypothesis, _layout, _encode
+from glycowork.glycan_data.design import _parse_formula, _design_matrix, _hypothesis, _layout, _encode
 from glycowork.glycan_data.stats import (LogisticModel, _logistic_fit, _roc_curve, _roc_auc, _pca, cohen_d, _ttest_pvalue, _studentized_range_sf, _studentized_range_isf, _welch_anova, _average_ranks, _spearman_pvals, mahalanobis_distance, mahalanobis_variance,
                                          impute_and_normalize, JTKTest,
                                          impute_biosynthetic, get_alphaN, TST_grouped_benjamini_hochberg,
@@ -26,7 +26,7 @@ from glycowork.glycan_data.stats import (LogisticModel, _logistic_fit, _roc_curv
                                          omega_squared, moderated_variance, _moderated_test, dag_neighbors, context_terms, manova_design, _linear_fit,
                                          get_glycoform_diff, process_glm_results, partial_corr,
                                          estimate_technical_variance,
-                                         perform_tests_monte_carlo, cosinor_fit, detection_test, censored_interaction_test, censored_contrast_test, _covariate_fit)
+                                         perform_tests_monte_carlo, cosinor_fit, detection_test, censored_interaction_test, censored_contrast_test)
 from glycowork.motif.processing import enforce_class, process_for_glycoshift, split_glycoform_id, is_composition, GLYCOFORM_ID
 from glycowork.glycan_data.data_entry import read_abundances
 from glycowork.motif.annotate import (annotate_dataset, quantify_motifs, create_correlation_network,
@@ -41,6 +41,12 @@ def _glycans_to_column(df: pd.DataFrame  # Abundance table, glycans in the first
                        ) -> pd.DataFrame:  # The table with glycans in the first column
     "Moves glycans held in the index into the first column, the layout the analysis functions read; otherwise the first sample was taken for the glycans"
     return df.copy().reset_index() if len(df) and df.shape[1] and not isinstance(df.iloc[0, 0], str) and isinstance(df.index[0], str) else df  # the deep copy consolidates a one-block-per-column frame, on which inserting the column raised a PerformanceWarning
+
+
+def _mostly_N(glycans: pd.Series # glycan of each row
+              ) -> bool: # whether these are more than 50 glycans, most of them N-glycans
+    "Decides between ALR and CLR where no transform is given; on all glycans, since the first one alone made the choice depend on the order of the rows"
+    return len(glycans) > 50 and sum(isinstance(g, str) and enforce_class(g, "N") for g in glycans) > len(glycans) / 2
 
 
 def _abundance_input(*names: str  # Parameters taking an abundance table, a file path, or a shipped dataset name
@@ -150,8 +156,7 @@ def preprocess_data(
     absent_rows, constant, seen_all = None, [], None
     df_org = df.copy(deep = True)
     if transform is None:
-        transform = "CLR" if glycoproteomics or monte_carlo or motifs else "ALR" if (isinstance(df.iloc[0, 0], str) and enforce_class(
-            df.iloc[0, 0], "N")) and len(df) > 50 else "CLR"  # Monte Carlo samples CLR-transformed instances (estimate_technical_variance)
+        transform = "CLR" if glycoproteomics or monte_carlo or motifs else "ALR" if _mostly_N(df.iloc[:, 0]) else "CLR"  # Monte Carlo samples CLR-transformed instances (estimate_technical_variance)
     if transform not in ("ALR", "CLR", "Nothing"):
         raise ValueError("Only ALR and CLR are valid transforms for now.")
     if monte_carlo and transform != "CLR":
@@ -1048,19 +1053,22 @@ def select_grouping(
 
 
 def _group_design(samples: list, # sample names, in column order
-                  groups: list, # group label of each sample
-                  spec: Any, # what to test: a term ('group', 'group:factor') or a contrast of the groups, as _hypothesis takes it
+                  groups: list | None, # group label of each sample; None with time
+                  spec: Any, # what to test: a term ('group', 'group:factor', 'time') or a contrast of the groups, as _hypothesis takes it
                   factor: list | None = None, # label of a second factor crossed with the groups, per sample
                   subjects: list | None = None, # the pair of each sample, for paired samples
-                  covariates: pd.DataFrame | pd.Series | dict | None = None # per-sample nuisance variables indexed by sample name (a dict maps samples to one covariate)
+                  covariates: pd.DataFrame | pd.Series | dict | None = None, # per-sample nuisance variables indexed by sample name (a dict maps samples to one covariate)
+                  time: list | None = None # instead of groups, a numeric value per sample (get_time_series' timepoints) whose slope is tested
                   ) -> tuple[dict, tuple, dict]: # (design, hypothesis, layout)
-    "The linear model of a call by groups, which then runs through the same engine as a formula: groups, factor, and pairs become the variables group, factor, and subject, a numeric covariate with more than two values a slope, any other covariate a factor, and a constant one nothing"
+    "The linear model of a call by groups or by timepoints, which then runs through the same engine as a formula: groups, factor, pairs, and timepoints become the variables group, factor, subject, and time, a numeric covariate with more than two values a slope, any other covariate a factor, and a constant one nothing"
     meta = pd.DataFrame(index = list(samples))
     for name, lab in (('subject', subjects), ('group', groups), ('factor', factor)):
         if lab is not None:
             order = list(dict.fromkeys(lab)) if name == 'subject' else np.unique(np.asarray(lab)).tolist()
             meta[name] = pd.Categorical([str(x) for x in lab], categories = [str(x) for x in order])
-    terms = (['subject'] if subjects is not None else []) + ['group * factor' if factor is not None else 'group']
+    if time is not None:
+        meta['time'] = np.asarray(time, dtype = float)
+    terms = (['subject'] if subjects is not None else []) + (['time'] if time is not None else ['group * factor' if factor is not None else 'group'])
     if covariates is not None:
         cov = covariates.copy() if isinstance(covariates, pd.DataFrame) else pd.Series(covariates).to_frame()
         if cov.index.duplicated().any():
@@ -1076,7 +1084,8 @@ def _group_design(samples: list, # sample names, in column order
             if v.nunique() > 1:  # a constant covariate explains nothing
                 meta[f'covariate{i}'] = v.to_numpy(dtype = float) if pd.api.types.is_numeric_dtype(v) and not pd.api.types.is_bool_dtype(v) and v.nunique() > 2 else pd.Categorical(v.astype(str).to_numpy())
                 terms.append(f'covariate{i}')
-    confounded = "The covariates are confounded with the groups or with each other (a covariate is constant within each group, repeats the grouping, or repeats another covariate), so their effects cannot be told apart."
+    confounded = "The covariates explain the timepoints completely, or a covariate repeats another covariate, so no trend can be told apart from them." if time is not None else \
+        "The covariates are confounded with the groups or with each other (a covariate is constant within each group, repeats the grouping, or repeats another covariate), so their effects cannot be told apart."
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')  # the pairs of the second pair of groups absorb the factor, as they should
         try:
@@ -1103,7 +1112,7 @@ def _formula_setup(df: pd.DataFrame, # abundance table, glycans in the first col
     if not samples:
         raise ValueError("formula needs metadata: per-sample variables indexed by the sample column names (a GlycoDataFrame brings its own), and none of the samples has any.")
     design = _design_matrix(metadata, formula, samples = samples)
-    main = [tm for tm in design['terms'] if not (len(tm) == 1 and tm[0] in design['levels'] and design['data'][tm[0]].astype(str).value_counts().max() <= 2)]
+    main = [tm for tm in design['terms'] if not (len(tm) == 1 and tm[0] in design['levels'] and design['data'][tm[0]].astype(str).value_counts().max() <= 2)] or design['terms']  # a pairing factor is only one beside other terms: '~ group' with duplicates tests its groups
     if spec is None and t:
         v = main[0][0] if main and len(main[0]) == 1 and main[0][0] in design['levels'] and len(design['levels'][main[0][0]]) == 2 else None
         if v is None:
@@ -1111,7 +1120,7 @@ def _formula_setup(df: pd.DataFrame, # abundance table, glycans in the first col
         spec = (v, design['levels'][v][1], design['levels'][v][0])
     elif spec is None:
         if not main:
-            raise ValueError(f"'{formula}' has no term to test beside the pairing of its samples; name one with test.")
+            raise ValueError(f"'{formula}' has no term to test; name one with test.")
         spec = ':'.join(main[0])
     hypothesis = _hypothesis(design, spec)
     if t and len(np.atleast_2d(hypothesis[1])) > 1:
@@ -2012,11 +2021,20 @@ def get_time_series(
         custom_scale: float | dict = 0,  # Ratio of total signal in group2/group1 for an informed scale model (or group_idx: mean(group)/min(mean(groups)) signal dict for multivariate)
         glycoproteomics: bool | None = None, # Whether rows are glycoforms, ordered by composition containment instead of substructure containment; default: whenever every row label is protein_site_glycan
         random_state: int | np.random.Generator | None = None,  # optional random state for reproducibility
-        covariates: pd.DataFrame | pd.Series | dict | None = None  # per-sample nuisance variables indexed by sample column name (e.g., disease status, sex, batch), fit beside the timepoint, so a trend is the one given them; linear trends (degree = 1) only
+        covariates: pd.DataFrame | pd.Series | dict | None = None,  # per-sample nuisance variables indexed by sample column name (e.g., disease status, sex, batch), fit beside the timepoint, so a trend is the one given them; linear trends (degree = 1) only
+        metadata: pd.DataFrame | None = None,  # per-sample variables indexed by sample column name, for formula; default: the frame's metadata (a GlycoDataFrame brings its own), with 'time' read from 'sampleID_timepoint_replicate' names where it has none
+        formula: str | None = None,  # R-style formula over metadata's columns, such as '~ day * group + batch': every sample metadata describes is fit, and numeric variables are slopes; replaces covariates and degree
+        test: str | tuple | list | None = None  # with formula, what to test: a term ('day:group', for trends that differ between groups), a (variable, level, reference) comparison, or an expression over cells; default: the highest-order term with a numeric variable
 ) -> GlycoDataFrame:  # DataFrame with regression coefficients and FDR-corrected p-values
-    "Analyzes time series glycomics data, or abundance against any continuous variable such as age or dose, using polynomial regression, optionally adjusted for covariates"
+    "Analyzes time series glycomics data, or abundance against any continuous variable such as age or dose, using polynomial regression, optionally adjusted for covariates; with a formula, tests any term of a linear model of the samples' metadata, such as whether trends differ between groups"
+    if formula is not None and (covariates is not None or degree != 1):
+        raise ValueError("formula replaces covariates and degree: name covariates as terms of the formula, which fits a linear trend per numeric variable.")
+    if covariates is not None and degree != 1:
+        raise ValueError("covariates take a linear trend (degree = 1): a polynomial would need each of its terms adjusted.")
     if isinstance(df, (str, Path)):
         df = read_abundances(df)
+    if formula is not None and metadata is None:
+        metadata = df.metadata if isinstance(df, GlycoDataFrame) else pd.DataFrame()
     if glycoproteomics is None:  # decided on the labels, which survive pd.DataFrame(), to_csv, and a reader; attrs did not, and outlived a collapse to compositions
         labels = df.iloc[:, 0] if isinstance(df.iloc[0, 0], str) else df.index
         glycoproteomics = len(labels) > 0 and all(GLYCOFORM_ID.fullmatch(str(k)) for k in labels)
@@ -2026,12 +2044,40 @@ def get_time_series(
     col_is_sample, row_is_sample = [len(p) > 1 and p[1][1:].replace('.', '', 1).isdigit() for p in (str(df.columns[0]).split('_'), str(df.index[0]).split('_'))]
     if not glycoproteomics and row_is_sample and not col_is_sample:
         df = df.T  # samples as rows are recognized by their sampleID_timepoint name; testing glycans for a linkage dash transposed compositions (Hex5HexNAc4), and glycoform IDs fit the sample pattern, so they never transpose
+    samples, named = df.columns.tolist(), {}
+    for x in df.columns:
+        try:
+            named[x] = float(str(x).split('_')[1].strip('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'))  # units before or after the timepoint (h5, 5h, d0) are dropped, a bare number (63) is read whole
+        except (IndexError, ValueError):
+            continue
+    if formula is None:
+        if len(named) < len(samples):
+            raise ValueError(f"Sample columns have to be named 'sampleID_timepoint_replicate' (e.g., 'T1_h5_r1'); could not read a timepoint from {[x for x in samples if x not in named][:3]}")
+        time = np.array([named[x] for x in samples])
+        if degree == 1:  # the timepoint as a numeric variable of the same linear model a formula runs through
+            design, hypothesis, _ = _group_design(samples, None, 'time', covariates = covariates, time = time)
+    else:
+        metadata = metadata.copy()
+        if 'time' not in metadata.columns and any('time' in tm for tm in _parse_formula(formula)[0]):  # a formula's time, where metadata has none, is read from 'sampleID_timepoint_replicate' names, as the call without formula reads it
+            metadata = metadata if metadata.index.isin(samples).any() else pd.DataFrame(index = list(named))  # samples as rows bring no metadata of their own
+            metadata['time'] = metadata.index.map(named).astype(float)
+        samples = [c for c in df.columns if c in metadata.index]
+        if not samples:
+            raise ValueError("formula needs metadata: per-sample variables indexed by the sample column names (a GlycoDataFrame brings its own), and none of the samples has any.")
+        df = df[samples]
+        design = _design_matrix(metadata, formula, samples = samples)
+        if test is None:
+            numeric = [tm for tm in design['terms'] if any(v not in design['levels'] for v in tm)]
+            if not numeric:
+                raise ValueError(f"'{formula}' has no numeric variable whose trend could be tested; name a term with test, or compare groups with get_glycanova(formula = ...).")
+            test = ':'.join(max(numeric, key = len))
+        hypothesis = _hypothesis(design, test)
     df = replace_outliers_winsorization(df, relative = True).reset_index(names = 'glycan')
-    df = impute_and_normalize(df, [df.columns[1:].tolist()], impute = impute, min_samples = min_samples, random_state = random_state)
+    df = impute_and_normalize(df, [samples], impute = impute, min_samples = min_samples, random_state = random_state)  # over all samples as one group: within groups, a glycan one group never detected would get a floor, an extreme log-ratio no trend test can absorb
     if transform is None:
-        transform = "CLR" if glycoproteomics or motifs else "ALR" if enforce_class(df.iloc[0, 0], "N") and len(df) > 50 else "CLR"  # as in preprocess_data: a glycoform ID with a sequence passes enforce_class, and one ALR reference glycoform would span every glycosite
+        transform = "CLR" if glycoproteomics or motifs else "ALR" if _mostly_N(df.iloc[:, 0]) else "CLR"  # as in preprocess_data: a glycoform ID with a sequence passes enforce_class, and one ALR reference glycoform would span every glycosite
     # Sample-size aware alpha via Bayesian-Adaptive Alpha Adjustment
-    alpha = get_alphaN(df.shape[1] - 1)
+    alpha = get_alphaN(len(samples))
     dag = None
     if motifs:
         # Quantify on raw abundances, then transform the motif composition (as preprocess_data/get_pca do); transforming glycans first centers motifs by the glycan geometric mean instead of the motif one
@@ -2068,29 +2114,18 @@ def get_time_series(
         df.index = strip_suffixes(df.iloc[:, 0])
         df = df.drop([df.columns[0]], axis = 1)
         df = df.groupby(df.index).mean()
-    df = df.T.reset_index()
-    samples = df.iloc[:, 0].tolist()
-    try:
-        # A unit letter before the timepoint (h5) is dropped, a bare number (63) is read whole
-        df[df.columns[0]] = df.iloc[:, 0].apply(lambda x: float(t[1:] if (t := x.split('_')[1])[:1].isalpha() else t))
-    except (IndexError, ValueError) as e:
-        raise ValueError(
-            f"Sample columns have to be named 'sampleID_timepoint_replicate' (e.g., 'T1_h5_r1'); could not read a timepoint from {df.iloc[:, 0].tolist()[:3]}") from e
-    df = df.sort_values(by = df.columns[0])
-    time = df.iloc[:, 0].to_numpy()  # Time points
-    n_cov = 0
-    if covariates is not None:
-        if degree != 1:
-            raise ValueError("covariates take a linear trend (degree = 1): a polynomial would need each of its terms adjusted.")
-        # Frisch-Waugh-Lovell: every feature and the timepoints themselves (one more row of the same fit) with their covariate part removed give the
-        # trend given the covariates, whose columns the residual degrees of freedom then lose
-        adj, *_, n_cov = _covariate_fit(np.vstack([df.iloc[:, 1:].to_numpy(dtype = float).T, time]), np.zeros(len(time)), covariates, [samples[k] for k in df.index])
-        if np.ptp(adj[-1]) <= 1e-9 * max(np.ptp(time), 1.0):
-            raise ValueError("The covariates explain the timepoints completely, so no trend can be told apart from them.")
-        df.iloc[:, 1:], time = adj[:-1].T, adj[-1]
-    df_out = [(c, *get_glycan_change_over_time(np.column_stack((time, df[c].to_numpy())), degree = degree, scale_var = gamma ** 2 if transform != "Nothing" else 0,
-                                               n_covariates = n_cov)) for c in df.columns[1:]]
-    df_out = GlycoDataFrame(df_out, columns = ['Glycan', 'Change', 'p-val'])
+    if degree == 1 or formula is not None:  # one linear model for every feature: the trend's t test (its scale uncertainty over the spread of the timepoints), or the F test of a term of several df
+        fit = _linear_fit(df[samples].to_numpy(dtype = float), design, hypothesis)
+        rows, sv = len(np.atleast_2d(hypothesis[1])), gamma ** 2 if transform != "Nothing" else 0
+        with np.errstate(divide = 'ignore', invalid = 'ignore'):
+            s2 = fit['ssr'] / fit['dfr']
+            pvals = _moderated_test(s2, fit['dfr'], est = fit['est'][:, 0], var = fit['var'], moderate = False, scale_var = sv)[0] if rows == 1 else \
+                _moderated_test(s2, fit['dfr'], ssh = fit['ssh'], q = fit['q'], moderate = False, scale_var = sv)[0]
+        change = fit['est'][:, 0] if rows == 1 else list(fit['est'])
+        df_out = GlycoDataFrame({'Glycan': df.index, 'Change': change, 'p-val': np.where(np.isfinite(pvals), pvals, 1.0)})  # a feature without residual df, or without any variance, shows no trend
+    else:
+        df_out = GlycoDataFrame([(c, *get_glycan_change_over_time(np.column_stack((time, df.loc[c, samples].to_numpy(dtype = float))), degree = degree, scale_var = gamma ** 2 if transform != "Nothing" else 0)) for c in df.index],
+                                columns = ['Glycan', 'Change', 'p-val'])
     if grouped_BH and dag is not None:
         corrpvals, significance = _family_corrected(df_out['Glycan'].tolist(), df_out['p-val'].tolist(), alpha, dag)
     else:
@@ -2098,7 +2133,7 @@ def get_time_series(
     df_out['corr p-val'] = corrpvals
     df_out['significant'] = significance
     df_out.attrs.update(
-        {'alpha': alpha, 'n': df.shape[0], 'test': 'OLS trend given covariates' if n_cov else 'OLS trend', 'transform': transform, 'paired': False})
+        {'alpha': alpha, 'n': len(samples), 'test': f'OLS test of {hypothesis[2]}' if formula is not None else 'OLS trend given covariates' if covariates is not None else 'OLS trend', 'transform': transform, 'paired': False})
     return df_out.sort_values(by = 'corr p-val')
 
 
@@ -2117,7 +2152,7 @@ def _rhythm_input(df: pd.DataFrame, # glycans in the first column, samples in th
     df = impute_biosynthetic(df, glycans = annot.tolist(), draw = True, random_state = random_state)
     df.insert(0, 'Molecule_Name', annot)
     if transform is None:
-        transform = "CLR" if glycoproteomics or motifs else "ALR" if enforce_class(df.iloc[0, 0], "N") and len(df) > 50 else "CLR"  # as in preprocess_data: a glycoform ID with a sequence passes enforce_class, and one ALR reference glycoform would span every glycosite
+        transform = "CLR" if glycoproteomics or motifs else "ALR" if _mostly_N(df.iloc[:, 0]) else "CLR"  # as in preprocess_data: a glycoform ID with a sequence passes enforce_class, and one ALR reference glycoform would span every glycosite
     dag, constant = None, []
     if motifs:
         df, counts = quantify_motifs(df, feature_set = feature_set, custom_motifs = custom_motifs, return_counts = True)
@@ -2472,8 +2507,7 @@ def get_SparCC(
     # Sample-size aware alpha via Bayesian-Adaptive Alpha Adjustment
     alpha = get_alphaN(df1.shape[1] - 1)
     if transform is None:
-        transform = "ALR" if not motifs and (enforce_class(df1.iloc[0, 0], "N") and len(df1) > 50) and (
-                    enforce_class(df2.iloc[0, 0], "N") and len(df2) > 50) else "CLR"
+        transform = "ALR" if not motifs and _mostly_N(df1.iloc[:, 0]) and _mostly_N(df2.iloc[:, 0]) else "CLR"
     if transform not in ("ALR", "CLR", "Nothing"):
         raise ValueError("Only ALR and CLR are valid transforms for now.")
     # Quantify on raw abundances, then transform the motif composition, as preprocess_data/get_pca/get_time_series do; transforming glycans first centers motifs by the glycan geometric mean instead of the motif one
@@ -2688,14 +2722,22 @@ def get_lectin_array(
         group1: list[str | int] | None = None,  # First group sample names or row indices (0-based, or 1-based when no index is 0), or one group label per sample if group2 is omitted; inferred from a GlycoDataFrame's contrasts if omitted
         group2: list[str | int] | None = None,  # Second group sample names or row indices; inferred from a GlycoDataFrame's contrasts if omitted
         paired: bool | None = None,  # Whether samples are paired; inferred from a GlycoDataFrame if omitted
-        transform: str = ''  # Optional log2 transformation
+        transform: str = '',  # Optional log2 transformation
+        metadata: pd.DataFrame | None = None,  # per-sample variables indexed by the sample IDs of the first column, for formula; default: the frame's metadata
+        formula: str | None = None,  # R-style formula over metadata's columns, such as '~ virus * inhibitor' or '~ treatment + batch': every sample metadata describes is fit; replaces group1, group2, and paired
+        test: str | tuple | list | None = None  # with formula, what to compare: a term, a (variable, level, reference) comparison, or an expression over cells; default: the first term beside a pairing of samples
 ) -> pd.DataFrame:  # DataFrame with altered glycan motifs, supporting lectins, and effect sizes
-    "Analyzes lectin microarray data by mapping lectin binding patterns to glycan motifs, calculating Cohen's d effect sizes between groups and clustering results by significance"
+    "Analyzes lectin microarray data by mapping lectin binding patterns to glycan motifs, calculating Cohen's d effect sizes between groups (with a formula, the effect of any comparison of a linear model of the samples' metadata) and clustering results by significance"
+    if formula is not None and (group1 is not None or group2 is not None or paired):
+        raise ValueError("formula replaces group1, group2, and paired: name the comparison with test, and pairs as a subject term of the formula.")
     if isinstance(df, (str, Path)):
         df = read_abundances(df)
     in_name, in_prov, contrasts = getattr(df, '_glyco_name', ''), getattr(df, '_provenance', {}), getattr(df,
                                                                                                           '_contrasts',
                                                                                                           {})
+    if formula is not None and metadata is None:  # samples are rows here, so the frame's metadata is read for its first column
+        stored = getattr(df, '_sample_metadata', None)
+        metadata = stored.loc[[s for s in df.iloc[:, 0] if s in stored.index]] if stored is not None else None
     df = df.set_index(df.columns[0])
     df = df[~(df.index.isna() & df.isna().all(axis = 1))]  # a blank spreadsheet row reads as an unnamed all-NaN sample
     if group1 is None and contrasts:
@@ -2705,6 +2747,8 @@ def get_lectin_array(
         group2 = [s for s in df.index if len(names) > 1 and contrasts.get(s) == names[1]]
     if paired is None:
         paired = getattr(df, '_paired', False)
+    if formula is not None:
+        group1 = df.index.tolist()  # every sample, until the formula picks those metadata describes
     if not group1:
         raise ValueError(
             "No groups given: pass group1 (and group2) as lists of sample names or indices; groups are only inferred automatically from a GlycoDataFrame that carries contrasts.")
@@ -2734,6 +2778,13 @@ def get_lectin_array(
         raise ValueError(f"Samples {missing} are not in the input; group1/group2 take sample names from the first column (e.g., {', '.join(map(str, df.columns[:3]))}) or row indices.")
     if not group2 and len(group1) != df.shape[1]:
         raise ValueError(f"{len(group1)} group labels were given for {df.shape[1]} samples; without group2, group1 holds one label per sample (row), in row order.")
+    if formula is not None:
+        if metadata is None:
+            raise ValueError("formula needs metadata: per-sample variables indexed by the sample IDs of the first column (a GlycoDataFrame brings its own).")
+        design, hypothesis, layout, test, samples, *_ = _formula_setup(df.reset_index(), metadata, formula, test, t = False)
+        if layout['C'] is None:
+            raise ValueError(f"get_lectin_array compares groups, so test a factor, or a contrast of cells, of '{formula}', not {hypothesis[2]}.")
+        df, group1, group2, alpha = df[samples], layout['code'].tolist(), [], get_alphaN(len(samples))
     df = replace_outliers_winsorization(df)
     lectin_lib = load_lectin_lib()
     if group2:
@@ -2742,12 +2793,19 @@ def get_lectin_array(
         mean_scores_per_condition = df.T.groupby(group1).mean().T
     lectin_variance = mean_scores_per_condition.var(axis = 1)
     idf = np.sqrt(lectin_variance)
-    if group2:
+    one = formula is not None and len(np.atleast_2d(hypothesis[1])) == 1
+    if formula is not None:  # the comparison's estimate over the residual SD (Cohen's d of two groups, given the other terms), or a term's partial omega squared
+        res = _model_tests(df.to_numpy(dtype = float), design, hypothesis, layout, spec = test, t = one)
+        with np.errstate(divide = 'ignore', invalid = 'ignore'):
+            effect_sizes = np.where(res['sd'] < 1e-6, np.where(np.abs(res['est'][:, 0]) <= 1e-6, 0.0, np.copysign(np.inf, res['est'][:, 0])), res['est'][:, 0] / np.where(res['sd'] < 1e-6, 1, res['sd'])) if one else \
+                (res['ssh'] - res['q'] * res['s2']) / (res['ssh'] + (res['n'] - res['q']) * res['s2'])
+        group2 = one  # one comparison has a direction, a term of several df only a size
+    elif group2:
         df_a, df_b = df[group1], df[group2]
         effect_sizes = cohen_d(df_b.values, df_a.values, paired = paired)[0] if len(df) else [0] * len(df)
     else:
         effect_sizes = omega_squared(df, group1)
-    lectin_score_dict = {lec: effect_sizes[i] if group2 else effect_sizes.iloc[i] for i, lec in enumerate(lectin_list)}
+    lectin_score_dict = {lec: effect_sizes[i] if group2 or formula is not None else effect_sizes.iloc[i] for i, lec in enumerate(lectin_list)}
     untestable = [lec for lec, s in lectin_score_dict.items() if not np.isfinite(s)]
     if untestable:  # a NaN effect size made its motifs' scores NaN, on which the KMeans tiering below raised
         print(f'Lectin(s) {", ".join(untestable)} have no finite effect size (e.g., fewer than two measured samples per group) and are excluded from analysis.')
@@ -2774,9 +2832,9 @@ def get_lectin_array(
     if not group2:
         df_out["change"] = ["different"] * len(df_out)
     df_out.attrs.update(
-        {'alpha': alpha, 'n': len(group1) + (len(group2) if group2 else 0),
-         'test': "Cohen's d" if group2 else 'omega squared',
-         'transform': transform or None, 'paired': paired, 'dataset': in_name, 'provenance': in_prov})
+        {'alpha': alpha, 'n': df.shape[1] if formula is not None else len(group1) + (len(group2) if group2 else 0),
+         'test': (f"Cohen's d of {hypothesis[2]}" if one else f'partial omega squared of {hypothesis[2]}') if formula is not None else "Cohen's d" if group2 else 'omega squared',
+         'transform': transform or None, 'paired': layout['block'] is not None if formula is not None else paired, 'dataset': in_name, 'provenance': in_prov})
     return df_out
 
 
@@ -2790,23 +2848,46 @@ def get_glycoshift_per_site(
         gamma: float = 0.07,  # Scale uncertainty of a sample's log-ratio, added to the variance of the test
         custom_scale: float | dict = 0,  # Ratio of total signal in group2/group1 for an informed scale model (or group_idx: mean(group)/min(mean(groups)) signal dict for multivariate)
         random_state: int | np.random.Generator | None = None,  # optional random state for reproducibility
-        glycan_class: str | None = None  # Glycan class of the glycoforms ('N', 'O', ...); N-glycan type features (complex, high_Man, hybrid, core/antennary fucose, bisecting) only enter the model for 'N'; default: the dataset's glycan_class metadata, else 'N'
+        glycan_class: str | None = None,  # Glycan class of the glycoforms ('N', 'O', ...); N-glycan type features (complex, high_Man, hybrid, core/antennary fucose, bisecting) only enter the model for 'N'; default: the dataset's glycan_class metadata, else 'N'
+        formula: str | None = None,  # an R-style model of the samples' metadata, instead of group1, group2, and paired (e.g., '~ treatment + C(hour)'): each site's glycoform abundances are fit by the design and by its interaction with every glycan feature, so 'Condition' becomes the contrast
+        contrast: tuple | str | None = None,  # with formula, the one comparison tested, as in get_differential_expression: (variable, level, reference level), an expression over cells, or a term of one degree of freedom; default: the first term, if a factor of two levels
+        metadata: pd.DataFrame | None = None  # with formula, the per-sample variables, indexed by sample name; default: the frame's metadata
 ) -> pd.DataFrame:  # DataFrame with GLM coefficients and FDR-corrected p-values
     "Analyzes site-specific glycosylation changes in glycoproteomics data using generalized linear models (GLM) with compositional data normalization"
     df = read_abundances(df) if isinstance(df, (str, Path)) else df
     meta = (getattr(df, '_provenance', None) or {}).get('glycan_class')
     glycan_class = glycan_class or (meta if isinstance(meta, str) else 'N')  # shipped datasets know their class; the composition rules for N-glycan types would call an O-glycan N2F1 high_Man and H1N4 complex
-    paired = df.paired if paired is None and isinstance(df, GlycoDataFrame) else bool(paired)
-    # The per-site CLR that glycoproteomics get_differential_expression tests: closed within each site, missing where a sample never measured the site, and only sites measured in two samples per group
-    df, df_org, group1, group2 = preprocess_data(df, group1 = group1, group2 = group2, experiment = "diff", glycoproteomics = True, impute = impute, min_samples = min_samples,
+    if formula is not None:
+        if group1 or group2 or paired:
+            raise ValueError("formula describes the samples by their metadata, so it replaces group1, group2, and paired; leave those out.")
+        design, hypothesis, layout, contrast, samples, group1, group2, paired = _formula_setup(df, metadata, formula, contrast, True)
+        gcol = GlycoDataFrame(df)._glycan_col or df.columns[0]
+        two = len(layout['cells']) == 2
+    else:
+        paired = df.paired if paired is None and isinstance(df, GlycoDataFrame) else bool(paired)
+        two = True
+    # The per-site CLR that glycoproteomics get_differential_expression tests: closed within each site (within the cells of a formula's comparison), missing where a sample never measured the site, and only sites measured in two samples per group
+    df, df_org, group1, group2 = preprocess_data(df if two else df[[gcol] + samples], group1 = group1, group2 = group2, experiment = "diff" if two else "anova", glycoproteomics = True, impute = impute, min_samples = min_samples,
                                                  custom_scale = custom_scale, paired = paired, random_state = random_state, motif_dag = False)
     if (absent := df_org.attrs.get('absent')) is not None:  # a glycoform missing from a whole group holds a floor there, a level without spread; get_differential_expression tests it on its detection
         df = df.drop(index = absent.index.intersection(df.index))
     df = df[df.max(axis = 1) > df.min(axis = 1)]  # the dominant glycoform that a site with two or three glycoforms is taken against is 0 in every sample, which only shrank the residuals
     if df.empty:
         raise ValueError("No glycosite has a glycoform measured in both groups besides its reference, so no site has a glycan shift to model; get_differential_expression(glycoproteomics = True) tests glycoforms missing from a whole group on their detection.")
-    alpha = get_alphaN(len(group1 + group2))
+    samples = samples if formula is not None else group1 + group2
+    alpha = get_alphaN(len(samples))
     df, glycan_features = process_for_glycoshift(df, glycan_class = glycan_class)
-    df_long = pd.melt(df, id_vars = ['Glycosite', 'Glycoform'] + glycan_features, value_vars = group1 + group2, var_name = 'Sample', value_name = 'Abundance').dropna(subset = ['Abundance'])
-    df_long['Condition'] = (~df_long['Sample'].isin(set(group1))).astype(int)
-    return process_glm_results(df_long, alpha, glycan_features, scale_var = gamma ** 2)
+    df_long = pd.melt(df, id_vars = ['Glycosite', 'Glycoform'] + glycan_features, value_vars = samples, var_name = 'Sample', value_name = 'Abundance').dropna(subset = ['Abundance'])
+    if formula is None:
+        df_long['Condition'] = (~df_long['Sample'].isin(set(group1))).astype(int)
+        out = process_glm_results(df_long, alpha, glycan_features, scale_var = gamma ** 2)
+    else:
+        cols, L, block = list(hypothesis[0]), np.atleast_2d(hypothesis[1]), None
+        if layout['block'] is not None:  # a pairing factor and the intercept, each subject's own glycan profile, are fit within each subject (get_glm's block), not as columns times every feature
+            out_cols = set(design['term_columns'][(layout['block'],)]) | {0}
+            rest = [k for k, c in enumerate(cols) if c not in out_cols]
+            if np.abs(np.delete(L, rest, axis = 1)).max(initial = 0) < 1e-12:
+                cols, L, block = [cols[k] for k in rest], L[:, rest], design['data'][layout['block']].astype(str)
+        out = process_glm_results(df_long, alpha, glycan_features, scale_var = gamma ** 2, sample_design = pd.DataFrame(design['X'][:, cols], index = design['samples']), contrast = L, block = block)
+    out.attrs.update({'alpha': alpha, 'n': len(samples), 'test': f'clustered GLM of {hypothesis[2]}' if formula is not None else 'clustered GLM'})
+    return out

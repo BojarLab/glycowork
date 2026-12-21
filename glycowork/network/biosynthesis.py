@@ -1277,15 +1277,24 @@ def get_differential_biosynthesis(df: pd.DataFrame | str | Path, # Glycan abunda
                                   id_column: str = "ID", # Sample ID column for longitudinal analysis in the ID-style of participant_time_replicate
                                   edge_type: str = "monolink",  # Reaction resolution: monolink/monosaccharide/enzyme
                                   virtual_damping: float = 0.5,  # Per-hop abundance decay for undetected intermediates
-                                  covariates: pd.DataFrame | pd.Series | dict | None = None  # per-sample nuisance variables indexed by sample name (e.g., secretor status, sex, age, batch); unpaired two-group comparisons only, each feature fit as group plus covariates
+                                  covariates: pd.DataFrame | pd.Series | dict | None = None,  # per-sample nuisance variables indexed by sample name (e.g., secretor status, sex, age, batch); unpaired two-group comparisons only, each feature fit as group plus covariates
+                                  formula: str | None = None,  # an R-style model of the samples' metadata, instead of group1, group2, paired, covariates, and longitudinal (e.g., '~ secretor + group', or '~ subject + timepoint' for paired samples)
+                                  contrast: tuple | str | None = None,  # with formula, the one comparison tested, as in get_differential_expression: (variable, level, reference level), an expression over cells, or a term of one degree of freedom; default: the first term, if a factor of two levels
+                                  metadata: pd.DataFrame | None = None  # with formula, the per-sample variables, indexed by sample name; default: the frame's metadata
                                   ) -> pd.DataFrame: # Differential analysis results (differential flow features and statistics OR reaction changes over time
     "Compare biosynthetic patterns between conditions/timepoints: reaction fluxes, flow to sinks, branch-point splits, or biosynthetic step yields (each motif as the log2 ratio to its tightest containing motif, i.e., how much of the available substrate a step converts)"
     from scipy.stats import f as f_dist
-    from glycowork.glycan_data.stats import get_alphaN, correct_multiple_testing, _moderated_test, dag_neighbors, TST_grouped_benjamini_hochberg, _covariate_fit  # imported here, as scipy.special behind it takes 0.8 s that building and pruning networks never need
+    from glycowork.glycan_data.stats import get_alphaN, correct_multiple_testing, _moderated_test, dag_neighbors, TST_grouped_benjamini_hochberg, _linear_fit  # imported here, as scipy.special behind it takes 0.8 s that building and pruning networks never need
     # Handle input data; read before anything looks at the frame, since a shipped dataset name brings its contrasts, pairing, and name
     if isinstance(df, (str, Path)):
         from glycowork.glycan_data.data_entry import read_abundances
         df = read_abundances(df)
+    from glycowork.motif.analysis import _formula_setup, _group_design
+    if formula is not None:
+        if group1 or group2 or paired or covariates is not None or longitudinal:
+            raise ValueError("formula describes the samples by their metadata, so it replaces group1, group2, paired, covariates, and longitudinal; leave those out.")
+        design, hypothesis, _, contrast, group1, *_ = _formula_setup(df, metadata, formula, contrast, True)
+        group2, paired = [], False  # every sample the formula fits is one column of the analysis, and the test is the contrast's
     if group1 is None and not longitudinal and isinstance(df, GlycoDataFrame) and df._contrasts:
         group1, group2 = list(df.group1), list(df.group2)
     in_name, in_prov = getattr(df, '_glyco_name', ''), getattr(df, '_provenance', {})
@@ -1467,9 +1476,8 @@ def get_differential_biosynthesis(df: pd.DataFrame | str | Path, # Glycan abunda
         out['corr p-val'], out['significant'] = correct_multiple_testing(out['p-val'], get_alphaN(len(all_groups)), correction_method = "one-stage")
     else:
         mean_abundance = res_lin.mean(axis = 0)
-        df_a, df_b = res2.loc[group1, :].T, res2.loc[group2, :].T
-        log2fc = (df_b.values - df_a.values).mean(axis = 1) if paired else df_b.values.mean(
-            axis = 1) - df_a.values.mean(axis = 1)
+        if formula is None:  # the groups as the linear model of a formula: group as the variable, pairs as subjects, covariates beside them
+            design, hypothesis, _ = _group_design(all_groups, [1] * len(group1) + [2] * len(group2), ('group', '2', '1'), subjects = list(range(len(group1))) * 2 if paired else None, covariates = covariates)
         # Sinks adjacent in the network share precursors, and the branches leaving one node are one flux split, so both make a sharper variance reference than unrelated features
         if analysis == "flow":
             neighbors = dag_neighbors(features, core_net)
@@ -1490,21 +1498,10 @@ def get_differential_biosynthesis(df: pd.DataFrame | str | Path, # Glycan abunda
             neighbors = [sorted(where[o] for o in fam.get(f, set()) - {f} if o in where) for f in features]
         else:
             neighbors = None
-        if paired:
-            D = df_b.values - df_a.values
-            eff, dfree, scale = D.mean(axis = 1), D.shape[1] - 1, 1 / D.shape[1]
-            s2 = D.var(axis = 1, ddof = 1)
-        else:
-            na, nb = df_a.shape[1], df_b.shape[1]
-            eff, dfree, scale = df_b.values.mean(axis = 1) - df_a.values.mean(axis = 1), na + nb - 2, 1 / na + 1 / nb
-            s2 = ((na - 1) * df_a.values.var(axis = 1, ddof = 1) + (nb - 1) * df_b.values.var(axis = 1,
-                                                                                              ddof = 1)) / dfree
-        if covariates is not None:
-            # each feature fit as group plus covariates: the group coefficient with its own standard error and residual df, still moderated
-            adj, ssr, dfree, _, scale, _ = _covariate_fit(np.hstack([df_a.values, df_b.values]), [0] * df_a.shape[1] + [1] * df_b.shape[1], covariates, group1 + group2)
-            eff = np.nanmean(adj[:, df_a.shape[1]:], axis = 1) - np.nanmean(adj[:, :df_a.shape[1]], axis = 1)
-            s2, log2fc = ssr / dfree, eff
-        pvals, _, s2_mod = _moderated_test(s2, dfree, est = eff, var = scale, neighbors = neighbors)
+        # each feature fit by the model, with the contrast's estimate and its own residual variance and df (of the differences within pairs, for paired samples), moderated
+        fit = _linear_fit(res2.loc[all_groups].T.to_numpy(dtype = float), design, hypothesis)
+        eff = log2fc = fit['est'][:, 0]
+        pvals, _, s2_mod = _moderated_test(fit['ssr'] / fit['dfr'], fit['dfr'], est = eff, var = fit['var'], neighbors = neighbors)
         pvals = np.maximum(pvals, np.finfo(float).tiny)
         # Shadow reactions are averages of their own variants, so testing both in one family nearly doubles it with redundant hypotheses; two-stage grouped BH gives each family its own pi0 instead of correcting them as unrelated runs
         alpha = get_alphaN(len(all_groups))
@@ -1520,11 +1517,11 @@ def get_differential_biosynthesis(df: pd.DataFrame | str | Path, # Glycan abunda
             corrpvals, significance = [cp[f] for f in features], [sd[f] for f in features]
         pvals = list(pvals)
         # the test statistic uses the moderated variance, so standardizing the effect by anything else makes the two columns disagree on the same row
-        effect_sizes = eff / np.sqrt(s2_mod)
+        effect_sizes = eff / np.sqrt(s2_mod * fit['scale'])  # scale 2 restores the variance of the differences within pairs, which the fit holds per sample
         out = pd.DataFrame({'Glycan': features, 'Mean abundance': mean_abundance, 'Log2FC': log2fc, 'p-val': pvals,
                             'corr p-val': corrpvals, 'significant': significance, 'Effect size': effect_sizes})
     out = out.set_index('Glycan')
-    out.attrs.update({'alpha': get_alphaN(len(all_groups)), 'n': len(all_groups), 'test': 'repeated-measures F-test' if longitudinal else 'moderated t-test' + (' with covariates' if covariates is not None else ''),
+    out.attrs.update({'alpha': get_alphaN(len(all_groups)), 'n': len(all_groups), 'test': 'repeated-measures F-test' if longitudinal else f'moderated t-test of {hypothesis[2]}' if formula is not None else 'moderated t-test' + (' with covariates' if covariates is not None else ''),
                       'transform': None, 'paired': paired, 'dataset': in_name, 'provenance': in_prov})
     return out.dropna().sort_values(by = 'p-val')
 

@@ -42,11 +42,14 @@ FEATURE_SETS = [('known', 'Known motifs'), ('exhaustive', 'Mono- and disaccharid
 # key, label, description, groups needed (0: optional, 2: exactly two, 3: three or more), transforms (default first), data kinds it applies to
 ANALYSES = [('overview', 'Overview: coverage and PCA', 'How often every glycan is detected across samples (get_coverage), and a PCA of the samples (get_pca), colored by group if '
              'groups are set. A good first look at any dataset.', 0, [('None', None), ('CLR', 'CLR'), ('ALR', 'ALR')], ('glycomics', 'glycoproteomics')),
-            ('diff', 'Differential expression', "Compares two groups per glycan or motif (get_differential_expression): Welch's t-test, or a paired test, on log-ratio "
-             'transformed abundances with variance moderation and Benjamini-Hochberg correction; with volcano and MA plots. Log2FC is the second group relative to '
-             'the first.', 2, [('Automatic', None), ('CLR', 'CLR'), ('ALR', 'ALR')], ('glycomics', 'glycoproteomics')),
-            ('anova', 'ANOVA', "Compares three or more groups per glycan or motif (get_glycanova): one-way ANOVA with omega-squared effect sizes and Tukey's post-hoc "
-             'test.', 3, [('Automatic', None), ('CLR', 'CLR'), ('ALR', 'ALR')], ('glycomics', 'glycoproteomics')),
+            ('diff', 'Differential expression', "Compares two groups per glycan or motif (get_differential_expression): Welch's t-test, a paired test, or a linear model "
+             'that adjusts for other variables of the samples, on log-ratio transformed abundances with variance moderation and Benjamini-Hochberg correction; with '
+             'volcano and MA plots. Log2FC is the second group relative to the first.', 2, [('Automatic', None), ('CLR', 'CLR'), ('ALR', 'ALR')], ('glycomics', 'glycoproteomics')),
+            ('anova', 'ANOVA', "Compares three or more groups per glycan or motif (get_glycanova): one-way ANOVA, or a linear model that adjusts for other variables of "
+             "the samples, with omega-squared effect sizes and Tukey's post-hoc test.", 3, [('Automatic', None), ('CLR', 'CLR'), ('ALR', 'ALR')], ('glycomics', 'glycoproteomics')),
+            ('time', 'Trends over time', 'Tests per glycan or motif whether it changes over time, or along any other number of the samples such as a dose or age '
+             '(get_time_series): a linear trend of log-ratio transformed abundances, and with groups set, whether the trends differ between them.', 0,
+             [('Automatic', None), ('CLR', 'CLR'), ('ALR', 'ALR')], ('glycomics', 'glycoproteomics')),
             ('heatmap', 'Clustered heatmap', 'Hierarchically clustered heatmap of glycan or motif abundances across samples (get_heatmap).', 0,
              [('CLR', 'CLR'), ('ALR', 'ALR'), ('None', '')], ('glycomics', 'glycoproteomics')),
             ('pcoa', 'PCoA with PERMANOVA', 'Principal coordinates of the sample distances (get_pcoa), and with groups a PERMANOVA test of whether they differ. '
@@ -57,8 +60,10 @@ CLASSES = {'O': 'O-glycan', 'N': 'N-glycan', 'free': 'Free oligosaccharide', 'li
            'composition': 'Composition'}
 DATA_KINDS = [('Glycomics: glycans × samples', 'glycomics'), ('Glycoproteomics: glycoforms × samples', 'glycoproteomics'), ('Lectin array: samples × lectins', 'lectin')]
 # Columns whose sign says which way a feature changed, colored for significant rows
-SIGNED = ('Log2FC', 'Effect size', 'Residual effect size', 'meandiff')
+SIGNED = ('Log2FC', 'Effect size', 'Residual effect size', 'meandiff', 'Change')
 DATA_FILTER = 'Data files (*.csv *.tsv *.txt *.xlsx *.xls *.gwp *.gwa);;All files (*)'
+# What compares the samples, in every model the window builds; per-sample variables of a dataset or sample table take other names
+MODEL_TERMS = ('group', 'pair')
 # glycowork's modules import each other in a cycle, so two threads importing them at once (drawing, sequence facts, dataset list) can deadlock in the import system
 IMPORT_LOCK = threading.Lock()
 # A combo box's list drops down below it with a scrollbar (combobox-popup 0): Fusion opened a long list as a popup as tall as the screen with the current item
@@ -82,6 +87,25 @@ QTabWidget::pane {{ border-top: 1px solid #d5deea; }}
 """
 
 
+def _variables(table, names):
+    """Per-sample variables over names (missing ones empty), each with a value somewhere; a variable taking the name of a model term gets a trailing underscore"""
+    table = table[~table.index.duplicated()].copy()
+    table.index = table.index.astype(str).str.strip()
+    table.columns = [f'{c}_' if str(c) in MODEL_TERMS else str(c) for c in table.columns]
+    table = table.reindex(names)
+    return table.loc[:, table.notna().any()]
+
+
+def _term(name):
+    """A variable's name as a formula reads it, in backticks unless it is a plain name"""
+    return name if re.fullmatch(r'[A-Za-z_.][\w.]*', name) and name != 'C' else f'`{name}`'
+
+
+def _value(value):
+    """A sample's value as the sample list shows it, and as the name of a group it sets"""
+    return '' if pd.isna(value) else f'{value:g}' if isinstance(value, float) else str(value)
+
+
 def _worker_main(jobs, messages):
     """Reads data and runs glycowork's analyses in their own process: the window stays responsive, and Cancel ends the process instead of waiting for it"""
     class Pipe(io.TextIOBase):
@@ -91,7 +115,7 @@ def _worker_main(jobs, messages):
 
     sys.stdout = sys.stderr = Pipe()
     try:
-        from glycowork.glycan_data.data_entry import read_abundances
+        from glycowork.glycan_data.data_entry import read_abundances, _read_table
         from glycowork.motif import analysis
         from glycowork.motif.processing import GLYCOFORM_ID, is_composition
     except Exception:
@@ -118,6 +142,9 @@ def _worker_main(jobs, messages):
                 raw = read_abundances(payload)
                 contrasts, paired = dict(getattr(raw, '_contrasts', None) or {}), bool(getattr(raw, '_paired', False))
                 provenance = {k: v for k, v in (getattr(raw, '_provenance', None) or {}).items() if isinstance(v, str) and v}
+                # A shipped dataset's per-sample variables (subject, day, treatment, ...) beside its groups, which the window keeps as the assignment
+                meta = getattr(raw, 'metadata', None)
+                meta = meta.drop(columns = 'group', errors = 'ignore') if isinstance(meta, pd.DataFrame) else pd.DataFrame()
                 df = pd.DataFrame(analysis._glycans_to_column(raw))
                 labels = df.iloc[:, 0]
                 if len(df) and all(isinstance(x, str) and GLYCOFORM_ID.fullmatch(x) for x in labels):
@@ -131,6 +158,8 @@ def _worker_main(jobs, messages):
                     column = next((c for c in about if 2 <= df[c].nunique() <= len(df) / 2), None)
                     if column is not None and not contrasts:
                         contrasts = {str(s): str(g) for s, g in zip(df.iloc[:, 0], df[column]) if pd.notna(g)}
+                    # The other text columns describe the samples too, as variables a model can adjust for
+                    meta = df.set_index(df.columns[0])[[c for c in about if c != column]] if meta.empty else meta
                     df = df.drop(columns = about).set_index(df.columns[0]).T.rename_axis('glycan').reset_index()
                     data_kind = 'glycomics'
                 else:
@@ -141,35 +170,62 @@ def _worker_main(jobs, messages):
                 df.columns = [str(c) for c in df.columns]
                 if data_kind == 'lectin':
                     df[df.columns[0]] = df[df.columns[0]].astype(str)
+                samples = df.iloc[:, 0].tolist() if data_kind == 'lectin' else df.columns[1:].tolist()
+                meta = _variables(meta, samples)
+                # Names as 'sampleID_timepoint_replicate' (T1_h5_r1, DMSO_8h_1) carry each sample's time, as get_time_series reads them
+                timepoints = {}
+                for s in (s for s in samples if s.count('_') >= 2):
+                    with contextlib.suppress(ValueError):
+                        timepoints[s] = float(s.split('_')[1].strip('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'))
+                times = pd.Series(timepoints, dtype = float).reindex(samples)
+                if 'time' not in meta.columns and times.notna().all() and times.nunique() > 1 and \
+                        not any(pd.api.types.is_numeric_dtype(meta[c]) and meta[c].eq(times).all() for c in meta.columns):
+                    meta['time'] = times  # unless a variable of the data already holds it (hour)
                 name = os.path.splitext(os.path.basename(str(payload)))[0]
                 messages.put(('loaded', {'name': name if os.path.exists(str(payload)) else re.sub(r'^(glycomics|glycoproteomics|lectin_array)_', '', name), 'path': payload, 'df': df, 'contrasts': contrasts,
-                                         'paired': paired, 'provenance': provenance, 'kind': data_kind}))
+                                         'paired': paired, 'provenance': provenance, 'kind': data_kind, 'metadata': meta}))
+            elif kind == 'sheet':
+                # A sample table: sample names in the first column, one variable per column after it; numbers (also with a decimal comma) become numbers
+                table = _read_table(payload)[0].dropna(how = 'all')
+                table = table.set_index(table.columns[0])
+                for c in table.columns:
+                    with contextlib.suppress(ValueError, TypeError, AttributeError):
+                        table[c] = pd.to_numeric(table[c].str.strip().str.replace(',', '.', regex = False))
+                messages.put(('sheet', table))
             elif kind == 'run':
                 p = payload
                 df, groups, a = p['df'], p['groups'], p['analysis']
-                samples, labels = [s for _, members in groups for s in members], [name for name, members in groups for _ in members]
+                # Samples stay in the order of the data, as in the same call on the file
+                group_of = {s: name for name, members in groups for s in members}
+                samples = [s for s in (df.iloc[:, 0] if a == 'lectin' else df.columns[1:]) if s in group_of]
+                labels = [group_of[s] for s in samples]
                 motif_kw = {'motifs': p['motifs'], 'feature_set': p['feature_set']} if p['motifs'] else {}
                 tables, figures, out = {}, {}, {}
+                # A model of the samples' variables, whose group term holds the window's groups: two compare the second against the first, more test the term
+                model = {'formula': p['formula'], 'metadata': p['metadata']} if p.get('formula') else {}
+                compare = ('group', groups[1][0], groups[0][0]) if len(groups) == 2 else 'group'
+                pairs = {'group1': groups[0][1], 'group2': groups[1][1], 'paired': p['paired']} if len(groups) == 2 else {}
                 if a == 'lectin':
                     # Samples are the rows of a lectin array, so the excluded ones are dropped as rows
                     rows = df[df.iloc[:, 0].isin(samples)].reset_index(drop = True)
-                    tables['Lectin array'] = analysis.get_lectin_array(rows, group1 = groups[0][1], group2 = groups[1][1], paired = p['paired'], transform = p['transform'])
+                    tables['Lectin array'] = analysis.get_lectin_array(rows, transform = p['transform'], **({**model, 'test': compare} if model else pairs))
                 else:
                     sub = df[[df.columns[0]] + samples] if samples else df
                     if a == 'overview':
                         figures['Coverage'] = ('get_coverage', {'df': sub})
                         figures['PCA'] = ('get_pca', {'df': sub, 'groups': labels or None, 'transform': p['transform'], **motif_kw})
                     elif a == 'diff':
-                        res = analysis.get_differential_expression(sub, group1 = groups[0][1], group2 = groups[1][1], paired = p['paired'], transform = p['transform'],
-                                                                   **motif_kw)
+                        res = analysis.get_differential_expression(sub, transform = p['transform'], **({**model, 'contrast': compare} if model else pairs), **motif_kw)
                         tables['Differential expression'] = res
                         figures['Volcano'] = ('get_volcano', {'df_res': res, 'annotate_volcano': p['annotate'] and not p['motifs'] and p['kind'] == 'glycomics'})
                         figures['MA plot'] = ('get_ma', {'df_res': res})
                     elif a == 'anova':
-                        res, posthoc = analysis.get_glycanova(sub, groups = labels, transform = p['transform'], **motif_kw)
+                        res, posthoc = analysis.get_glycanova(sub, transform = p['transform'], **({**model, 'test': 'group'} if model else {'groups': labels}), **motif_kw)
                         tables['ANOVA'] = res
                         if posthoc:
                             tables['Post-hoc tests'] = pd.concat(posthoc, names = ['Glycan', None]).reset_index(level = 0).reset_index(drop = True)
+                    elif a == 'time':
+                        tables['Trends'] = analysis.get_time_series(sub, transform = p['transform'], **model, **motif_kw)
                     elif a == 'heatmap':
                         figures['Heatmap'] = ('get_heatmap', {'df': sub, 'transform': p['transform'], 'show_all': p['show_all'], **motif_kw})
                     elif a == 'pcoa':
@@ -1166,6 +1222,8 @@ class AnalyzeTab(QWidget):
         super().__init__()
         self.images, self.runner, self.store, self.run_task = images, runner, store, run_task
         self.data, self.names, self.assignment, self.order, self.used_groups, self.shown_analysis = None, [], {}, [], [], None
+        # Per-sample variables, from the data or sample tables, indexed by sample; a checkbox for each to adjust for, and the model of the last run
+        self.variables, self.adjust, self.model_used = pd.DataFrame(), {}, None
         self.folder, self.stamp, self.figures = tempfile.mkdtemp(prefix = 'glycowork-app-'), itertools.count(), {}
         panel, layout = _panel()
         layout.addWidget(_label('Data'))
@@ -1175,9 +1233,13 @@ class AnalyzeTab(QWidget):
         self.datasets.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.datasets.setMinimumContentsLength(12)
         self.datasets.setToolTip('The glycomics, glycoproteomics, and lectin array datasets that come with glycowork, with their sample groups')
+        self.sheet = QPushButton('Sample table…')
+        self.sheet.setToolTip('Reads what describes each sample from a table: sample names in the first column, and per column a variable such as subject, batch, '
+                              'day, or age, to adjust for or to group by; a column named group sets the groups')
         row = QHBoxLayout()
         row.addWidget(self.open_button)
         row.addWidget(self.datasets, 1)
+        row.addWidget(self.sheet)
         layout.addLayout(row)
         self.data_info = _label('Glycans in the first column, one sample per column, as CSV, TSV, or Excel; or the export of Skyline, GlycoWorkbench, LaCyTools, '
                                 'pGlyco, MSFragger-Glyco, Byonic, and other tools glycowork reads. Drop files anywhere in this window.', role = 'hint')
@@ -1242,6 +1304,22 @@ class AnalyzeTab(QWidget):
         self.transform = QComboBox()
         self.transform.setToolTip('Log-ratio transformation for compositional data such as relative abundances; Automatic lets glycowork choose between CLR and ALR')
         form.addRow('Transform', self.transform)
+        self.time_var = QComboBox()
+        self.time_var.setToolTip('The number of each sample along which trends are tested: a time, dose, or age from the data or a sample table, or the time in '
+                                 'sample names such as T1_h5_r1')
+        form.addRow('Trend along', self.time_var)
+        self.adjust_box = QWidget()
+        self.adjust_grid = QGridLayout(self.adjust_box)
+        self.adjust_grid.setContentsMargins(0, 0, 0, 0)
+        self.adjust_box.setToolTip('Fits these variables of the samples beside the groups, so that the comparison is the one given them: a batch, a time point, '
+                                   'or the subject of paired samples. Numbers that several samples share count as levels, others as a slope.')
+        form.addRow('Adjust for', self.adjust_box)
+        self.formula = QLineEdit()
+        self.formula.setToolTip("The linear model fit to the samples, in R's formula notation over the variables in the sample list: group is the groups "
+                                'compared, + b adjusts for b, a * b adds the interaction of a and b, and C(x) takes the numbers of x as levels. Built from the '
+                                'choices above; edit it for more, or clear it to build it again.')
+        form.addRow('Model', self.formula)
+        self.options = form
         layout.addLayout(form)
         self.annotate, self.show_all = QCheckBox('SNFG drawings in the volcano plot'), QCheckBox('Label every row and column')
         self.annotate.setChecked(True)
@@ -1300,6 +1378,10 @@ class AnalyzeTab(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(split)
         self.open_button.clicked.connect(self.choose_file)
+        self.sheet.clicked.connect(self.choose_sheet)
+        self.time_var.currentIndexChanged.connect(lambda _: self.update_formula())
+        self.paired.toggled.connect(lambda _: self.update_formula())
+        self.formula.editingFinished.connect(self.update_formula)
         self.datasets.activated.connect(lambda index: index > 0 and self.load(self.datasets.itemData(index)))
         self.datasets_ready.connect(self.show_datasets)
         self.welcome_text.linkActivated.connect(lambda _: self.load(EXAMPLE_DATASET))
@@ -1362,6 +1444,87 @@ class AnalyzeTab(QWidget):
         self.runner.submit('load', path)
         self.set_busy(f'Reading {os.path.basename(str(path)).removeprefix("glycomics_")}')
 
+    def choose_sheet(self):
+        if self.data is None:
+            self.status.emit('Open data first, then the table that describes its samples')
+            return
+        path, _ = QFileDialog.getOpenFileName(self, 'Open sample table', self.store.value('folder', os.path.expanduser('~')),
+                                              'Tables (*.csv *.tsv *.txt *.xlsx *.xls);;All files (*)')
+        if path:
+            self.store.setValue('folder', os.path.dirname(path))
+            self.runner.submit('sheet', path)
+            self.set_busy(f'Reading {os.path.basename(path)}')
+
+    def read_sheet(self, table):
+        """Takes the variables of a sample table, matched to the samples by name, over those of the data; its column named group sets the groups"""
+        table.index = table.index.astype(str).str.strip()
+        matched = [s for s in self.names if s in table.index]
+        if not matched:
+            QMessageBox.information(self, 'Sample table', f'None of the {len(table)} names in the first column of the sample table is a sample of '
+                                                          f'{self.data["name"]}, whose samples are named like {self.names[0]}.')
+            return
+        group = next((c for c in table.columns if str(c).strip().lower() == 'group'), None)
+        others = _variables(table.drop(columns = group) if group is not None else table, self.names)
+        self.variables = pd.concat([self.variables.drop(columns = others.columns, errors = 'ignore'), others], axis = 1)
+        if group is not None:
+            values = table[group][~table.index.duplicated()].reindex(self.names)
+            self.set_groups({s: _value(v) for s, v in values.items()}, list(dict.fromkeys(_value(v) for v in table[group].dropna())))
+        self.show_variables()
+        self.status.emit(f'Read {others.shape[1]} variable{"s" if others.shape[1] != 1 else ""}{" and the groups" if group is not None else ""} for '
+                         f'{len(matched)} of {len(self.names)} samples')
+
+    def show_variables(self):
+        """Shows the samples' variables as columns of the sample list, offers each to adjust for, and the numbers among them to follow a trend along"""
+        variables = self.variables.reindex(self.names)
+        variables = variables.loc[:, variables.notna().any()]
+        self.samples.blockSignals(True)
+        self.samples.setColumnCount(2 + variables.shape[1])
+        self.samples.setHeaderLabels(['Sample', 'Group'] + list(variables.columns))
+        for i in range(self.samples.topLevelItemCount()):
+            item = self.samples.topLevelItem(i)
+            for j, v in enumerate(variables.iloc[i]):
+                item.setText(2 + j, _value(v))
+        self.samples.blockSignals(False)
+        checked = {v for v, box in self.adjust.items() if box.isChecked()}
+        while self.adjust_grid.count():
+            self.adjust_grid.takeAt(0).widget().deleteLater()
+        self.adjust = {}
+        for n, v in enumerate(variables.columns):
+            self.adjust[v] = QCheckBox(v)
+            self.adjust[v].setChecked(v in checked)
+            self.adjust[v].toggled.connect(lambda _: self.update_formula())
+            self.adjust_grid.addWidget(self.adjust[v], n // 2, n % 2)
+        numbers = [v for v in variables.columns if pd.api.types.is_numeric_dtype(variables[v]) and variables[v].nunique() > 1]
+        current = self.time_var.currentData()
+        self.time_var.blockSignals(True)
+        self.time_var.clear()
+        for v in sorted(numbers, key = lambda v: v != 'time'):
+            self.time_var.addItem(v, v)
+        self.time_var.setCurrentIndex(max(self.time_var.findData(current), 0))
+        self.time_var.blockSignals(False)
+        self.show_options()
+
+    def update_formula(self):
+        """Writes the model of the chosen analysis and adjustments into the Model field, unless the user wrote one there"""
+        key, time = self.analysis.currentData(), self.time_var.currentData()
+        for v, box in self.adjust.items():
+            box.setEnabled(not (key == 'time' and v == time))
+        if self.formula.isModified() and self.formula.text().strip():
+            return
+        variables, extra, pairs = self.variables.reindex([s for s in self.names if s in self.assignment] or self.names), [], False
+        for v, box in self.adjust.items():
+            values = variables[v].dropna() if v in variables.columns else pd.Series(dtype = float)
+            if box.isChecked() and box.isEnabled() and len(values):
+                # Text, and numbers that several samples share, are levels; levels of at most two samples each pair the samples, as a subject does
+                numeric = pd.api.types.is_numeric_dtype(values)
+                levels = not numeric or values.nunique() <= len(values) / 2
+                extra.append(f'C({_term(v)})' if numeric and levels else _term(v))
+                pairs = pairs or levels and values.value_counts().max() <= 2
+        main = ([f'{_term(time)} * group' if len(self.order) > 1 else _term(time)] if time else []) if key == 'time' else ['group']
+        # Paired samples beside other variables pair by their position in each group, unless a variable chosen already pairs them
+        pair = ['pair'] if key in ('diff', 'lectin') and self.paired.isChecked() and extra and not pairs else []
+        self.formula.setText(f'~ {" + ".join(pair + main + extra)}' if main + extra else '')
+
     def set_busy(self, text):
         self.run_button.setEnabled(not text)
         self.cancel_button.setEnabled(bool(text))
@@ -1384,6 +1547,7 @@ class AnalyzeTab(QWidget):
             self.samples.blockSignals(False)
             self.paired.setChecked(bool(self.data and self.data['paired']))
             self.set_groups({s: g for s, g in contrasts.items() if s in names}, list(dict.fromkeys(g for s, g in contrasts.items() if s in names)))
+            self.show_variables()
         current = self.analysis.currentData()
         self.analysis.blockSignals(True)
         self.analysis.clear()
@@ -1408,12 +1572,18 @@ class AnalyzeTab(QWidget):
             self.transform.clear()
             for label, value in spec[4]:
                 self.transform.addItem(label, value)
+            self.formula.setModified(False)
         self.motifs.setVisible(key != 'lectin')
         self.features.setVisible(key != 'lectin' and self.motifs.isChecked())
         self.annotate.setVisible(key == 'diff' and self.kind.currentData() == 'glycomics')
         self.annotate.setEnabled(not self.motifs.isChecked())
         self.show_all.setVisible(key == 'heatmap')
         self.paired.setVisible(key in ('diff', 'lectin'))
+        model = key in ('diff', 'anova', 'time', 'lectin')
+        self.options.setRowVisible(self.time_var, key == 'time')
+        self.options.setRowVisible(self.adjust_box, model and bool(self.adjust))
+        self.options.setRowVisible(self.formula, model)
+        self.update_formula()
 
     def set_groups(self, assignment, order):
         """Shows sample groups: assignment {sample: group}, order the groups' order, of which unused ones are dropped"""
@@ -1437,6 +1607,7 @@ class AnalyzeTab(QWidget):
             text += f' {left_out} sample{"s" if left_out > 1 else ""} without a group {"are" if left_out > 1 else "is"} left out.'
         self.summary.setText(text if self.order else 'No groups yet: assign samples to groups to compare them.')
         self.reverse.setVisible(len(self.order) > 1)
+        self.update_formula()
 
     def set_group(self, samples, group):
         self.set_groups({**self.assignment, **{s: group for s in samples}}, self.order)
@@ -1446,13 +1617,27 @@ class AnalyzeTab(QWidget):
         selected = [item.text(0) for item in self.samples.selectedItems()]
         if not selected:
             menu.addAction('Select samples first').setEnabled(False)
-            return menu
-        for group, color in zip(self.order, vc.get_palette(default = GROUP_PALETTE).contrast(len(self.order))):
-            menu.addAction(_dot(QColor.fromRgbF(*color)), group, lambda g = group: self.set_group(selected, g))
-        menu.addAction('New group…', lambda: self.new_group(selected))
-        menu.addSeparator()
-        menu.addAction('No group (leave out)', lambda: self.set_group(selected, ''))
+        else:
+            for group, color in zip(self.order, vc.get_palette(default = GROUP_PALETTE).contrast(len(self.order))):
+                menu.addAction(_dot(QColor.fromRgbF(*color)), group, lambda g = group: self.set_group(selected, g))
+            menu.addAction('New group…', lambda: self.new_group(selected))
+            menu.addSeparator()
+            menu.addAction('No group (leave out)', lambda: self.set_group(selected, ''))
+        # Every sample at once, grouped by one of their variables (treatment rather than treatment and hour, say)
+        variables = self.variables.reindex(self.names)
+        variables = [v for v in variables.columns if 1 < variables[v].nunique() < variables[v].count()]
+        if variables:
+            menu.addSeparator()
+        for v in variables:
+            menu.addAction(f'Groups from {v}', lambda v = v: self.groups_from(v))
         return menu
+
+    def groups_from(self, variable):
+        """Groups the samples by a variable: numbers in ascending order, categories in theirs, text as it first appears"""
+        values = self.variables.reindex(self.names)[variable]
+        levels = list(values.cat.categories) if isinstance(values.dtype, pd.CategoricalDtype) else sorted(values.dropna().unique()) \
+            if pd.api.types.is_numeric_dtype(values) else list(dict.fromkeys(values.dropna()))
+        self.set_groups({s: _value(v) for s, v in values.items()}, [_value(v) for v in levels])
 
     def new_group(self, samples):
         name, ok = QInputDialog.getText(self, 'New group', f'Name of the group of {len(samples)} sample{"s" if len(samples) > 1 else ""}:',
@@ -1489,11 +1674,35 @@ class AnalyzeTab(QWidget):
             QMessageBox.information(self, label, problem + ('' if 'motif' in problem else '\n\nSelect samples and use Assign to group, or double-click a Group '
                                                                                            'cell and type a group name.'))
             return
-        self.used_groups = [g for g, _ in groups]
+        formula, metadata = None, None
+        if self.options.isRowVisible(self.formula):
+            # The model's variables over the samples it compares (every sample, for a trend without groups), with the groups as its group term
+            formula, used = self.formula.text().strip(), [s for _, m in groups for s in m] or self.names
+            metadata = self.variables.reindex(used)
+            if groups:
+                metadata['group'] = pd.Categorical([self.assignment[s] for s in used], categories = self.order)
+            if need == 2 and self.paired.isChecked():
+                metadata['pair'] = [f'pair {i + 1}' for _, m in groups for i in range(len(m))]
+            named = {a or b for a, b in re.findall(r'`([^`]*)`|([A-Za-z_.][\w.]*)', formula)}
+            missing = [v for v in metadata.columns if v in named and metadata[v].isna().any()]
+            if key == 'time' and not self.time_var.count():
+                problem = ('A trend runs along a number of each sample, such as its day or dose: from a shipped dataset, a column of a sample table (Sample table…), '
+                           'or sample names such as T1_h5_r1.')
+            elif key != 'time' and 'group' not in named:
+                problem = 'The model has to contain group, the groups it compares.'
+            elif missing:
+                problem = (f'{missing[0]} has no value for {int(metadata[missing[0]].isna().sum())} of the samples compared; give each one in a sample table '
+                           '(Sample table…), or leave the others out of the groups.')
+            if problem:
+                QMessageBox.information(self, label, problem)
+                return
+            if key != 'time' and formula.replace(' ', '') == '~group':
+                formula, metadata = None, None  # the plain comparison of the groups, with its own paired test
+        self.used_groups, self.model_used = [g for g, _ in groups], formula
         self.runner.submit('run', {'analysis': key, 'df': self.data['df'], 'kind': self.kind.currentData(), 'groups': groups, 'paired': self.paired.isChecked(),
                                    'motifs': self.motifs.isChecked() and key != 'lectin', 'feature_set': [k for k, box in self.feature_boxes.items() if box.isChecked()],
                                    'transform': self.transform.currentData(), 'annotate': self.annotate.isChecked(), 'show_all': self.show_all.isChecked(),
-                                   'folder': self.folder, 'stamp': next(self.stamp)})
+                                   'folder': self.folder, 'stamp': next(self.stamp), 'formula': formula, 'metadata': metadata})
         self.running, self.on_motifs = label, self.motifs.isChecked() and key != 'lectin'
         self.set_busy(f'Running {label.lower() if not label.startswith(("PCoA", "ANOVA")) else label}')
 
@@ -1506,8 +1715,11 @@ class AnalyzeTab(QWidget):
         if not self.runner.open_jobs:
             self.set_busy('')
         if kind == 'loaded':
-            self.data = content
+            self.data, self.variables = content, content['metadata']
             self.names = []
+            for box in self.adjust.values():
+                box.setChecked(False)
+            self.formula.setModified(False)
             self.kind.blockSignals(True)
             self.kind.setCurrentIndex(max(self.kind.findData(content['kind']), 0))
             self.kind.blockSignals(False)
@@ -1523,6 +1735,8 @@ class AnalyzeTab(QWidget):
             self.pages.setCurrentWidget(self.views)
             self.views.setCurrentIndex(0)
             self.status.emit(f'Read {content["name"]}' + (f' with {len(self.order)} sample groups' if self.order else ''))
+        elif kind == 'sheet':
+            self.read_sheet(content)
         elif kind == 'result':
             self.show_results(content)
 
@@ -1539,6 +1753,8 @@ class AnalyzeTab(QWidget):
         drawable = self.kind.currentData() != 'glycoproteomics'
         for name, df in content['tables'].items():
             attrs, notes = df.attrs, []
+            if self.model_used and name != 'PCoA coordinates':
+                notes.append(f'model {self.model_used}')
             if name == 'Differential expression' and len(self.used_groups) == 2:
                 notes.append(f'Log2FC: {self.used_groups[1]} relative to {self.used_groups[0]}')
             if attrs.get('test'):
@@ -1830,20 +2046,26 @@ def main():
         app.setWindowIcon(QIcon(icon))
     if sys.argv[1:2] == ['--self-test']:
         # For the app build: draws a glycan in this process, then reads a shipped dataset and runs a differential expression with its figures in the worker,
-        # opens those figures again here, saves them as SVG and PDF, and composes them as one figure for a journal's column, all without a window; exits with 0
-        # only if every step worked
+        # opens those figures again here, saves them as SVG and PDF, and composes them as one figure for a journal's column, and runs the same comparison as a
+        # linear model of the dataset's variables, all without a window; exits with 0 only if every step worked
         images, runner, outcome, log, saved, folder = GlycanImages(), Runner(), {}, [], [], tempfile.mkdtemp(prefix = 'glycowork-self-test-')
         runner.log.connect(log.append)
         runner.failed.connect(lambda text: (log.append(text), app.quit()))
 
         def step(kind, content):
-            outcome[kind] = content
-            if kind == 'loaded':
-                contrasts = content['contrasts']
-                runner.submit('run', {'analysis': 'diff', 'df': content['df'], 'kind': content['kind'], 'paired': content['paired'], 'motifs': False, 'feature_set': [],
-                                      'groups': [(g, [s for s in contrasts if contrasts[s] == g]) for g in dict.fromkeys(contrasts.values())], 'transform': None,
-                                      'annotate': True, 'show_all': False, 'folder': folder, 'stamp': 0})
+            if kind == 'result' and 'result' in outcome:
+                outcome['model'] = content
+            elif kind == 'loaded':
+                outcome[kind], contrasts = content, content['contrasts']
+                groups = [(g, [s for s in contrasts if contrasts[s] == g]) for g in dict.fromkeys(contrasts.values())]
+                job = {'analysis': 'diff', 'df': content['df'], 'kind': content['kind'], 'paired': content['paired'], 'motifs': False, 'feature_set': [],
+                       'groups': groups, 'transform': None, 'annotate': True, 'show_all': False, 'folder': folder, 'stamp': 0}
+                runner.submit('run', job)
+                # The same comparison as a linear model of the dataset's own variables, its samples paired by subject
+                metadata = content['metadata'].assign(group = pd.Categorical([contrasts[s] for s in content['metadata'].index], categories = [g for g, _ in groups]))
+                runner.submit('run', {**job, 'paired': False, 'stamp': 1, 'formula': '~ subject + group', 'metadata': metadata})
             elif kind == 'result':
+                outcome[kind] = content
                 try:
                     figures = [vc.open(path) for path, _ in content['figures'].values()]
                     for figure, (path, _) in zip(figures, content['figures'].values()):
@@ -1864,12 +2086,15 @@ def main():
         QTimer.singleShot(600000, app.quit)
         app.exec()
         runner.shutdown()
-        result, drawing = outcome.get('result', {}), images.images.get((EMBLEM, False, ()), QImage())
+        result, model, drawing = outcome.get('result', {}), outcome.get('model', {}), images.images.get((EMBLEM, False, ()), QImage())
+        paired, fitted = [r.get('tables', {}).get('Differential expression') for r in (result, model)]
         checks = {'SNFG drawing in the window process': not drawing.isNull(), f'{EXAMPLE_DATASET} read': 'loaded' in outcome,
                   'differential expression': len(result.get('tables', {}).get('Differential expression', [])) > 0,
                   'volcano and MA plot saved': len(result.get('figures', {})) == 2 and all(os.path.getsize(path) > 0 for path, _ in result['figures'].values()),
                   'volcano and MA plot opened again and saved as SVG and PDF': len(saved) == 4 and all(os.path.getsize(path) > 0 for path in saved),
-                  'volcano and MA plot composed as one figure': 'composed' in outcome and os.path.getsize(outcome['composed']) > 0}
+                  'volcano and MA plot composed as one figure': 'composed' in outcome and os.path.getsize(outcome['composed']) > 0,
+                  'the paired comparison again as the model ~ subject + group': paired is not None and fitted is not None and len(fitted) == len(paired) and
+                  (fitted.set_index('Glycan')['p-val'] - paired.set_index('Glycan')['p-val']).abs().max() < 1e-9}
         shutil.rmtree(folder, ignore_errors = True)
         with open('glycowork_self_test.log', 'w', encoding = 'utf-8') as file:
             file.write(''.join(log) + '\n' + ''.join(f'{name}: {"ok" if ok else "FAILED"}\n' for name, ok in checks.items()))
