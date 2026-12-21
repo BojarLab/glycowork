@@ -24,7 +24,7 @@
 
 #### analysis
 ##### Changed 🔄
-- `get_differential_expression` and `get_glycanova` are faster on glycoproteomics data ()
+- `get_differential_expression` and `get_glycanova` are faster on glycoproteomics data (5be93a1)
 
 ### glycan_data
 #### loader

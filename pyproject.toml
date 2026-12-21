@@ -48,8 +48,8 @@ ml = ["torch_geometric", "torch<2.16", "xgboost", "huggingface_hub>=0.16.0", "sc
 chem = ["rdkit>=2021.9.2", "py3Dmol"]
 all = ["glycowork[ml,chem]"]
 # nbdev's notebook runner (execnb) is its 'exec' extra since nbdev 3.3.32; the network tests display through IPython, which execnb brought
-# execnb 0.4.2 removed CaptureShell's use_ipython argument, which nbdev (up to at least 3.3.38) passes in nbdev-test
-dev = ["glycowork[all]", "nbdev[exec]", "execnb<0.4.2", "ipython", "pytest"]
+# execnb 0.4.2 removed CaptureShell's use_ipython argument, which nbdev (up to at least 3.3.38) passes in nbdev-test; fastcore 2.3.29 removed nbio._dict2obj, which execnb 0.4.1 imports
+dev = ["glycowork[all]", "nbdev[exec]", "execnb<0.4.2", "fastcore<2.3.29", "ipython", "pytest"]
 
 [tool.setuptools]
 include-package-data = true
