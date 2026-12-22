@@ -8,7 +8,7 @@ import pandas as pd
 import numpy as np
 from collections import Counter
 from itertools import combinations, product as iter_product
-from math import comb
+from math import comb, factorial, prod
 from typing import Any, Callable
 from scipy.special import fdtrc, stdtr, stdtrit
 
@@ -20,7 +20,7 @@ from glycowork.glycan_data.stats import (LogisticModel, _logistic_fit, _roc_curv
                                          impute_biosynthetic, get_alphaN, TST_grouped_benjamini_hochberg,
                                          compare_inter_vs_intra_group, replace_outliers_winsorization, hotellings_t2,
                                          sequence_richness, shannon_diversity_index, simpson_diversity_index,
-                                         get_equivalence_test, clr_transformation, anosim, permanova_with_permutation,
+                                         get_equivalence_test, clr_transformation, anosim, permanova_with_permutation, permanova_design,
                                          alpha_biodiversity_stats, get_additive_logratio_transformation,
                                          correct_multiple_testing, implied_by_containment, meta_analysis, bh_adjust,
                                          omega_squared, moderated_variance, _moderated_test, dag_neighbors, context_terms, manova_design, _linear_fit,
@@ -1075,9 +1075,12 @@ def _group_design(samples: list, # sample names, in column order
                   ) -> tuple[dict, tuple, dict]: # (design, hypothesis, layout)
     "The linear model of a call by groups or by timepoints, which then runs through the same engine as a formula: groups, factor, pairs, and timepoints become the variables group, factor, subject, and time, a numeric covariate with more than two values a slope, any other covariate a factor, and a constant one nothing"
     meta = pd.DataFrame(index = list(samples))
+    if meta.index.duplicated().any():
+        raise ValueError(f"Samples {meta.index[meta.index.duplicated()].unique().tolist()[:5]} appear more than once in the comparison; give every sample a column name of its own and one group.")
     for name, lab in (('subject', subjects), ('group', groups), ('factor', factor)):
         if lab is not None:
-            order = list(dict.fromkeys(lab)) if name == 'subject' else np.unique(np.asarray(lab)).tolist()
+            lab = np.asarray(lab).tolist()  # one type for all labels, so 1 and 1.0 are one group
+            order = list(dict.fromkeys(lab)) if name == 'subject' else np.unique(lab).tolist()
             meta[name] = pd.Categorical([str(x) for x in lab], categories = [str(x) for x in order])
     if time is not None:
         meta['time'] = np.asarray(time, dtype = float)
@@ -1127,17 +1130,15 @@ def _formula_setup(df: pd.DataFrame, # abundance table, glycans in the first col
     design = _design_matrix(metadata, formula, samples = samples)
     main = [tm for tm in design['terms'] if not (len(tm) == 1 and tm[0] in design['levels'] and design['data'][tm[0]].astype(str).value_counts().max() <= 2)] or design['terms']  # a pairing factor is only one beside other terms: '~ group' with duplicates tests its groups
     if spec is None and t:
-        v = main[0][0] if main and len(main[0]) == 1 and main[0][0] in design['levels'] and len(design['levels'][main[0][0]]) == 2 else None
+        v = main[0][0] if len(main[0]) == 1 and main[0][0] in design['levels'] and len(design['levels'][main[0][0]]) == 2 else None
         if v is None:
             raise ValueError(f"Name the comparison of '{formula}' with contrast, as (variable, level, reference level) or an expression over cells; the default is only for a first term that is a factor of two levels.")
         spec = (v, design['levels'][v][1], design['levels'][v][0])
     elif spec is None:
-        if not main:
-            raise ValueError(f"'{formula}' has no term to test; name one with test.")
         spec = ':'.join(main[0])
     hypothesis = _hypothesis(design, spec)
     if t and len(np.atleast_2d(hypothesis[1])) > 1:
-        raise ValueError(f"{hypothesis[2]} has {len(np.atleast_2d(hypothesis[1]))} degrees of freedom; get_differential_expression tests one comparison, so give a contrast of two levels or cells, or test the term with get_glycanova(formula = ..., test = ...).")
+        raise ValueError(f"{hypothesis[2]} has {len(np.atleast_2d(hypothesis[1]))} degrees of freedom, and this analysis tests one comparison; give a contrast of two levels or cells, or test the term with get_glycanova(formula = ..., test = ...).")
     layout = _layout(design, hypothesis)
     code, C = layout['code'], layout['C']
     if len(layout['cells']) != 2:
@@ -1150,6 +1151,18 @@ def _formula_setup(df: pd.DataFrame, # abundance table, glycans in the first col
         if len(partner) == len(group2) and sorted(subj.loc[group1]) == sorted(partner):
             group2, paired = [partner[s] for s in subj.loc[group1]], True
     return design, hypothesis, layout, spec, samples, group1, group2, paired
+
+
+def _cells_alone(design: dict, # from _design_matrix
+                 hypothesis: tuple, # from _hypothesis
+                 layout: dict, # from _layout
+                 paired: bool # whether every sample of the two cells has its partner in the other, from _formula_setup
+                 ) -> bool: # whether the formula is a comparison of two groups, of pairs, or of all groups of one factor
+    "Whether a formula says no more than groups do, so that the tests of groups apply: its terms form the cells and nothing beside them, except for complete pairs"
+    beside = [t for t in design['terms'] if not set(t) <= set(layout['variables'])]
+    if len(layout['cells']) == 2:
+        return paired and beside == [(layout['block'],)] or not beside
+    return not beside and len(design['terms']) == 1 and layout['term'] == design['terms'][0] and len(layout['variables']) == 1
 
 
 def _model_tests(Y: np.ndarray, # transformed values, features x the design's samples, NaN where unmeasured
@@ -1165,8 +1178,8 @@ def _model_tests(Y: np.ndarray, # transformed values, features x the design's sa
                  ) -> dict: # _linear_fit's output, with 'p', 'stat', 's2' (unmoderated residual variance), 'sd' (residual standard deviation of the units fit: samples, or the differences within subjects) and 'adjusted' (Y without the centered part of the terms outside the cells)
     "Tests a hypothesis of the linear model for every feature. A feature whose measured samples cannot fit the whole model (a covariate level they leave empty) is fit by the model of the cells alone, which is the plain comparison of its groups"
     fit = _linear_fit(Y, design, hypothesis)
-    redo = ~(fit['full'] & np.isfinite(fit['ssh']))
-    if layout['reduced'] is not None and spec is not None and redo.any():
+    redo = ~(fit['full'] & np.isfinite(fit['ssh'])) & (layout['reduced'] is not None and spec is not None)
+    if redo.any():
         for k, v in _linear_fit(Y[redo], layout['reduced'], _hypothesis(layout['reduced'], spec)).items():
             if np.ndim(v):
                 fit[k][redo] = v
@@ -1180,7 +1193,7 @@ def _model_tests(Y: np.ndarray, # transformed values, features x the design's sa
     if zc:  # each feature's fit of the whole model, over the samples it was measured in, without its part outside the cells (centered, so each feature keeps its level)
         Z, ok = design['X'][:, zc] - design['X'][:, zc].mean(axis = 0), np.isfinite(adj)
         for mask in np.unique(ok, axis = 0):
-            rows = (ok == mask).all(axis = 1) & ~(redo if layout['reduced'] is not None and spec is not None else np.zeros(len(adj), bool))
+            rows = (ok == mask).all(axis = 1) & ~redo
             if rows.any() and mask.any():
                 b = np.linalg.lstsq(design['X'][mask], adj[np.ix_(rows, mask)].T, rcond = None)[0]
                 adj[np.ix_(rows, mask)] -= (Z[mask] @ b[zc]).T
@@ -1502,7 +1515,7 @@ def get_differential_expression(
             inv = np.flatnonzero(layout['involved'])
             sizes = [int((layout['code'] == c).sum()) for c in inv]
             res = _model_tests(df[quad].to_numpy(dtype = float), design, hypothesis, layout, spec = spec, neighbors = dag_neighbors(glycans, dag), moderate = moderate_variance, scale_var = scale_var,
-                               treat = min_change if motifs and not glycoproteomics and min(sizes) >= 6 else None)
+                               treat = min_change if motifs and not glycoproteomics and layout['C'] is not None and min(sizes) >= 6 else None)  # a slope is a change per unit, on no scale min_change could be compared with
             log2fc, pvals, s2, dfr, sd = res['est'][:, 0], list(res['p']), res['s2'], res['dfr'], res['sd']
             # A floor has no spread and no log-ratio to compare, so an absent feature is tested on its detection (or, across more cells, with its undetected values censored below their sample's lowest detected one), with no equivalence or variance test
             absent = np.isin(glycans, absent_rows.index) if absent_rows is not None else np.zeros(len(glycans), bool)
@@ -1515,7 +1528,7 @@ def get_differential_expression(
                 pvals[i] = 1.0
             # Equivalence: two one-sided tests of the estimate against 0.2 residual standard deviations of the units fit, as get_equivalence_test does for one difference
             equivalence_pvals = np.full(len(glycans), np.nan)
-            todo = (np.array(pvals) > alpha) & ~absent & ~const & np.isfinite(s2) & (dfr > 0)
+            todo = (np.array(pvals) > alpha) & ~absent & ~const & np.isfinite(s2) & (dfr > 0) & (layout['C'] is not None)
             if todo.any():
                 margin, se_e = 0.2 * sd[todo], np.maximum(np.sqrt((s2[todo] + scale_var) * res['var'][todo]), 1e-300)
                 equivalence_pvals[todo] = np.maximum(stdtr(dfr[todo], -(log2fc[todo] + margin) / se_e), stdtr(dfr[todo], (log2fc[todo] - margin) / se_e))
@@ -1525,8 +1538,7 @@ def get_differential_expression(
             # Levene's test across the cells compared, on the values without their covariate part: for two cells as for two groups, else a one-way ANOVA on absolute deviations from the cell medians
             adj, code = res['adjusted'], layout['code']
             if len(inv) == 2:
-                lo, hi = (inv[0], inv[1]) if layout['C'][0, inv[0]] < layout['C'][0, inv[1]] else (inv[1], inv[0])
-                levene_pvals = _levene_pvalues(adj[:, code == hi], adj[:, code == lo])
+                levene_pvals = _levene_pvalues(adj[:, code == inv[1]], adj[:, code == inv[0]])
             elif len(inv) > 2:
                 dev = [np.abs(adj[:, code == c] - np.nanmedian(adj[:, code == c], axis = 1, keepdims = True)) for c in inv]
                 ng = np.column_stack([np.isfinite(d).sum(axis = 1) for d in dev])
@@ -1994,7 +2006,7 @@ def get_glycan_change_over_time(
         data: np.ndarray,  # 2D array with columns [timepoint, abundance]
         degree: int = 1,  # Polynomial degree for regression
         scale_var: float = 0,  # Scale uncertainty of a sample's log-ratio, added to the residual variance
-        n_covariates: int = 0  # Residual degrees of freedom already taken by covariates removed from both columns (get_time_series' covariates)
+        n_covariates: int = 0  # Residual degrees of freedom already taken by covariates removed from both columns
 ) -> tuple[float | np.ndarray, float]:  # (regression coefficients, t-test/F-test p-value)
     "Fits polynomial regression (default: linear) to glycan abundance time series data using OLS, testing significance of temporal changes"
     # Extract arrays for time and glycan abundance from the 2D input array
@@ -2327,7 +2339,7 @@ def get_biodiversity(
         feature_set: str | list[str] = ['exhaustive', 'known'],  # Feature sets to use; exhaustive, known, terminal1, terminal2, terminal3, chemical, graph, custom, size_branch
         custom_motifs: str | list[str] = [],  # Custom motifs if using 'custom' feature set
         paired: bool | None = None,  # Whether samples are paired; default: from the frame
-        permutations: int = 999,  # Number of permutations for ANOSIM/PERMANOVA
+        permutations: int = 999,  # Number of permutations for ANOSIM/PERMANOVA; paired samples are swapped within pairs (ANOSIM) or keep their pairs in the model (PERMANOVA)
         transform: str | None = None,  # Transformation type: "CLR" or "ALR"
         dist_func: str | Callable | None = None,  # scipy.spatial.distance metric name or callable for beta diversity; default: braycurtis if transform = "Nothing", else euclidean (Aitchison distance on log-ratios)
         gamma: float = 0.07,  # Scale uncertainty of a sample's log-ratio; these tests take no such variance, so it has no effect here
@@ -2338,19 +2350,30 @@ def get_biodiversity(
         interval: int = 1,  # time units between timepoints (only relevant if circadian)
         periods: int | list[int] = [12, 24],  # cycle length(s) to test (only relevant if circadian)
         glycoproteomics: bool | None = None,  # Whether rows are glycoforms (protein_site_glycan): alpha diversity becomes each glycosite's microheterogeneity (rows protein_site_metric) and beta diversity the Aitchison distance over glycosites; default: whenever every row label is protein_site_glycan
+        formula: str | None = None,  # an R-style model of the samples' metadata, instead of group1 and group2 (e.g., '~ treatment + batch', '~ genotype * treatment', '~ age + sex', or '~ subject + timepoint'): every sample that metadata describes is fit, each diversity index by a linear model and beta diversity by a PERMANOVA of the same design
+        test: Any = None,  # with formula, what to test: a term (a factor, a numeric variable, or an interaction), a (variable, level, reference level) comparison, or an expression over cells; default: the first term (beside a factor that pairs samples)
+        metadata: pd.DataFrame | None = None  # with formula, the per-sample variables, indexed by sample name; default: the frame's metadata
 ) -> tuple:  # First DataFrame with diversity indices and test statistics, second with beta-diversity distance matrix
-    "Calculates alpha (Shannon/Simpson) and beta (ANOSIM/PERMANOVA) diversity measures from glycomics data, or per-glycosite microheterogeneity from glycoproteomics data"
+    "Calculates alpha (Shannon/Simpson) and beta (ANOSIM/PERMANOVA) diversity measures from glycomics data, or per-glycosite microheterogeneity from glycoproteomics data; compared between groups, over a rhythm, or for any term or comparison of a formula"
     random_state = 0 if random_state is None else random_state
-    if group1 is None and isinstance(df, GlycoDataFrame) and df._contrasts:
+    raw, gcol, design = df, GlycoDataFrame(df)._glycan_col or df.columns[0], None
+    if formula is not None:
+        if group1 or group2 or paired or circadian:
+            raise ValueError("formula describes the samples by their metadata, so it replaces group1, group2, paired, and circadian; leave those out.")
+        design, hypothesis, layout, test, samples, group1, group2, paired = _formula_setup(df, metadata, formula, test, False)
+        df = df if group2 else df[[gcol] + samples]
+        if _cells_alone(design, hypothesis, layout, paired):  # groups (or pairs) and nothing else, which the tests of groups compare without assuming equal variances
+            design = None
+    elif group1 is None and isinstance(df, GlycoDataFrame) and df._contrasts:
         group1, group2 = list(df.group1), list(df.group2)
     paired = df.paired if paired is None and isinstance(df, GlycoDataFrame) else bool(paired)
     experiment = "diff" if group2 else "anova"
     if circadian and not timepoints:
         raise ValueError("circadian = True needs timepoints: pass the number of timepoints your columns are ordered by (e.g., timepoints = 6 for 6 timepoints x replicates), so that replicates per timepoint can be derived.")
+    periods = [periods] if isinstance(periods, (int, float, np.number)) else list(periods)
     if paired and group2 and len(group1) != len(group2):
         raise ValueError(
             f"For paired samples, group1 and group2 have to be the same size; got {len(group1)} and {len(group2)}.")
-    raw, gcol = df, GlycoDataFrame(df)._glycan_col or df.columns[0]
     df, df_org, group1, group2 = preprocess_data(df, group1 = group1, group2 = group2, experiment = experiment, motifs = motifs,
                                                  impute = False, transform = transform, feature_set = feature_set, paired = paired,
                                                  gamma = gamma, custom_scale = custom_scale, custom_motifs = custom_motifs,
@@ -2373,7 +2396,7 @@ def get_biodiversity(
                              for site, g in df_org.groupby(sites, sort = False) for name, fn in (('species_richness', sequence_richness), ('shannon_diversity', shannon_diversity_index),
                                                                                                    ('simpson_diversity', simpson_diversity_index))}, index = df_org.columns).T
         garr, jtk = np.asarray(group_sizes), JTKTest(timepoints, periods, interval, df_org.shape[1] // timepoints) if circadian else None
-        for metric, row in a_df.iterrows():
+        for metric, row in a_df.iterrows() if design is None else []:
             v = row.to_numpy(dtype = float)
             obs = np.isfinite(v)
             if circadian:
@@ -2400,7 +2423,9 @@ def get_biodiversity(
         simp_div = pd.Series([simpson_diversity_index(v) for v in per_sample], index = df_org.columns)
         a_df = pd.DataFrame({'species_richness': unique_counts,
                              'shannon_diversity': shan_div, 'simpson_diversity': simp_div}).T
-        if circadian:
+        if design is not None:
+            pass  # tested by the model below
+        elif circadian:
             jtk = JTKTest(timepoints, periods, interval, df_org.shape[1] // timepoints)
             for metric_name, series in (('Species richness', unique_counts), ('Shannon diversity', shan_div),
                                         ('Simpson diversity', simp_div)):
@@ -2434,7 +2459,21 @@ def get_biodiversity(
             shopping_cart.append(
                 pd.DataFrame({'Metric': 'Simpson diversity (ANOVA)', 'p-val': si_stats[1], 'Effect size': si_stats[0]},
                              index = [0]))
+    if 'alpha' in metrics and design is not None:
+        one = len(np.atleast_2d(hypothesis[1])) == 1
+        fit = _model_tests(a_df[samples].to_numpy(dtype = float), design, hypothesis, layout, spec = test, t = one)
+        pvals, change, exact = fit['p'], fit['est'][:, 0], fit['sd'] < 1e-6
+        same = exact & (np.abs(fit['est']).max(axis = 1) <= 1e-6)  # e.g., a richness every sample shares
+        # a model that fits a metric exactly leaves no variance to test against, so complete separation gets the p-value of its rank test, as between two groups
+        sizes = [int((layout['code'] == c).sum()) for c in np.flatnonzero(layout['involved'])] if layout['C'] is not None else [1] * len(samples)
+        pvals = np.where(same, 1.0, np.where(exact, min(1.0, (1 + one) / (factorial(sum(sizes)) // prod(factorial(k) for k in sizes))), np.clip(pvals, np.nextafter(0, 1), 1.0)))
+        with np.errstate(divide = 'ignore', invalid = 'ignore'):
+            effect_sizes = np.where(same, 0.0, np.where(exact, np.inf, 1.0) * (np.where(exact, np.sign(change), change / fit['sd']) if one else np.where(exact, 1.0, fit['stat'])))
+        a_stats = pd.DataFrame({'Metric': a_df.index if one else [f'{m} (ANOVA)' for m in a_df.index], **({'Difference': change} if one else {}), 'p-val': pvals, 'Effect size': effect_sizes})
+        shopping_cart.append(a_stats[np.isfinite(a_stats['p-val'])])
     if 'beta' in metrics:
+        if df.empty:
+            raise ValueError("The table holds no measured value, so there is no composition to compute beta diversity on.")
         if not isinstance(df.index[0], str):
             df = df.set_index(df.columns[0])
         if glycoproteomics:
@@ -2465,14 +2504,20 @@ def get_biodiversity(
                 shopping_cart.append(pd.DataFrame(
                     {'Metric': f'Beta diversity rhythm {period}h (db-RDA)', 'p-val': p_val, 'Period length': period,
                      'Effect size': f_obs}, index = [0]))
+        elif design is not None:
+            f, p = permanova_design(distance_matrix.loc[samples, samples], design, hypothesis, permutations = permutations, random_state = random_state)
+            if np.isfinite(p):
+                shopping_cart.append(pd.DataFrame({'Metric': 'Beta diversity (PERMANOVA)', 'p-val': p, 'Effect size': f}, index = [0]))
         elif all(count > 1 for count in group_counts.values()):
+            pairs = list(range(len(group1))) * 2 if paired and group2 else None
             r, p = anosim(distance_matrix, group_labels_in = group_sizes, permutations = permutations,
-                          random_state = random_state)
+                          random_state = random_state, pairs = pairs)
             b_test_stats = pd.DataFrame({'Metric': 'Beta diversity (ANOSIM)', 'p-val': p, 'Effect size': r},
                                         index = [0])
             shopping_cart.append(b_test_stats)
             f, p = permanova_with_permutation(distance_matrix, group_labels = group_sizes, permutations = permutations,
-                                              random_state = random_state)
+                                              random_state = random_state) if pairs is None else \
+                permanova_design(distance_matrix, *_group_design(distance_matrix.columns.tolist(), group_sizes, 'group', subjects = pairs)[:2], permutations = permutations, random_state = random_state)
             b_test_stats = pd.DataFrame({'Metric': 'Beta diversity (PERMANOVA)', 'p-val': p, 'Effect size': f},
                                         index = [0])
             shopping_cart.append(b_test_stats)
@@ -2484,7 +2529,7 @@ def get_biodiversity(
     df_out["corr p-val"] = corrpvals
     df_out["significant"] = significance
     df_out.attrs.update(
-        {'alpha': alpha, 'n': len(group_sizes), 'test': 'ANOVA/t-test per metric', 'transform': df_org.attrs.get('transform'), 'paired': paired})
+        {'alpha': alpha, 'n': len(group_sizes), 'test': 'ANOVA/t-test per metric' if design is None else f'linear model of {hypothesis[2]} per metric', 'transform': df_org.attrs.get('transform'), 'paired': paired})
     return df_out.sort_values(by = ['corr p-val', 'p-val']).reset_index(drop = True), distance_matrix
 
 
@@ -2761,7 +2806,7 @@ def get_lectin_array(
     if paired is None:
         paired = getattr(df, '_paired', False)
     if formula is not None:
-        group1 = df.index.tolist()  # every sample, until the formula picks those metadata describes
+        group1, group2 = df.index.tolist(), None  # every sample, until the formula picks those metadata describes
     if not group1:
         raise ValueError(
             "No groups given: pass group1 (and group2) as lists of sample names or indices; groups are only inferred automatically from a GlycoDataFrame that carries contrasts.")
@@ -2851,6 +2896,7 @@ def get_lectin_array(
     return df_out
 
 
+@_abundance_input('df')
 def get_glycoshift_per_site(
         df: pd.DataFrame | str | Path,  # DataFrame with rows formatted as 'protein_site_composition' in col 1, abundances in remaining cols
         group1: list[str | int] | None = None,  # First group indices/names or group labels for multi-group; default: from the frame's contrasts
@@ -2867,7 +2913,6 @@ def get_glycoshift_per_site(
         metadata: pd.DataFrame | None = None  # with formula, the per-sample variables, indexed by sample name; default: the frame's metadata
 ) -> pd.DataFrame:  # DataFrame with GLM coefficients and FDR-corrected p-values
     "Analyzes site-specific glycosylation changes in glycoproteomics data using generalized linear models (GLM) with compositional data normalization"
-    df = read_abundances(df) if isinstance(df, (str, Path)) else df
     meta = (getattr(df, '_provenance', None) or {}).get('glycan_class')
     glycan_class = glycan_class or (meta if isinstance(meta, str) else 'N')  # shipped datasets know their class; the composition rules for N-glycan types would call an O-glycan N2F1 high_Man and H1N4 complex
     if formula is not None:

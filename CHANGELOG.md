@@ -14,10 +14,14 @@
 - `PDB_TO_IUPAC` maps `WOA` to `GalA(a` (was `GalA(b`) and adds the 17 reducing-end GLYCAM codes of GlycoShape's current downloads (`ZaD`, `5AU`, `3BC`, `8SB`, and monosaccharide codes such as `0SB` and `0CD`), so glycontact annotates their structures (1bf6a0e)
 - `max_specify_glycan` keeps `dHexNAc` instead of turning it into `FucNAc` in animals (f806ac8)
 - `glycan_to_smiles` builds alditols linked from their last carbon (`Rib5P-ol(5-1)Rib5P-ol`) (2d50c6b)
+- `wurcs_to_iupac` refuses cyclodextrins instead of writing them as linear chains ()
 
 ##### Deprecated ⚠️
 
 #### tokenization
+##### Added ✨
+- `PEPTIDE_MODIFICATIONS` knows `Carboxymethyl` (050a9d8)
+
 ##### Fixed 🐛
 - `map_to_basic`, and with it `glycan_to_composition` and `structure_to_basic`, maps furanoses (`Araf`, `Fruf6P`), ketoses (`Fru`) and apiose to their mass class, so their glycans no longer get an empty composition (9af7ba4)
 - `map_to_basic`, `glycan_to_composition` and `composition_to_mass` know the 6-deoxy-HexNAc class `dHexNAc` (`QuiNAc`, `FucNAc`, `RhaNAc`, `6dTalNAc`, `6dAltNAc`, `FucfNAc`), so their glycans no longer get an empty composition; `get_possible_monosaccharides` and `de_wildcard_glycoletter` take it as a wildcard (dcc94e8)
@@ -31,10 +35,11 @@
 - `get_differential_expression` and `get_glycanova` take R-style `formula`, `contrast`/`test`, and `metadata` (`formula = '~ genotype * treatment'`) (f806ac8)
 - `get_time_series` and `get_lectin_array` take `formula`, `test`, and `metadata` (`formula = '~ day * group'` tests trends that differ between groups) (ca0bfa6)
 - `get_glycoshift_per_site` takes `formula`, `contrast`, and `metadata` (`formula = '~ subject + group'` compares glycan shifts within subjects) (ca0bfa6)
+- `get_biodiversity` takes `formula`, `test`, and `metadata` (`formula = '~ treatment + batch'`), for alpha and beta diversity ()
 
 ##### Changed 🔄
 - `get_differential_expression` and `get_glycanova` are faster on glycoproteomics data (5be93a1)
-- `get_pvals_motifs` needs a tenth of the memory on wide tables, with identical results ()
+- `get_pvals_motifs` needs a tenth of the memory on wide tables, with identical results (8240d89)
 - With covariates, effect sizes, equivalence tests, and post-hoc tests use the fitted model (residual SD; partial omega² in `get_glycanova`) (f806ac8)
 - `get_glycanova(interaction = ...)` tests part contexts with an empty cell on their remaining df, as R does (f806ac8)
 - `get_differential_expression(interaction = ..., paired = True)` tests Levene across the four cells (f806ac8)
@@ -43,7 +48,11 @@
 - `get_differential_expression(paired = True)` sets the equivalence margin from the SD of the paired differences (f806ac8)
 - `get_time_series` reads timepoints with the unit after the number (`DMSO_8h_1`) (ca0bfa6)
 - Which glycan comes first no longer decides between ALR and CLR; most glycans have to be N-glycans for ALR (ca0bfa6)
-- `get_pvals_motifs` names the problem when a table holds no measured value (was a ZeroDivisionError) ()
+- `get_pvals_motifs` names the problem when a table holds no measured value (was a ZeroDivisionError) (8240d89)
+- `get_biodiversity(paired = True)` keeps the pairs in its PERMANOVA and ANOSIM ()
+- `get_biodiversity(circadian = True)` takes a single number as `periods` ()
+- `get_biodiversity` names the problem when a table holds no measured value ()
+- `get_glycanova` refuses repeated sample names instead of mixing up their values ()
 
 ### glycan_data
 #### loader
@@ -53,6 +62,7 @@
 #### stats
 ##### Added ✨
 - `censored_contrast_test` and `manova_design` test any contrast of a linear model, for absent features and compositional shifts (f806ac8)
+- `permanova_design` tests any hypothesis of a linear model by PERMANOVA; `anosim` takes `pairs` ()
 - `get_glm` and `process_glm_results` take a per-sample `sample_design` with its `contrast`, and the `block` of paired samples (ca0bfa6)
 
 ##### Fixed 🐛
@@ -63,3 +73,5 @@
 #### biosynthesis
 ##### Added ✨
 - `get_differential_biosynthesis` takes `formula`, `contrast`, and `metadata` (`formula = '~ group + C(day)'`) (ca0bfa6)
+- `get_biosynthetic_coherence` takes `formula`, `contrast`, and `metadata` (`formula = '~ group + batch'`) ()
+- `get_differential_biosynthesis` takes tables with the glycans in the index ()

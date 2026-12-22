@@ -1416,10 +1416,11 @@ def wurcs_to_iupac(wurcs: str # Glycan in WURCS format
         return (branches[0] if branches else '') + ''.join(f"[{b}]" for b in branches[1:]) + get_mono(
             monosaccharides[connectivity[node] - 1])
 
-    attached = {c for kid in kids.values() for _, c in kid}.union(n for n, _ in floaty)
+    children = [c for kid in kids.values() for _, c in kid] + [n for n, _ in floaty]
+    attached = set(children)
     root = next((n for n in connectivity if n not in attached), None)
-    if root is None:
-        raise ValueError(f"'{wurcs}' is cyclic (every residue is attached to another), which IUPAC-condensed cannot express.")
+    if root is None or len(children) > len(attached):  # a cyclodextrin closes its ring donor first (a1-g4), which leaves a residue with two parents rather than none
+        raise ValueError(f"'{wurcs}' is cyclic, which IUPAC-condensed cannot express.")
     floating_part = ''.join('{' + f"{subtree(n, {n})}(1-{pos})" + '}' for n, pos in
                             floaty)  # a floating bit can be a whole subtree, not just its attachment residue
     iupac = re.sub(r'(-ol)?([ab?])\((\d+)([PS])-', r'\3\4\1\2(\3-', (substituents + floating_part + subtree(root, {root}))[:-1])  # a phosphodiester is written on its donor, GlcNAc1P(a1-6)Man or Rib5P-ol(5-1)Rib-ol

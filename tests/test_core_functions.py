@@ -58,7 +58,7 @@ from glycowork.glycan_data.loader import (
 from glycowork.glycan_data.stats import (
     cohen_d, mahalanobis_distance, variance_stabilization, shannon_diversity_index,
     simpson_diversity_index, get_equivalence_test, sequence_richness,
-    hotellings_t2, omega_squared, anosim, alpha_biodiversity_stats, permanova_with_permutation,
+    hotellings_t2, omega_squared, anosim, alpha_biodiversity_stats, permanova_with_permutation, permanova_design,
     clr_transformation, alr_transformation, get_procrustes_scores, meta_analysis,
     get_additive_logratio_transformation, get_BF, get_alphaN, mahalanobis_variance,
     pi0_tst, TST_grouped_benjamini_hochberg, compare_inter_vs_intra_group,
@@ -2674,6 +2674,8 @@ def test_wurcs_to_iupac():
     assert wurcs_to_iupac("WURCS=2.0/2,2,1/[AUd21122h_5*NCC/3=O][Aad21122h-2x_2-6_5*NCC/3=O]/1-2/a?-b2") == "Neu5Ac(?2-?)Neu5Ac"  # G01556OR
     with pytest.raises(ValueError, match = 'cyclic'):  # every residue is attached to another, so there is no reducing end
         wurcs_to_iupac("WURCS=2.0/1,2,2/[a2122h-1b_1-5]/1-1/a4-b1_b4-a1")
+    with pytest.raises(ValueError, match = 'cyclic'):  # alpha-cyclodextrin
+        wurcs_to_iupac("WURCS=2.0/1,6,6/[a2122h-1a_1-5]/1-1-1-1-1-1/a1-f4_a4-b1_b4-c1_c4-d1_d4-e1_e4-f1")
     assert wurcs_to_iupac("WURCS=2.0/2,2,2/[a2122h-1x_1-5_2*NCC/3=O][a2112h-1b_1-5]/1-2/a4-b1_a?|b?}*OPO/3O/3=O") == "{OP}Gal(b1-4)GlcNAc"  # G44100ZK: a substituent on alternative residues floats
     wurcs = "WURCS=2.0/6,10,9/[a2122h-1x_1-5_2*NCC/3=O][a2122h-1b_1-5_2*NCC/3=O][a1122h-1b_1-5][a1122h-1a_1-5][a2112h-1b_1-5][Aad21122h-2a_2-6_5*NCC/3=O]/1-2-3-4-2-5-6-4-2-5/a4-b1_b4-c1_c3-d1_c6-h1_d2-e1_e4-f1_f6-g2_h2-i1_i4-j1"
     result = wurcs_to_iupac(wurcs)
@@ -7703,6 +7705,12 @@ def test_formula_contrasts():
     for kwargs, msg in ((dict(group1 = wt, group2 = ko), 'replaces group1'), (dict(sets = True), 'sets'), (dict(formula = '~ line', contrast = 'line'), 'degrees of freedom'), (dict(formula = '~ line'), 'Name the comparison')):
         with pytest.raises(ValueError, match = msg):
             get_differential_expression(df_m, metadata = meta3, **({'formula': '~ genotype'} | kwargs))
+    # a contrast of slopes is the F test of the same term, and a level name may hold any symbol
+    slopes = get_differential_expression(df_m, formula = '~ genotype * age', contrast = 'genotype:age', metadata = meta, motifs = True, random_state = 0)
+    assert cmp(slopes, get_glycanova(df_m, formula = '~ genotype * age', test = 'genotype:age', metadata = meta, motifs = True, random_state = 0)[0], ['p-val']) and slopes['corr Levene p-val'].between(0, 1).all() and (slopes['Equivalence p-val'] == 1).all()
+    odd = meta.assign(genotype = meta['genotype'].cat.rename_categories({'WT': '', 'KO': 'KO [a]-`b`'}))
+    assert cmp(new := get_differential_expression(df_m, formula = '~ genotype', metadata = meta, random_state = 0), get_differential_expression(df_m, formula = '~ genotype', metadata = odd, random_state = 0), cols[:6])
+    assert cmp(new, get_differential_expression(df_m, formula = '~ genotype', contrast = ('genotype', 'KO [a]-`b`', ''), metadata = odd, random_state = 0), cols[:6])
     with pytest.raises(ValueError, match = 'needs metadata'):
         get_differential_expression(df_m, formula = '~ genotype')
     with pytest.raises(ValueError, match = 'replaces groups'):
@@ -7725,6 +7733,13 @@ def test_get_glycanova():
     })
     # Three groups with three samples each
     groups = [1, 1, 1, 2, 2, 2, 3, 3, 3]
+    # Any label names a group: symbols, an empty string, and numbers of mixed types give the results of plain labels
+    plain, posthoc = get_glycanova(df, groups = groups, random_state = 0)
+    for labels in ([['', 'KO [a]', 'KO `b`: c'][g - 1] for g in groups], [1, 1.0, 1, 2, 2, 2.0, 3, 3, 3]):
+        res, ph = get_glycanova(df, groups = labels, random_state = 0)
+        assert np.allclose(res['p-val'], plain['p-val']) and ph.keys() == posthoc.keys() and all(np.allclose(ph[k]['p-adj'], posthoc[k]['p-adj']) for k in ph)
+    with pytest.raises(ValueError, match = 'more than once in the comparison'):
+        get_glycanova(df.set_axis(['glycan'] + ['a', 'b', 'c'] * 3, axis = 1), groups = groups, random_state = 0)
     # Groups are inferred from a GlycoDataFrame that carries contrasts, exactly as in get_differential_expression
     gdf = GlycoDataFrame(df, contrasts = {f'sample{i}': f'g{(i - 1) // 3 + 1}' for i in range(1, 10)})
     assert 'Glycan' in get_glycanova(gdf, impute = False)[0].columns
@@ -7964,6 +7979,10 @@ def test_get_biodiversity(sample_jtk_df):
                                          timepoints = 8, interval = 3, periods = [12, 24])
     assert any('db-RDA' in m for m in cstats_b['Metric'])
     assert isinstance(cdist_b, pd.DataFrame) and not cdist_b.empty
+    one, listed = [get_biodiversity(sample_jtk_df, cgroups, [], circadian = True, timepoints = 8, interval = 3, periods = p, random_state = 0)[0] for p in (24, [24])]
+    pd.testing.assert_frame_equal(one, listed)
+    with pytest.raises(ValueError, match = 'no measured value'):
+        get_biodiversity(df.assign(**{c: 0.0 for c in df.columns[1:]}), group1, group2)
 
 
 @pytest.fixture
@@ -8060,6 +8079,56 @@ def test_get_biodiversity_glycoproteomics():
     gp.insert(0, 'ID', sites)
     gp.loc[gp['ID'].str.startswith('P2_'), ['a1', 'a2']] = np.nan
     assert all(m.startswith('P1_10_') for m in get_biodiversity(gp, group1 = ['a1', 'a2', 'a3'], group2 = ['b1', 'b2', 'b3'], metrics = ['alpha'], glycoproteomics = True)[0]['Metric'])
+
+
+def test_permanova_design():
+    from glycowork.glycan_data.stats import _linear_fit
+    rng = np.random.default_rng(3)
+    meta = pd.DataFrame({'g': list('aabbcc') * 4, 'b': list('xy') * 12, 's': [f's{i // 3}' for i in range(24)], 'age': rng.normal(size = 24)}, index = [f'c{i}' for i in range(24)])
+    Y = rng.normal(size = (5, 24)) + (meta.g == 'a').to_numpy()
+    dist = np.sqrt(((Y[:, :, None] - Y[:, None]) ** 2).sum(axis = 0))
+    for formula, spec in (('~ g', 'g'), ('~ g + b', 'g'), ('~ g * b', 'g:b'), ('~ s + g', ('g', 'b', 'a')), ('~ age + g', 'age')):
+        design = _design_matrix(meta, formula)
+        hypothesis = _hypothesis(design, spec)
+        fit = _linear_fit(Y, design, hypothesis)
+        f, p = permanova_design(dist, design, hypothesis, permutations = 99, random_state = 0)
+        assert np.isclose(f, (fit['ssh'].sum() / len(np.atleast_2d(hypothesis[1]))) / (fit['ssr'].sum() / fit['dfr'][0]))  # Euclidean distances split into the sums of squares of the features
+        assert 0.01 <= p <= 1
+    design = _design_matrix(meta, '~ g')
+    f, p = permanova_design(dist, design, _hypothesis(design, 'g'), permutations = 1999, random_state = 0)
+    old_f, old_p = permanova_with_permutation(pd.DataFrame(dist), meta.g.tolist(), permutations = 1999, random_state = 0)
+    assert np.isclose(f, old_f) and abs(p - old_p) < 0.02
+    design = _design_matrix(meta.iloc[:3].assign(z = [0.1, 0.5, 0.2]), '~ g + z')
+    assert np.isnan(permanova_design(dist[:3, :3], design, _hypothesis(design, 'g'))).all()
+
+
+def test_get_biodiversity_formula():
+    df = glycomics_data_loader.human_skin_O_PMC5871710_BCC
+    old = get_biodiversity(df, permutations = 99)[0]
+    pd.testing.assert_frame_equal(get_biodiversity(df, formula = '~ subject + group', test = ('group', df.group2.name, df.group1.name), permutations = 99)[0], old)
+    # ignoring the pairs, the differences between patients hide in the residuals of the PERMANOVA
+    unpaired = get_biodiversity(df, group1 = list(df.group1), group2 = list(df.group2), paired = False, permutations = 99)[0].set_index('Metric')
+    assert old.set_index('Metric').loc['Beta diversity (PERMANOVA)', 'Effect size'] > unpaired.loc['Beta diversity (PERMANOVA)', 'Effect size']
+    df = glycomics_data_loader.human_colorectal_butyrate_O_PMID36669592
+    res, dist = get_biodiversity(df, formula = '~ group + C(day)', permutations = 99)
+    assert sorted(res['Metric']) == ['Beta diversity (PERMANOVA)', 'shannon_diversity', 'simpson_diversity', 'species_richness'] and dist.shape == (len(df.metadata),) * 2
+    assert res.set_index('Metric')['Difference'].drop('Beta diversity (PERMANOVA)').notna().all() and res.attrs['test'] == 'linear model of group per metric'
+    assert get_biodiversity(df, formula = '~ day + group', metrics = ['alpha'])[0].set_index('Metric').loc['species_richness', 'p-val'] < 0.01  # a trend over the days
+    several = get_biodiversity(df, formula = '~ C(day) + group', permutations = 99)[0]
+    assert {'shannon_diversity (ANOVA)', 'Beta diversity (PERMANOVA)'} <= set(several['Metric']) and 'Difference' not in several
+    with pytest.raises(ValueError, match = 'replaces group1'):
+        get_biodiversity(df, group1 = list(df.group1), group2 = list(df.group2), formula = '~ group')
+    # a richness that follows the group exactly leaves no variance beside the batch, and gets the p-value of complete separation
+    table = pd.DataFrame(np.random.default_rng(0).uniform(1, 2, (5, 8)), columns = list('abcdefgh'))
+    table.iloc[4, :4] = 0
+    table.insert(0, 'glycan', ['Gal(b1-4)Glc', 'Man(a1-3)Man', 'Gal(b1-3)GalNAc', 'Fuc(a1-2)Gal', 'GlcNAc(b1-4)GlcNAc'])
+    meta = pd.DataFrame({'group': list('uuuuvvvv'), 'batch': list('klklklkl')}, index = list('abcdefgh'))
+    row = get_biodiversity(table, formula = '~ group + batch', metadata = meta, metrics = ['alpha'])[0].set_index('Metric').loc['species_richness']
+    assert np.isclose(row['Difference'], 1) and np.isclose(row['p-val'], 2 / 70) and row['Effect size'] == np.inf
+    # each glycosite's microheterogeneity
+    df = glycoproteomics_data_loader.human_serum_igg_liverdisease_N_PMID36879659
+    meta = df.metadata.assign(batch = ['k', 'l'] * (len(df.metadata) // 2) + ['k'] * (len(df.metadata) % 2))
+    assert len(get_biodiversity(df, formula = '~ group + batch', metadata = meta, metrics = ['alpha'])[0]) == 12
 
 
 def test_get_time_series(sample_time_series_data):
@@ -8347,6 +8416,8 @@ def test_get_lectin_array():
     # A formula compares any cells of a linear model: '~ group' is the call by groups, a covariate or subject adjusts the effect, and a term of several df gives partial omega squared
     meta = pd.DataFrame({'group': pd.Categorical(['ctrl'] * 3 + ['case'] * 3, categories = ['ctrl', 'case']), 'batch': pd.Categorical(['x', 'y', 'x', 'y', 'x', 'y'])}, index = df['sample_id'])
     assert get_lectin_array(df, metadata = meta, formula = '~ group').equals(results := get_lectin_array(df, group1 = group1, group2 = group2))
+    numbered = GlycoDataFrame(df.assign(sample_id = range(101, 107)), contrasts = {101 + i: 'ctrl' if i < 3 else 'case' for i in range(6)})
+    assert get_lectin_array(numbered, metadata = meta.set_axis(range(101, 107)), formula = '~ group').equals(results)
     adjusted = get_lectin_array(df, metadata = meta, formula = '~ group + batch')
     assert adjusted.attrs['test'] == "Cohen's d of group" and set(adjusted['motif']) == set(results['motif'])
     three = meta.assign(group = pd.Categorical(['a', 'a', 'b', 'b', 'c', 'c']))
@@ -9225,6 +9296,7 @@ def test_get_glycoshift_per_site_glycan_class():
     by_formula = get_glycoshift_per_site(df, formula = '~ group', contrast = ('group', lv[list(df.group2)[0]], lv[list(df.group1)[0]]), random_state = 42)
     pd.testing.assert_frame_equal(by_formula, out)
     assert by_formula.attrs['test'].startswith('clustered GLM of group')
+    pd.testing.assert_frame_equal(get_glycoshift_per_site(df.set_index(df.columns[0]), formula = '~ group', metadata = df.metadata, contrast = ('group', lv[list(df.group2)[0]], lv[list(df.group1)[0]]), random_state = 42), out)
     with pytest.raises(ValueError, match = 'replaces group1'):
         get_glycoshift_per_site(df, group1 = list(df.group1), group2 = list(df.group2), formula = '~ group')
 
@@ -9686,6 +9758,9 @@ def test_get_differential_biosynthesis(abundance_data):
     meta = pd.DataFrame({'group': ['a'] * 8 + ['b'] * 8, 'secretor': cov}, index = samples)
     by_formula = get_differential_biosynthesis(odf, analysis = 'steps', formula = '~ group + secretor', metadata = meta)
     assert np.allclose(by_formula.loc[adjusted.index, 'p-val'], adjusted['p-val'], rtol = 1e-10) and by_formula.attrs['test'] == 'moderated t-test of group: b vs a'
+    # glycans may sit in the index
+    pd.testing.assert_frame_equal(get_differential_biosynthesis(odf.set_index('glycan'), analysis = 'steps', formula = '~ group + secretor', metadata = meta), by_formula)
+    pd.testing.assert_frame_equal(get_differential_biosynthesis(odf.set_index('glycan'), group1 = samples[:8], group2 = samples[8:], analysis = 'steps'), plain)
     # pairs as subjects equal the paired call
     meta['subject'] = [f'p{i}' for i in range(8)] * 2
     paired_call = get_differential_biosynthesis(odf, group1 = samples[:8], group2 = samples[8:], analysis = 'steps', paired = True)
@@ -10356,6 +10431,27 @@ def test_get_biosynthetic_coherence_prebuilt_network_and_column_index(tmp_path):
   df.to_csv(tmp_path / "coherence.csv", index = False)
   from_path, _ = get_biosynthetic_coherence(str(tmp_path / "coherence.csv"), group1 = g1, group2 = g2, network = net)
   pd.testing.assert_frame_equal(from_path, get_biosynthetic_coherence(pd.read_csv(tmp_path / "coherence.csv"), group1 = g1, group2 = g2, network = net)[0])  # pandas' CSV float parser is not round-trip exact, which can flip permutation ties
+
+
+def test_get_biosynthetic_coherence_formula():
+  df = glycomics_data_loader.human_skin_O_PMC5871710_BCC
+  names = (df.group1.name, df.group2.name)
+  old, old_glycans = get_biosynthetic_coherence(df, n_permutations = 50)
+  new, new_glycans = get_biosynthetic_coherence(df, formula = '~ subject + group', contrast = ('group', names[1], names[0]), n_permutations = 50)
+  pd.testing.assert_frame_equal(new, old)
+  pd.testing.assert_frame_equal(new_glycans, old_glycans)
+  meta = df.metadata.assign(batch = ['k', 'l', 'l', 'k'] * 10)
+  res, per_glycan = get_biosynthetic_coherence(df, formula = '~ group + batch', contrast = ('group', names[1], names[0]), metadata = meta, n_permutations = 50)
+  assert set(res.columns) == _EXPECTED_COLS and res[['p_val', 'shared_model_p_val', 'shared_model_p_val_permutation', 'null_sd']].notna().all(axis = None)
+  assert (res.iloc[0].group1_name, res.iloc[0].group2_name) == names and np.isclose(res.iloc[0].group1_mean, np.mean(res.iloc[0].group1_scores))
+  assert set(per_glycan.index) == set(old_glycans.index) and per_glycan.top_changed_precursor.notna().all()
+  # an interaction sets the two diagonals of the cells against each other
+  res = get_biosynthetic_coherence(df, formula = '~ group * batch', contrast = 'group:batch', metadata = meta, n_permutations = 0)[0].iloc[0]
+  assert len(res.group1_scores) == len(res.group2_scores) == 20 and res.group1_name.count(',') == 1 and np.isfinite(res.p_val)
+  with pytest.raises(ValueError, match = 'compares conditions'):
+    get_biosynthetic_coherence(df, formula = '~ age + group', contrast = 'age', metadata = meta.assign(age = range(40)))
+  with pytest.raises(ValueError, match = 'replaces group1'):
+    get_biosynthetic_coherence(df, list(df.group1), list(df.group2), formula = '~ group')
 
 
 @patch('glycowork.motif.draw.is_jupyter', return_value = True)
@@ -13449,7 +13545,7 @@ def test_design_matrix_and_hypothesis():
         assert (_hypothesis(d, contrast)[1] @ beta)[0] == pytest.approx(ref, rel = 1e-10)
     assert _hypothesis(d, [('b', 'KO', 'WT'), 'r - p'])[1].shape == (2, 7) and _hypothesis(d, 'a:b')[1].shape == (2, 7)
     for bad, msg in [('p', 'sum to 1'), ('p - p', 'zero'), ('zz - p', 'not a level'), ('p:p - q', 'each variable once'), ('2 * p', 'sum to 2'), ('p * q - r', 'nonzero numbers'),
-                     (['a', 'r - p'], 'on its own'), (('a', 'r'), 'variable, level, reference'), (np.ones((1, 3)), 'one column per design column'), (['r - p', 'p - r'], 'linearly independent')]:
+                     (['a', 'r - p'], 'on its own'), (('a', 'r'), 'variable, level, reference'), (('a', 'zz', 'p'), 'not a level'), (('a', 'p', 'p'), 'is zero'), (np.ones((1, 3)), 'one column per design column'), (['r - p', 'p - r'], 'linearly independent')]:
         with pytest.raises(ValueError, match = msg):
             _hypothesis(d, bad)
     # R's coding: a factor is coded by indicators where the term without it is absent

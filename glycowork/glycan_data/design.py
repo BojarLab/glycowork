@@ -203,7 +203,11 @@ def _hypothesis(design: dict, # from _design_matrix
         if isinstance(contrast, tuple):
             if len(contrast) != 3 or contrast[0] not in levels:
                 raise ValueError(f"A comparison is (variable, level, reference) with a categorical variable of the formula ({list(levels)}).")
-            expr, label = f"`{contrast[0]}`[{contrast[1]}] - `{contrast[0]}`[{contrast[2]}]", f"{contrast[0]}: {contrast[1]} vs {contrast[2]}"
+            v, a, b = contrast[0], str(contrast[1]), str(contrast[2])
+            if unknown := [x for x in (a, b) if x not in levels[v]]:
+                raise ValueError(f"'{unknown[0]}' is not a level of {v} ({levels[v]}).")
+            expr = label = f"{v}: {a} vs {b}"
+            form = {((v, b),): -1.0, ((v, a),): float(a != b)}
         else:
             expr = label = contrast
         tokens, pos = re.findall(r"`[^`]*`(?:\[[^\]]*\])?|[\w.]+(?:\[[^\]]*\])?|\S", expr), [0]
@@ -264,9 +268,10 @@ def _hypothesis(design: dict, # from _design_matrix
                     return form
                 sign = take()
 
-        form = terms()
-        if peek() is not None:
-            raise ValueError(f"'{expr}': unexpected '{peek()}'.")
+        if not isinstance(contrast, tuple):
+            form = terms()
+            if peek() is not None:
+                raise ValueError(f"'{expr}': unexpected '{peek()}'.")
         cells = [c for c in form if c is not None]
         if form.get(None, 0.0) != 0 or not cells:
             raise ValueError(f"'{expr}': a contrast compares cells and holds no constant term.")

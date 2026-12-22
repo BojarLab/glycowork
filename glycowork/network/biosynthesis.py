@@ -1289,7 +1289,8 @@ def get_differential_biosynthesis(df: pd.DataFrame | str | Path, # Glycan abunda
     if isinstance(df, (str, Path)):
         from glycowork.glycan_data.data_entry import read_abundances
         df = read_abundances(df)
-    from glycowork.motif.analysis import _formula_setup, _group_design
+    from glycowork.motif.analysis import _formula_setup, _glycans_to_column, _group_design
+    df = df if longitudinal else _glycans_to_column(df)
     if formula is not None:
         if group1 or group2 or paired or covariates is not None or longitudinal:
             raise ValueError("formula describes the samples by their metadata, so it replaces group1, group2, paired, covariates, and longitudinal; leave those out.")
@@ -1674,21 +1675,38 @@ def get_biosynthetic_coherence(
         network: nx.DiGraph | None = None,  # Pre-built network; built from df if not provided
         paired: bool | None = None,  # Whether samples are paired; default: from the frame
         n_permutations: int = 20000,  # Label permutations for the exact shared-model null; 0 to skip
-        random_state: int = 42  # Seed for permutation reproducibility
-) -> tuple[pd.DataFrame, pd.DataFrame]:  # (Group-level results under both models, per-glycan coherence and its group difference)
+        random_state: int = 42,  # Seed for permutation reproducibility
+        formula: str | None = None,  # an R-style model of the samples' metadata, instead of group1, group2, and paired (e.g., '~ group + batch', or '~ genotype * treatment'): every sample that metadata describes is fit, and each condition of the compared variables follows a network of its own
+        contrast: tuple | str | None = None,  # with formula, the one comparison tested, as in get_differential_expression: (variable, level, reference level), an expression over cells, or a term of one degree of freedom; default: the first term, if a factor of two levels
+        metadata: pd.DataFrame | None = None  # with formula, the per-sample variables, indexed by sample name; default: the frame's metadata
+) -> tuple[pd.DataFrame, pd.DataFrame]:  # (Group-level results under both models, per-glycan coherence and its group difference); with formula, group1 is the reference side of the comparison, and the differences are the model's estimates
     "Quantify how strongly each condition's glycome follows its own biosynthetic network, and which glycans decouple from it"
     from scipy.stats import ttest_ind, ttest_rel
-    from glycowork.glycan_data.stats import cohen_d, get_alphaN, correct_multiple_testing, _moderated_test, dag_neighbors  # imported here, as scipy.special behind it takes 0.8 s that building and pruning networks never need
+    from glycowork.glycan_data.stats import cohen_d, get_alphaN, correct_multiple_testing, _moderated_test, dag_neighbors, _linear_fit, permanova_design  # imported here, as scipy.special behind it takes 0.8 s that building and pruning networks never need
     # read before anything looks at the frame, since a shipped dataset name brings its contrasts and pairing, as in every other analysis function
     if isinstance(df, (str, Path)):
         from glycowork.glycan_data.data_entry import read_abundances
         df = read_abundances(df)
-    names = ('group1', 'group2')
-    if group1 is None and isinstance(df, GlycoDataFrame) and df._contrasts:
+    from glycowork.motif.analysis import _formula_setup, _glycans_to_column, _group_design, _cells_alone, _model_tests
+    names, alone = ('group1', 'group2'), True
+    if formula is not None:
+        if group1 or group2 or paired:
+            raise ValueError("formula describes the samples by their metadata, so it replaces group1, group2, and paired; leave those out.")
+        design, hypothesis, layout, contrast, cols, group1, group2, paired = _formula_setup(_glycans_to_column(df), metadata, formula, contrast, True)
+        if layout['C'] is None:
+            raise ValueError(f"get_biosynthetic_coherence compares conditions, so contrast a factor, or cells, of '{formula}', not {hypothesis[2]}.")
+        code, C, alone = layout['code'], layout['C'][0], _cells_alone(design, hypothesis, layout, paired)
+        names = tuple(', '.join(' '.join(cell) for cell, c in zip(layout['cells'], C) if side * c > 1e-9) for side in (-1, 1))
+        if not alone:
+            group1, group2 = [[s for s, k in zip(cols, code) if side * C[k] > 1e-9] for side in (-1, 1)]
+    elif group1 is None and isinstance(df, GlycoDataFrame) and df._contrasts:
         group1, group2 = list(df.group1), list(df.group2)
         names = (df.group1.name, df.group2.name)
     paired = df.paired if paired is None and isinstance(df, GlycoDataFrame) else bool(paired)
     paired = paired and len(group1) == len(group2)
+    if alone:
+        cols, code, C = list(group1) + list(group2), np.repeat([0, 1], [len(group1), len(group2)]), np.array([-1.0, 1.0])
+        design, hypothesis, _ = _group_design(cols, (code + 1).tolist(), ('group', '2', '1'), subjects = list(range(len(group1))) * 2 if paired else None)
     if not isinstance(df.index[0], str):
         df = df.set_index(df.columns[0])
     if network is None:
@@ -1697,7 +1715,6 @@ def get_biosynthetic_coherence(
     df = df.set_axis(canonicalize_iupac(df.index)).groupby(level = 0, sort = False).sum()
     glycans = [g for g in df.index if network.nodes.get(g, {}).get('virtual', 1) == 0]
     gidx = {g: i for i, g in enumerate(glycans)}
-    cols = list(group1) + list(group2)
     sub = df.loc[glycans, cols]
     col_sums = sub.sum(axis = 0)
     X_lin = ((sub / col_sums.where(col_sums > 0, 1)) * 100).values.astype(float)
@@ -1717,8 +1734,9 @@ def get_biosynthetic_coherence(
             else:
                 queue.extend(network.predecessors(node))
         preds_map[g] = preds
-    n, n1 = X.shape[1], len(group1)
-    idx_own = {t: [j for j in (range(n1) if t < n1 else range(n1, n)) if j != t] for t in range(n)}
+    n = X.shape[1]
+    cells = {k: np.flatnonzero(code == k).tolist() for k in np.flatnonzero(np.abs(C) > 1e-9)}  # the conditions compared
+    idx_own = {t: [j for j in range(n) if code[j] == code[t] and j != t] for t in range(n)}
     idx_shared = {t: [j for j in range(n) if j != t] for t in range(n)}
     own, shared, weights, dropped = {}, {}, {}, Counter()
 
@@ -1764,59 +1782,58 @@ def get_biosynthetic_coherence(
                         axis = 0)  # zero when a group is too small to leave out a sample and still fit
     own_scores = np.divide(np.nansum(O.values * w, axis = 0), own_den, out = np.full(n, np.nan), where = own_den > 0)
     shared_scores = np.nansum(S.values * w, axis = 0) / np.nansum(~np.isnan(S.values) * w, axis = 0)
-    o1, o2, s1, s2 = own_scores[:n1], own_scores[n1:], shared_scores[:n1], shared_scores[n1:]
-    # own_scores is NaN wherever a group was too small to leave a sample out and still fit, so check that anything
-    # is left to compare instead of letting scipy discover it and hand back NaN with a SmallSampleWarning
-    enough = (np.isfinite(o1) & np.isfinite(o2)).sum() > 1 if paired else (np.isfinite(o1).sum() > 1 and np.isfinite(o2).sum() > 1)
-    stat_o, p_o = (ttest_rel(o2, o1, nan_policy = 'omit') if paired else ttest_ind(o2, o1, equal_var = False, nan_policy = 'omit')) if enough else (np.nan, np.nan)
-    _, p_s = ttest_rel(s2, s1) if paired else ttest_ind(s2, s1, equal_var = False)
-    effect, _ = cohen_d(o2, o1, paired = paired)
-    rng = np.random.default_rng(random_state)
-    obs, null, diffs = float(s2.mean() - s1.mean()), [], (s2 - s1) if paired else None
-    for _ in range(n_permutations):
-        if paired:
-            null.append(float(np.where(rng.random(len(diffs)) < 0.5, -diffs, diffs).mean()))
-        else:
-            perm = rng.permutation(shared_scores)
-            null.append(float(perm[n1:].mean() - perm[:n1].mean()))
-    p_perm = float((np.sum(np.abs(null) >= abs(obs)) + 1) / (n_permutations + 1)) if n_permutations else np.nan
-    rows, A, B = [], [], []
-    for g in S.index:
-        a, b = S.loc[g, group1].values.astype(float), S.loc[g, group2].values.astype(float)
-        if np.isnan(a).any() or np.isnan(b).any():
-            continue
-        # Below three samples a group the centered design is rank-deficient and the ridge floor, not the data, sets the coefficient
-        dc = _ridge(g, preds_map[g], list(range(n1, n)))[0][:-1] - _ridge(g, preds_map[g], list(range(n1)))[0][
-            :-1] if min(n1, n - n1) > 2 else None
+    at1, at2 = [np.isin(cols, g) for g in (group1, group2)]
+    o1, o2, s1, s2 = own_scores[at1], own_scores[at2], shared_scores[at1], shared_scores[at2]
+    if alone:
+        # own_scores is NaN wherever a group was too small to leave a sample out and still fit, so check that anything
+        # is left to compare instead of letting scipy discover it and hand back NaN with a SmallSampleWarning
+        enough = (np.isfinite(o1) & np.isfinite(o2)).sum() > 1 if paired else (np.isfinite(o1).sum() > 1 and np.isfinite(o2).sum() > 1)
+        stat_o, p_o = (ttest_rel(o2, o1, nan_policy = 'omit') if paired else ttest_ind(o2, o1, equal_var = False, nan_policy = 'omit')) if enough else (np.nan, np.nan)
+        _, p_s = ttest_rel(s2, s1) if paired else ttest_ind(s2, s1, equal_var = False)
+        effect, _ = cohen_d(o2, o1, paired = paired)
+        rng = np.random.default_rng(random_state)
+        diff_o, obs, null, diffs = float(o2.mean() - o1.mean()), float(s2.mean() - s1.mean()), [], (s2 - s1) if paired else None
+        for _ in range(n_permutations):
+            if paired:
+                null.append(float(np.where(rng.random(len(diffs)) < 0.5, -diffs, diffs).mean()))
+            else:
+                perm = rng.permutation(shared_scores)
+                null.append(float(perm[len(s1):].mean() - perm[:len(s1)].mean()))
+        p_perm = float((np.sum(np.abs(null) >= abs(obs)) + 1) / (n_permutations + 1)) if n_permutations else np.nan
+        null_sd = float(np.std(null)) if null else np.nan
+    else:
+        # each sample's coherence is one value, which the model of the formula fits like any other; the permutation test shuffles what the rest of the model leaves of it
+        fit = _model_tests(np.vstack([own_scores, shared_scores]), design, hypothesis, layout, spec = contrast)
+        (diff_o, obs), (stat_o, _), (p_o, p_s) = fit['est'][:, 0], fit['stat'], fit['p']
+        effect, null_sd = fit['est'][0, 0] / fit['sd'][0], float(np.sqrt(fit['var'] * fit['s2'])[1])
+        p_perm = permanova_design(np.abs(np.subtract.outer(shared_scores, shared_scores)), design, hypothesis, permutations = n_permutations, random_state = random_state)[1] if n_permutations else np.nan
+    side1, side2 = [np.array([1 / len(cells[k]) if side * C[k] > 1e-9 else 0.0 for k in code]) for side in (-1, 1)]  # each side of the comparison is the mean of its conditions' means
+    rows, kept = [], S.index[S.notna().all(axis = 1)]
+    for g in kept:
+        # Below three samples a condition the centered design is rank-deficient and the ridge floor, not the data, sets the coefficient
+        dc = sum(C[k] * _ridge(g, preds_map[g], idx)[0][:-1] for k, idx in cells.items()) if min(map(len, cells.values())) > 2 else None
         k = int(np.argmax(np.abs(dc))) if dc is not None else None
-        A.append(a)
-        B.append(b)
+        v = S.loc[g].to_numpy(dtype = float)
         rows.append({'glycan': g, 'top_changed_precursor': preds_map[g][k] if k is not None else None,
                      'precursor_coef_change': float(dc[k]) if k is not None else np.nan,
-                     'group1_r2': float(a.mean()), 'group2_r2': float(b.mean()),
-                     'difference': float(b.mean() - a.mean()), 'n_precursors': len(preds_map[g]),
+                     'group1_r2': float(v @ side1 / side1.sum()), 'group2_r2': float(v @ side2 / side2.sum()),
+                     'difference': np.nan, 'n_precursors': len(preds_map[g]),
                      'branches': g.count('['), 'n_Fuc': g.count('Fuc'), 'n_Sia': g.count('Neu5Ac') + g.count('Neu5Gc'),
                      'mean_abundance': float(X_lin[gidx[g]].mean()), 'variance_weight': weights[g]})
     per_glycan_df = pd.DataFrame(rows).set_index('glycan') if rows else pd.DataFrame(columns = ['glycan']).set_index('glycan')
     if len(per_glycan_df):
-        A, B = np.array(A), np.array(B)
-        if paired:
-            D = B - A
-            eff, dfree, scale, resid_var = D.mean(axis = 1), D.shape[1] - 1, 1 / D.shape[1], D.var(axis = 1, ddof = 1)
-        else:
-            na, nb = A.shape[1], B.shape[1]
-            eff, dfree, scale = B.mean(axis = 1) - A.mean(axis = 1), na + nb - 2, 1 / na + 1 / nb
-            resid_var = ((na - 1) * A.var(axis = 1, ddof = 1) + (nb - 1) * B.var(axis = 1, ddof = 1)) / dfree
+        fit = _linear_fit(S.loc[kept].to_numpy(dtype = float), design, hypothesis)
+        per_glycan_df['difference'] = eff = fit['est'][:, 0]
         # A handful of R2 values per group leaves each glycan's variance dominated by noise; neighbors in the biosynthetic graph share precursors and so make a local prior
-        per_glycan_df['p_val'] = np.maximum(_moderated_test(resid_var, dfree, est = eff, var = scale, neighbors = dag_neighbors(list(per_glycan_df.index), network))[0], np.finfo(float).tiny)
+        per_glycan_df['p_val'] = np.maximum(_moderated_test(fit['ssr'] / fit['dfr'], fit['dfr'], est = eff, var = fit['var'], neighbors = dag_neighbors(list(per_glycan_df.index), network))[0], np.finfo(float).tiny)
         per_glycan_df['corr_p_val'], per_glycan_df['rewired'] = correct_multiple_testing(per_glycan_df.p_val,
                                                                                          get_alphaN(len(cols)))
         per_glycan_df = per_glycan_df.sort_values('corr_p_val')
     return pd.DataFrame([{
-        'group1_mean': float(o1.mean()), 'group2_mean': float(o2.mean()), 'difference': float(o2.mean() - o1.mean()),
+        'group1_mean': float(o1.mean()) if alone else float(np.nansum(own_scores * side1) / (side1 * np.isfinite(own_scores)).sum()), 'group2_mean': float(o2.mean()) if alone else float(np.nansum(own_scores * side2) / (side2 * np.isfinite(own_scores)).sum()), 'difference': float(diff_o),
         't_statistic': float(stat_o), 'p_val': float(p_o), 'cohens_d': float(effect),
-        'shared_model_difference': obs, 'shared_model_p_val': float(p_s), 'shared_model_p_val_permutation': p_perm,
-        'null_sd': float(np.std(null)) if null else np.nan,
+        'shared_model_difference': float(obs), 'shared_model_p_val': float(p_s), 'shared_model_p_val_permutation': p_perm,
+        'null_sd': null_sd,
         'n_rewired_glycans': int(per_glycan_df.rewired.sum()) if len(per_glycan_df) else 0,
         'n_rewired_up': int((per_glycan_df.rewired & (per_glycan_df.difference > 0)).sum()) if len(
             per_glycan_df) else 0,

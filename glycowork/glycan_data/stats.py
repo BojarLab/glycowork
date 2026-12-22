@@ -1365,7 +1365,8 @@ def clr_transformation(df: pd.DataFrame, # dataframe with features as rows and s
 def anosim(df: pd.DataFrame, # square distance matrix
            group_labels_in: list[str], # list of group membership for each sample
            permutations: int = 999,  # number of permutations to perform in ANOSIM test
-           random_state: int | np.random.Generator | None = None  # optional random state for reproducibility
+           random_state: int | np.random.Generator | None = None,  # optional random state for reproducibility
+           pairs: list | None = None  # the pair of each sample, for paired samples, whose labels are then only swapped within pairs
            ) -> tuple[float, float]:  # (ANOSIM R statistic [-1 to 1], p-value)
     "Performs analysis of similarity (ANOSIM) statistical test"
     local_rng = np.random.default_rng(random_state) if random_state is not None else rng
@@ -1393,8 +1394,15 @@ def anosim(df: pd.DataFrame, # square distance matrix
     R = (mean_rank_between - mean_rank_within) / divisor
     # Permutation test
     permuted_Rs = np.zeros(permutations)
+    if pairs is not None:
+        partner, pair = np.arange(n), np.unique(np.asarray(pairs), return_inverse = True)[1]
+        for k in range(pair.max() + 1):
+            partner[pair == k] = np.flatnonzero(pair == k)[::-1]
     for i in range(permutations):
-        local_rng.shuffle(order)
+        if pairs is None:
+            local_rng.shuffle(order)
+        else:
+            order = np.where(local_rng.random(pair.max() + 1)[pair] < 0.5, partner, np.arange(n))
         permuted_codes = codes[order]
         permuted_within_group_indices = permuted_codes[tril[0]] == permuted_codes[tril[1]]
         perm_mean_rank_within = np.mean(ranks[permuted_within_group_indices])
@@ -1470,6 +1478,38 @@ def permanova_with_permutation(df: pd.DataFrame, # square distance matrix
     ss_between = D2.sum() / (2 * n) - ss_within
     fs = (ss_between / max(len(ug) - 1, 1e-10)) / (ss_within / max(n - len(ug), 1e-10))
     return fs[0], (np.sum(fs[1:] >= fs[0]) + 1) / len(P)
+
+
+def permanova_design(dist: np.ndarray | pd.DataFrame, # square distance matrix, in the order of the design's samples
+                     design: dict, # from _design_matrix
+                     hypothesis: tuple, # (cols, L, label) from _hypothesis
+                     permutations: int = 999, # number of permutations
+                     random_state: int | np.random.Generator | None = None # optional random state for reproducibility
+                     ) -> tuple[float, float]: # (pseudo-F, p-value); NaN where the design leaves no residual df
+    "PERMANOVA of a linear hypothesis of a design (McArdle and Anderson 2001), which for groups alone is permanova_with_permutation: what the hypothesis explains of the squared distances over what the whole design leaves, against permutations of the residuals of the design without the hypothesis (Freedman and Lane 1983), so that covariates, pairs, and other factors are held fixed"
+    def basis(A):
+        u, s, _ = np.linalg.svd(A, full_matrices = False)
+        return u[:, s > 1e-10 * max(s.max(initial = 0), 1e-300)]
+
+    D2, X, Xc, L = np.square(np.asarray(dist, dtype = float)), design['X'], design['X'][:, list(hypothesis[0])], np.atleast_2d(hypothesis[1])
+    n, (s, vt) = len(D2), np.linalg.svd(L)[1:]
+    Q0 = basis(Xc @ vt[int((s > 1e-10).sum()):].T)  # the model under the hypothesis
+    Qh, Qx = basis(Xc - Q0 @ (Q0.T @ Xc)), basis(X)
+    dfr = n - Qx.shape[1]
+    if dfr < 1:
+        return np.nan, np.nan
+    G = -0.5 * (D2 - D2.mean(axis = 0) - D2.mean(axis = 1)[:, None] + D2.mean())
+    R = np.eye(n) - Qx @ Qx.T + Qh @ Qh.T
+    G, gen = R @ G @ R, np.random.default_rng(random_state)
+    fs, size = [], max(1, 2 ** 22 // (n * Qx.shape[1]))
+    for i in range(0, permutations + 1, size):
+        P = gen.permuted(np.tile(np.arange(n), (min(size, permutations + 1 - i), 1)), axis = 1)
+        if not i:
+            P[0] = np.arange(n)  # the observed order
+        ssh, ssm = [(np.matmul(G, Q[P]) * Q[P]).sum(axis = (1, 2)) for Q in (Qh, Qx)]
+        fs.append((ssh / Qh.shape[1]) / np.maximum((np.trace(G) - ssm) / dfr, 1e-300))
+    fs = np.concatenate(fs)
+    return float(fs[0]), float((fs >= fs[0] * (1 - 1e-10)).sum() / len(fs))
 
 
 def alr_transformation(df: pd.DataFrame, # dataframe with features as rows and samples as columns
