@@ -201,9 +201,9 @@ PDB_TO_IUPAC = {'NDG': 'GlcNAc(a', 'NAG': 'GlcNAc(b', 'MAN': 'Man(a', 'BMA': 'Ma
                 "GTR": "GalA(b", "3MG": "Glc3Me(b", "ZB1": "Glc3Me(a", "NGS": "GlcNAc6S(b", "ANA": "Neu2Me4Ac5Ac(a", "M6D": "Man6P(b", "G6S": "Gal6S(b", "GL0": "Gul(b", "ZEL": "D-Alt1Me(b", "EGA": "Gal1Et(b",
                 "ARA": "Ara(a", "2FG": "Gal2F(b", "MN0": "Neu2Me5Gc(a", "PZU": "Par(a", "A1Q": "LDManHepOMe(a", "GQ1": "Glc4S(a", "G4S": "Gal4S(b", "6S2": "GlcNAc1Me6S(b", "6C2": "GlcNAcA1Me(b",
                 "X6X": "GalN(a", "TVD": "GlcNAc1NAc(b", "MJJ": "Neu2Me5Ac9Ac(a", "K5B": "4,7-Anhydro-Kdof(b", "GAL3SO3": "Gal3S(b", "GAL3SO36SO3": "Gal3S6S(b", "GAL4SO36SO3": "Gal4S6S(b", "GAL4SO3": "Gal4S(b",
-                "A2G6SO3": "GalNAc6S(a", "GLC6SO3": "Glc6S(a", "0KN": "Kdn(a", "0eB": "Alt(a", "0bA": "Sor(a", "0JA": "Tag(a", "0NB": "D-All(a", 'FUC2MEX': 'Fuc2Me(a', 'FUC3MEX': 'Fuc3Me(a', 'FUC4MEX': 'Fuc4Me(a',
+                "A2G6SO3": "GalNAc6S(a", "GLC6SO3": "Glc6S(a", "0KN": "Kdn(a", "0eB": "Alt(b", "0bA": "Sor(a", "0JA": "Tag(a", "0NB": "D-All(b", 'FUC2MEX': 'Fuc2Me(a', 'FUC3MEX': 'Fuc3Me(a', 'FUC4MEX': 'Fuc4Me(a',
                 'RAM2MEX': 'Rha2Me(a', 'RAM3MEX': 'Rha3Me(a', 'FUC2MEX3MEX': 'Fuc2Me3Me(a', 'FUC2MEX4MEX': 'Fuc2Me4Me(a', 'FUC3MEX4MEX': 'Fuc3Me4Me(a', '0WA': 'ManNAc(a', '0RU': 'Ribf(a',
-                '0QB': 'Qui(a', '0PD': 'Psif(a', '0DA': 'Lyx(a', '0kB': 'L-Gul(a', '0tA': 'L-Tal(a', 'NBG': 'GlcNAc(b', 'KDO': 'Kdo(a', '0KO': 'Kdo(a', '4aA': 'Ara(a', "UYS6SO36SO3": "GlcNS6S(a", "IDR2SO32SO3": "IdoA2S(a",
+                '0QB': 'Qui(b', '0PD': 'Psif(a', '0DA': 'Lyx(a', '0kB': 'L-Gul(b', '0tA': 'L-Tal(a', 'NBG': 'GlcNAc(b', 'KDO': 'Kdo(a', '0KO': 'Kdo(a', '4aA': 'Ara(a', "UYS6SO36SO3": "GlcNS6S(a", "IDR2SO32SO3": "IdoA2S(a",
                 "BGC6SO3": "Glc6S(b", "NGA3SO3": "GalNAc3S(b", "NGA6SO3": "GalNAc6S(b", "NGA4SO36SO3": "GalNAc4S6S(b", "GAL3SO34SO3": "Gal3S4S(b",
                 "ZaD": "Araf(a", "5AU": "D-Araf(b", "3BC": "2-4-diacetimido-2-4-6-trideoxyhexose(a", "0eA": "Alt(a", "0NA": "D-All(a", "0CD": "Fruf(a", "0OB": "GalA(b", "0uB": "IdoA(b",
                 "0kA": "L-Gul(a", "0tB": "L-Tal(b", "0SB": "Neu5Ac(b", "8SB": "Neu5Ac(b", "0PU": "Psif(b", "0QA": "Qui(a", "0RD": "Ribf(a", "0bB": "Sor(b", "0JB": "Tag(b"}
