@@ -29,6 +29,9 @@
 - `map_to_basic`, `glycan_to_composition` and `composition_to_mass` know the 6-deoxy-HexNAc class `dHexNAc` (`QuiNAc`, `FucNAc`, `RhaNAc`, `6dTalNAc`, `6dAltNAc`, `FucfNAc`), so their glycans no longer get an empty composition; `get_possible_monosaccharides` and `de_wildcard_glycoletter` take it as a wildcard (dcc94e8)
 
 #### annotate
+##### Changed 🔄
+- `annotate_dataset(feature_set = ['graph'])` computes the graph features once per glycan topology and is over twice as fast on 2,000 glycans, with identical results ()
+
 ##### Fixed 🐛
 - `annotate_dataset` counts furanoses and ketoses (`Araf`, `Fru`) in the class columns (`Pen`, `Hex`) of datasets mixing structures and compositions (c4e0d93)
 

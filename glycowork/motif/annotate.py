@@ -11,7 +11,7 @@ from weakref import WeakKeyDictionary
 
 from glycowork.glycan_data import loader
 from glycowork.glycan_data.loader import lib, linkages, motif_list, unwrap, Sia, resolve_motif_name, nx
-from glycowork.motif.graph import subgraph_isomorphism, generate_graph_features, graph_to_string, compare_glycans, graph_to_string_int, expand_termini_list, build_wildcard_cache, _sl, _has_o, categorical_node_match_wildcard, PTM_REGEX, LINKAGE_LABEL, GlycanGraph, _glycan_graph, _as_graph, _slim, _topologies, _ANY_ORDER
+from glycowork.motif.graph import subgraph_isomorphism, graph_to_string, compare_glycans, graph_to_string_int, expand_termini_list, build_wildcard_cache, _sl, _has_o, categorical_node_match_wildcard, PTM_REGEX, LINKAGE_LABEL, GlycanGraph, _glycan_graph, _as_graph, _glycan_features, _slim, _topologies, _ANY_ORDER
 from glycowork.motif.processing import get_possible_monosaccharides, IUPAC_to_SMILES, get_lib, rescue_glycans, is_composition, canonicalize_composition, split_glycoform_id, GLYCOFORM_ID
 from glycowork.motif.regex import get_match, compile_pattern, compile_component
 
@@ -408,7 +408,7 @@ def annotate_dataset(
         shopping_cart.append(pd.DataFrame(np.array(rows, dtype = float if any(gg is None for gg in ggraphs) else int), columns = pd.Index(names, name = 'motif_name'), index = glycans))
     if 'graph' in feature_set:
         # Calculates graph features of each glycan
-        shopping_cart.append(pd.concat(list(map(generate_graph_features, glycans)), axis = 0))
+        shopping_cart.append(pd.DataFrame(list(map(_glycan_features, glycans)), index = glycans))
     if 'exhaustive' in feature_set:
         # Counts disaccharides and monosaccharides in each glycan
         temp = get_k_saccharides(glycans, size = 2, up_to = True)
