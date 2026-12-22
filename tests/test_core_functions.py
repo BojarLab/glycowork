@@ -2798,6 +2798,8 @@ def test_wurcs_d_fucose_derivatives():
     assert wurcs_to_iupac("WURCS=2.0/1,1,0/[a2112m-1x_1-?_2*NCC/3=O]/1/") == "D-FucNAc"
     for glycan in ["Xyl(b1-4)Rha(a1-2)D-Fuc4Ac", "Pse5Ac7Fo(a2-3)D-FucNAc4Ac(b1-4)Xyl"]:  # df_glycan glycans
         assert wurcs_to_iupac(glycan_to_wurcs(glycan)) == glycan
+    assert glytoucan_to_glycan("G65356JB") == "Xyl(b1-4)Rha(a1-2)D-Fuc4Ac"  # glytoucan_ids.json.xz uses the same names
+    assert glytoucan_to_glycan("G23648JT") == "Pse5Ac7Fo(?2-?)D-FucNAc4Ac(?1-?)Xyl"
 
 
 def test_wurcs_ethyl():
