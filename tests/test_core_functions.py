@@ -2791,6 +2791,15 @@ def test_wurcs_1_5_anhydro_glcnac_ol_round_trip():
     assert wurcs_to_iupac("WURCS=2.0/1,1,0/[h2122h_2*NCC/3=O]/1/") == "GlcNAc-ol"  # the plain alditol, without the bridge, stays as it is
 
 
+def test_wurcs_d_fucose_derivatives():
+    # a2112m is 6-deoxy-D-galactose, which glycowork calls D-Fuc, also when it is acetylated or its ring size is unknown
+    assert wurcs_to_iupac("WURCS=2.0/1,1,0/[a2112m-1x_1-5_4*OCC/3=O]/1/") == "D-Fuc4Ac"
+    assert wurcs_to_iupac("WURCS=2.0/1,1,0/[a2112m-1x_1-5_2*NCC/3=O_4*OCC/3=O]/1/") == "D-FucNAc4Ac"
+    assert wurcs_to_iupac("WURCS=2.0/1,1,0/[a2112m-1x_1-?_2*NCC/3=O]/1/") == "D-FucNAc"
+    for glycan in ["Xyl(b1-4)Rha(a1-2)D-Fuc4Ac", "Pse5Ac7Fo(a2-3)D-FucNAc4Ac(b1-4)Xyl"]:  # df_glycan glycans
+        assert wurcs_to_iupac(glycan_to_wurcs(glycan)) == glycan
+
+
 def test_wurcs_ethyl():
     # an ethyl group is *OCC, its oxygen bearing the first of two chained carbons; glycan_to_wurcs wrote *OC/2C, an oxygen bearing two carbons, which GlyCosmos reads as two methyls (Gal3DiMe)
     assert glycan_to_wurcs('Gal3Et(b1-4)Glc') == 'WURCS=2.0/2,2,1/[a2122h-1x_1-5][a2112h-1b_1-5_3*OCC]/1-2/a4-b1'

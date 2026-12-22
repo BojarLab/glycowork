@@ -15,6 +15,7 @@
 - `max_specify_glycan` keeps `dHexNAc` instead of turning it into `FucNAc` in animals (f806ac8)
 - `glycan_to_smiles` builds alditols linked from their last carbon (`Rib5P-ol(5-1)Rib5P-ol`) (2d50c6b)
 - `wurcs_to_iupac` refuses cyclodextrins instead of writing them as linear chains ()
+- `wurcs_to_iupac` names acetylated D-fucoses and D-FucNAc of unknown ring size `D-Fuc4Ac`, `D-FucNAc4Ac`, and `D-FucNAc` (were `6dGal4Ac`, `6dGalNAc4Ac`, and `6dGalNAc`) ()
 
 ##### Deprecated ⚠️
 
