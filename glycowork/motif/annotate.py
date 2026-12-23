@@ -1,7 +1,11 @@
 from __future__ import annotations
 import ast
+import os
+import sys
 import warnings
 from pathlib import Path
+from threading import Lock
+from types import ModuleType
 import pandas as pd
 import numpy as np
 import re
@@ -22,6 +26,9 @@ _STRUCTURAL_ALDITOL = re.compile(r'(?:Thre|Ery|Rib|Gro|Ara)[A-Za-z0-9]*-ol$')
 _REGEX_LOOKAROUND = re.compile(r'\(\?<?[=!][^()]*\)')
 # Residue profile of each topology graph, keyed on the lru-cached feasible graphs so that a dataset with many floating glycans profiles each database glycan once
 _RESIDUE_CACHE = WeakKeyDictionary()
+# Glycans that a worker process of annotate_dataset(n_jobs = ...) annotates at a time; datasets up to this size are not split
+_CHUNK_SIZE = 100
+_MAIN_LOCK = Lock()  # held while __main__ is replaced, as a second thread would otherwise take the replacement for the original
 
 
 def _motif_sequence(
@@ -331,6 +338,38 @@ def get_size_branching_features(
                       pd.DataFrame(branch_arr, index = glycans, columns = [f"Branch_{label}" for label in branch_labels])], axis = 1)
 
 
+def _annotate_chunk(
+        glycans: list[str], # Some of the glycans of the dataset
+        **kwargs # Arguments of annotate_dataset
+) -> pd.DataFrame: # Their annotation
+    "annotate_dataset for one worker process; malformed glycans raise here, as the calling process rescues the whole dataset at once"
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')  # unknown glycoletters in a glyco-regex, which the calling process has already warned about
+        return annotate_dataset.__wrapped__(glycans, **kwargs)
+
+
+def _annotate_parallel(
+        glycans: list[str], # Unique glycans
+        n_jobs: int, # Number of worker processes
+        **kwargs # Arguments of annotate_dataset, with only the feature sets known and custom, which treat each glycan on its own
+) -> pd.DataFrame: # Same DataFrame as from annotate_dataset
+    "Counts the known and custom motifs of a dataset in several processes"
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+    chunks = [glycans[i:i + _CHUNK_SIZE] for i in range(0, len(glycans), _CHUNK_SIZE)]
+    with ProcessPoolExecutor(min(n_jobs, len(chunks), 61), mp_context = get_context('spawn')) as pool:  # Windows allows at most 61 workers
+        # A spawned worker first re-runs the script it was started from, with all of its imports and data (1.3 GB per worker if that is glycowork.ml and df_glycan, instead of 0.1 GB);
+        # annotation needs none of it, so the workers, which all start while map submits the chunks, are shown an empty script
+        with _MAIN_LOCK:
+            main = sys.modules['__main__']
+            sys.modules['__main__'] = ModuleType('__main__')
+            try:
+                parts = pool.map(partial(_annotate_chunk, **kwargs), chunks)
+            finally:
+                sys.modules['__main__'] = main
+        return pd.concat(parts)
+
+
 @rescue_glycans
 def annotate_dataset(
         glycans: str | list[str],  # Glycan(s) in IUPAC-condensed nomenclature
@@ -338,7 +377,8 @@ def annotate_dataset(
         feature_set: str | list[str] = ['known'], # Feature types to analyze: known, graph, exhaustive, terminal(1-3), custom, chemical, size_branch
         termini_list: list = [], # Monosaccharide positions: 'terminal', 'internal', or 'flexible'
         condense: bool = False, # Remove columns with only zeros
-        custom_motifs: str | list[str] = [] # Custom motifs (sequences, r-prefixed glyco-regexes, or motif_list names) when using 'custom' feature set; columns keep these labels
+        custom_motifs: str | list[str] = [], # Custom motifs (sequences, r-prefixed glyco-regexes, or motif_list names) when using 'custom' feature set; columns keep these labels
+        n_jobs: int = 1 # Number of processes that count known and custom motifs, -1 for one per CPU core; worthwhile from a few thousand glycans
 ) -> pd.DataFrame: # DataFrame mapping glycans to motif counts and other features
     "Comprehensive glycan annotation combining multiple feature types: structural motifs, graph properties, terminal sequences"
     glycans = [glycans] if isinstance(glycans, str) else glycans
@@ -359,6 +399,9 @@ def annotate_dataset(
     if invalid_features := set(feature_set) - valid_features:
         raise ValueError(
             f"Unrecognized feature(s) {', '.join(sorted(invalid_features))}; choose from {', '.join(sorted(valid_features))}.")
+    if n_jobs != -1 and n_jobs < 1:
+        raise ValueError(f"n_jobs has to be a positive number of processes or -1 for one per CPU core, got {n_jobs}.")
+    n_jobs = os.cpu_count() or 1 if n_jobs == -1 else n_jobs
     if motifs is None:
         motifs = motif_list
     # Checks whether termini information is provided
@@ -376,6 +419,10 @@ def annotate_dataset(
     if names:
         # r-prefixed rows are glyco-regular expressions, pre-compiled into chunk lists that the counting step tells apart from motif graphs
         gmotifs = [compile_pattern(mo[1:]) if mo.startswith('r') else _glycan_graph(mo, termini = 'provided', termini_list = t) for mo, t in zip(seqs, specs)]
+    if names and n_jobs > 1 and len(unique) > _CHUNK_SIZE:
+        shopping_cart.append(_annotate_parallel(unique, n_jobs, motifs = motifs, feature_set = [f for f in ('known', 'custom') if f in feature_set],
+                                                termini_list = termini_list, custom_motifs = custom_motifs).set_axis(glycans))
+    elif names:
         if '{' in ''.join(glycans):
             feasibles = set(loader.df_species[loader.df_species.Class == "Mammalia"].glycan.values.tolist())
             partial_annotate_topology_uncertainty = partial(annotate_glycan_topology_uncertainty, feasibles = feasibles, motifs = names, termini_list = specs, gmotifs = gmotifs)
