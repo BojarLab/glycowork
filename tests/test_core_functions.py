@@ -65,7 +65,7 @@ from glycowork.glycan_data.stats import (
     correct_multiple_testing, bh_adjust, partial_corr, estimate_technical_variance, MissForest, impute_and_normalize,
     impute_biosynthetic,
     variance_based_filtering, get_glycoform_diff, get_glm, process_glm_results,
-    replace_outliers_winsorization, perform_tests_monte_carlo, hsic, pvca, cosinor_fit, spearman_exact_pvals, _studentized_range_sf, detection_test
+    replace_outliers_winsorization, perform_tests_monte_carlo, hsic, pvca, cosinor_fit, spearman_exact_pvals, _studentized_range_sf, detection_test, _moderated_test, JTKTest
 )
 from glycowork.glycan_data.design import _parse_formula, _design_matrix, _hypothesis
 from glycowork.motif.graph import (
@@ -4755,6 +4755,8 @@ def test_generate_graph_features_shares_topologies():
     # editing a result leaves the cache alone
     _glycan_features(glycans[0])['N'] = -1
     assert generate_graph_features(glycans[0]).N.tolist() == [7]
+    with pytest.raises(TypeError):
+        _topology_features((0,), ())['N'] = -1
     # edge weights of a graph from outside still count
     weighted = glycan_to_nxGraph(glycans[0]).copy()
     nx.set_edge_attributes(weighted, 2, 'weight')
@@ -8201,7 +8203,7 @@ def test_get_time_series(sample_time_series_data):
     steep = df.copy()
     steep.loc[1, samples[::3]] *= 2 ** (meta['time'].to_numpy()[::3] / 6)
     res = get_time_series(steep, impute = False, metadata = meta, formula = '~ time * group')
-    assert res.attrs['test'] == 'OLS test of time:group' and res.iloc[0]['Glycan'] == df['glycan'][1] and res.iloc[0]['Change'] < 0
+    assert res.attrs['test'] == 'moderated test of time:group' and res.iloc[0]['Glycan'] == df['glycan'][1] and res.iloc[0]['Change'] < 0
     assert res.iloc[0]['corr p-val'] < 0.05
     with pytest.raises(ValueError, match = 'replaces covariates'):
         get_time_series(df, formula = '~ time', covariates = meta['group'])
@@ -8411,16 +8413,15 @@ def test_get_lectin_array():
     group1 = ['sample1', 'sample2', 'sample3']
     group2 = ['sample4', 'sample5', 'sample6']
     results = get_lectin_array(df, group1, group2)
-    # each tier is a run of the sorted scores, and no other split into three runs has a smaller within-tier sum of squares
-    tiers = {'low significance': 0, 'moderately significant': 1, 'highly significant': 2}
-    ranked = results.sort_values('score')
-    v, t = ranked['score'].to_numpy(dtype = float), ranked['significance'].map(tiers).to_numpy()
-    assert (np.diff(t) >= 0).all()
-    ss = lambda part: ((part - part.mean()) ** 2).sum() if len(part) else 0.0
-    i, j = np.searchsorted(t, 1), np.searchsorted(t, 2)
-    assert all(ss(v[:i]) + ss(v[i:j]) + ss(v[j:]) <= ss(v[:a]) + ss(v[a:b]) + ss(v[b:]) + 1e-9 for a in range(1, len(v)) for b in range(a + 1, len(v)))
     assert isinstance(results, pd.DataFrame)
-    assert 'score' in results.columns
+    assert results['score'].notna().all() and results['significant'].all() and (results['corr p-val'] >= results['p-val']).all()
+    # Every motif is tested on its own lectins: only those of ConA rise here, and only the motifs of ConA alone are called
+    rng = np.random.default_rng(0)
+    one = pd.DataFrame(rng.normal(size = (12, 5)), columns = ['ConA', 'WGA', 'SNA', 'PNA', 'AAL'])
+    one.loc[6:, 'ConA'] += 8
+    one.insert(0, 'sample_id', [f'sample{i}' for i in range(12)])
+    called = get_lectin_array(one, group1 = list(range(6)), group2 = list(range(6, 12))).set_index('lectin(s)')['significant']
+    assert called['ConA'].all() and not called[[x for x in called.index if 'ConA' not in x]].any()
     results = get_lectin_array(df, [1, 2, 3], [4, 5, 6])
     assert results.equals(get_lectin_array(df, group1 = [0, 1, 2], group2 = [3, 4, 5]))
     # 0-based indices whose first entry is 1 are not shifted, which swapped the groups and sent -1 to the last sample
@@ -8450,7 +8451,7 @@ def test_get_lectin_array():
     numbered = GlycoDataFrame(df.assign(sample_id = range(101, 107)), contrasts = {101 + i: 'ctrl' if i < 3 else 'case' for i in range(6)})
     assert get_lectin_array(numbered, metadata = meta.set_axis(range(101, 107)), formula = '~ group').equals(results)
     adjusted = get_lectin_array(df, metadata = meta, formula = '~ group + batch')
-    assert adjusted.attrs['test'] == "Cohen's d of group" and set(adjusted['motif']) == set(results['motif'])
+    assert adjusted.attrs['test'] == 'moderated t-test of group' and set(adjusted['motif']) == set(results['motif'])
     three = meta.assign(group = pd.Categorical(['a', 'a', 'b', 'b', 'c', 'c']))
     assert (get_lectin_array(df, metadata = three, formula = '~ group')['change'] == 'different').all()
     with pytest.raises(ValueError, match = 'replaces group1'):
@@ -9118,7 +9119,11 @@ def test_get_jtk_basic(sample_jtk_df):
     assert 'Period_Length' in result.columns
     result = get_jtk(sample_jtk_df, timepoints=8, interval=3, periods=periods, transform="ALR")
     result = get_jtk(sample_jtk_df, timepoints=8, interval=3, periods=periods, transform="Nothing")
-    assert sum(result.significant) < 4
+    assert result.significant.any()
+    # The best of all phases and periods is corrected for their number, so noise is called no more often than any other test calls it
+    noise = pd.DataFrame(np.random.default_rng(0).normal(10, 1, (400, 24)), columns = [f's{i}' for i in range(24)])
+    test = JTKTest(8, periods, 3, 3)
+    assert np.mean([test.test(x)[0] < 0.05 for x in noise.to_numpy()]) < 0.07
     try:
         result = get_jtk(sample_jtk_df, timepoints=8, interval=3, periods=periods, transform="wrong")
         return False
@@ -9225,6 +9230,41 @@ def test_get_cosinor_glycoforms(glycoform_timecourse, capsys):
                       glycoproteomics = True, grouped_BH = True)  # unreplicated timepoints
     assert 'by_motif_family' in capsys.readouterr().out  # the composition DAG drove the grouping
     assert len(res) > 0 and res['P_value'].between(0, 1).all()
+
+
+def test_get_cosinor_calibration_and_formula():
+    rng, t = np.random.default_rng(1), np.repeat(np.arange(0, 48, 4.0), 3)
+    names = [f'Hex{h}HexNAc{n}' for h in range(3, 11) for n in range(2, 7)]
+    share, batch = [], []
+    for _ in range(20):  # every sample counts, so noise has p < 0.05 in 5% of features, also when whole timepoints share a batch effect
+        noise = rng.normal(0, 0.3, (40, 36))
+        for out, y in ((share, noise), (batch, noise + np.repeat(rng.normal(0, 0.4, (40, 12)), 3, axis = 1))):
+            df = pd.DataFrame(2.0 ** (5 + y), columns = [f's{i}' for i in range(36)])
+            df.insert(0, 'glycan', names)
+            res = get_cosinor(df, timepoints = t, random_state = 0)
+            out.append((res['P_value'] < 0.05).mean())
+    assert 0.02 < np.mean(share) < 0.08 and np.mean(batch) < 0.1
+    assert res.attrs['timepoint_correlation'][24] > 0.3
+    # A rhythm in one of two groups: '~ rhythm * diet' finds it, with the amplitude of each group, and leaves the shared rhythm alone
+    y, zt = rng.normal(0, 0.2, (40, 48)), np.tile(np.repeat(np.arange(0, 24, 4.0), 4), 2)
+    y[0, 24:] += 1.5 * np.cos(2 * np.pi * (zt[24:] - 8) / 24)
+    y[1] += 1.5 * np.cos(2 * np.pi * (zt - 8) / 24)
+    df = pd.DataFrame(2.0 ** (5 + y), columns = [f's{i}' for i in range(48)])
+    df.insert(0, 'glycan', names)
+    meta = pd.DataFrame({'diet': ['chow'] * 24 + ['fat'] * 24, 'zt': zt}, index = df.columns[1:])
+    res = get_cosinor(df, timepoints = 'zt', metadata = meta, formula = '~ rhythm * diet', random_state = 0).set_index('Molecule_Name')
+    assert res['significant'][names[0]] and not res['significant'][names[1]] and res.attrs['test'] == 'cosinor test of rhythm:diet'
+    assert res['Amplitude_fat'][names[0]] > 1.2 > 0.4 > res['Amplitude_chow'][names[0]] and abs(res['Acrophase_fat'][names[0]] - 8) < 1
+    both = get_cosinor(df, timepoints = 'zt', metadata = meta, formula = '~ rhythm + diet', random_state = 0).set_index('Molecule_Name')
+    assert both['significant'][names[1]] and 'Amplitude' in both.columns
+    with pytest.raises(ValueError, match = 'Name the rhythm'):
+        get_cosinor(df, timepoints = 'zt', metadata = meta, formula = '~ diet')
+    with pytest.raises(ValueError, match = 'no column'):
+        get_cosinor(df, timepoints = 'hour', metadata = meta)
+    with pytest.raises(ValueError, match = 'needs metadata'):
+        get_cosinor(df, timepoints = zt, formula = '~ rhythm * diet')
+    with pytest.raises(ValueError, match = 'fall on one phase'):
+        get_cosinor(df, timepoints = zt, periods = [4])
 
 
 def test_get_jtk_reads_paths(sample_jtk_df, tmp_path):
@@ -13476,24 +13516,20 @@ def test_get_time_series_motifs_transforms(sample_time_series_data):
 
 
 def test_get_time_series_covariates(sample_time_series_data):
-    from scipy.stats import t as t_dist
     df = sample_time_series_data
     cols = df.columns[1:].tolist()
     rng = np.random.default_rng(0)
     cov = pd.DataFrame({'sex': rng.choice(['F', 'M'], len(cols)), 'batch': rng.normal(size = len(cols))}, index = cols)
     res = get_time_series(df, impute = False, transform = "Nothing", covariates = cov).set_index('Glycan')
-    assert res.attrs['test'] == 'OLS trend given covariates'
-    # The trend given the covariates is the time coefficient of one least-squares fit of each feature on time and the covariates
+    assert res.attrs['test'] == 'moderated trend given covariates'
+    # The trend given the covariates is the time coefficient of one least-squares fit of each feature on time and the covariates, tested against moderated residual variances
     pre = impute_and_normalize(replace_outliers_winsorization(df.copy(), relative = True), [cols], impute = False).set_index('glycan')
     time = np.array([float(c.split('_')[1][1:]) for c in cols])
     design = np.column_stack([np.ones(len(cols)), time, (cov['sex'] == 'M').astype(float), cov['batch']])
-    for glycan in pre.index:
-        y = pre.loc[glycan, cols].to_numpy(dtype = float)
-        beta, ssr = np.linalg.lstsq(design, y, rcond = None)[:2]
-        dfr = len(cols) - design.shape[1]
-        se = np.sqrt(ssr[0] / dfr * np.linalg.inv(design.T @ design)[1, 1])
-        assert res.loc[glycan, 'Change'] == pytest.approx(beta[1])
-        assert res.loc[glycan, 'p-val'] == pytest.approx(2 * t_dist.sf(abs(beta[1] / se), dfr))
+    beta, ssr = np.linalg.lstsq(design, pre[cols].to_numpy(dtype = float).T, rcond = None)[:2]
+    dfr = len(cols) - design.shape[1]
+    assert res.loc[pre.index, 'Change'].to_numpy() == pytest.approx(beta[1])
+    assert res.loc[pre.index, 'p-val'].to_numpy() == pytest.approx(_moderated_test(ssr / dfr, dfr, est = beta[1], var = np.linalg.inv(design.T @ design)[1, 1])[0])
     # Without covariates nothing changes, and a bare number is read as the timepoint, not with its first digit dropped
     plain = get_time_series(df, impute = False, transform = "Nothing")
     bare = df.rename(columns = {c: c.replace('_h', '_') for c in cols})

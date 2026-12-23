@@ -3,6 +3,7 @@ import inspect
 from functools import wraps
 from pathlib import Path
 import pickle
+import re
 import warnings
 import pandas as pd
 import numpy as np
@@ -17,16 +18,16 @@ from glycowork.glycan_data.loader import strip_suffixes, download_model, GlycoDa
 from glycowork.glycan_data.design import _parse_formula, _design_matrix, _hypothesis, _layout, _encode
 from glycowork.glycan_data.stats import (LogisticModel, _logistic_fit, _roc_curve, _roc_auc, _pca, cohen_d, _ttest_pvalue, _studentized_range_sf, _studentized_range_isf, _welch_anova, _average_ranks, _spearman_pvals, mahalanobis_distance, mahalanobis_variance,
                                          impute_and_normalize, JTKTest,
-                                         impute_biosynthetic, get_alphaN, TST_grouped_benjamini_hochberg,
+                                         get_alphaN, TST_grouped_benjamini_hochberg,
                                          compare_inter_vs_intra_group, replace_outliers_winsorization, hotellings_t2,
                                          sequence_richness, shannon_diversity_index, simpson_diversity_index,
                                          get_equivalence_test, clr_transformation, anosim, permanova_with_permutation, permanova_design,
                                          alpha_biodiversity_stats, get_additive_logratio_transformation,
                                          correct_multiple_testing, implied_by_containment, meta_analysis, bh_adjust,
-                                         omega_squared, moderated_variance, _moderated_test, dag_neighbors, context_terms, manova_design, _linear_fit,
+                                         omega_squared, moderated_variance, _moderated_test, dag_neighbors, context_terms, manova_design, _linear_fit, _block_correlation,
                                          get_glycoform_diff, process_glm_results, partial_corr,
                                          estimate_technical_variance,
-                                         perform_tests_monte_carlo, cosinor_fit, detection_test, censored_interaction_test, censored_contrast_test)
+                                         perform_tests_monte_carlo, detection_test, censored_interaction_test, censored_contrast_test)
 from glycowork.motif.processing import enforce_class, process_for_glycoshift, split_glycoform_id, is_composition, GLYCOFORM_ID
 from glycowork.glycan_data.data_entry import read_abundances
 from glycowork.motif.annotate import (annotate_dataset, quantify_motifs, create_correlation_network,
@@ -2097,59 +2098,24 @@ def get_time_series(
                 raise ValueError(f"'{formula}' has no numeric variable whose trend could be tested; name a term with test, or compare groups with get_glycanova(formula = ...).")
             test = ':'.join(max(numeric, key = len))
         hypothesis = _hypothesis(design, test)
-    df = replace_outliers_winsorization(df, relative = True).reset_index(names = 'glycan')
-    df = impute_and_normalize(df, [samples], impute = impute, min_samples = min_samples, random_state = random_state)  # over all samples as one group: within groups, a glycan one group never detected would get a floor, an extreme log-ratio no trend test can absorb
-    if transform is None:
-        transform = "CLR" if glycoproteomics or motifs else "ALR" if _mostly_N(df.iloc[:, 0]) else "CLR"  # as in preprocess_data: a glycoform ID with a sequence passes enforce_class, and one ALR reference glycoform would span every glycosite
     # Sample-size aware alpha via Bayesian-Adaptive Alpha Adjustment
     alpha = get_alphaN(len(samples))
-    dag = None
-    if motifs:
-        # Quantify on raw abundances, then transform the motif composition (as preprocess_data/get_pca do); transforming glycans first centers motifs by the glycan geometric mean instead of the motif one
-        glycans = strip_suffixes(df.iloc[:, 0])
-        df, counts = quantify_motifs(df.iloc[:, 1:], glycans = glycans, feature_set = feature_set,
-                                     custom_motifs = custom_motifs, return_counts = True)
-        df = df + 0.0000001
-        dag = get_motif_dag(df.index.tolist(), carriers = counts) if grouped_BH else None
-        if transform == "ALR":
-            df = get_additive_logratio_transformation(df.reset_index(), df.columns.tolist(), [], paired = False,
-                                                      gamma = 0, custom_scale = custom_scale, random_state = random_state)
-            df = df.set_index(df.columns[0])
-        elif transform == "CLR":
-            df = clr_transformation(df, df.columns.tolist(), [], gamma = 0, custom_scale = custom_scale, random_state = random_state)
-        elif transform != "Nothing":
-            raise ValueError("Only ALR and CLR are valid transforms for now.")
-        df = df.drop(index = _constant_motifs(counts), errors = 'ignore')
-    else:
-        if glycoproteomics and grouped_BH:
-            # Composition containment off the raw glycoform frame
-            raw = df.iloc[:, 1:].copy()
-            raw.index = strip_suffixes(df.iloc[:, 0])
-            raw = raw.groupby(level = 0).mean()
-            dag = get_composition_dag(raw.index.tolist())
-        if transform == "ALR":
-            df = get_additive_logratio_transformation(df, df.columns[1:].tolist(), [], paired = False,
-                                                      gamma = 0,
-                                                      custom_scale = custom_scale, random_state = random_state)
-        elif transform == "CLR":
-            df.iloc[:, 1:] = clr_transformation(df.iloc[:, 1:].replace(0, 0.0000001), df.columns[1:].tolist(), [], gamma = 0,
-                                                custom_scale = custom_scale, random_state = random_state)  # impute = False leaves zeros, whose -inf log turned their trend into NaN
-        elif transform != "Nothing":
-            raise ValueError("Only ALR and CLR are valid transforms for now.")
-        df.index = strip_suffixes(df.iloc[:, 0])
-        df = df.drop([df.columns[0]], axis = 1)
-        df = df.groupby(df.index).mean()
+    # over all samples as one group: within groups, a glycan one group never detected would get a floor, an extreme log-ratio no trend test can absorb
+    df, df_org, _, _ = preprocess_data(df.reset_index(names = 'glycan'), group1 = [1] * len(samples), group2 = [], experiment = "anova", motifs = motifs, glycoproteomics = glycoproteomics, feature_set = feature_set, impute = impute,
+                                       min_samples = min_samples, transform = transform, gamma = gamma, custom_scale = custom_scale, custom_motifs = custom_motifs, random_state = random_state, motif_dag = motifs or grouped_BH)
+    df, dag, sv = df.drop(index = df_org.attrs['constant'], errors = 'ignore'), df_org.attrs.get('motif_dag'), df_org.attrs['scale_var']
     if degree == 1 or formula is not None:  # one linear model for every feature: the trend's t test (its scale uncertainty over the spread of the timepoints), or the F test of a term of several df
-        fit = _linear_fit(df[samples].to_numpy(dtype = float), design, hypothesis)
-        rows, sv = len(np.atleast_2d(hypothesis[1])), gamma ** 2 if transform != "Nothing" else 0
+        fit, neighbors = _linear_fit(df[samples].to_numpy(dtype = float), design, hypothesis = hypothesis), dag_neighbors(df.index.tolist(), dag)
+        rows = len(np.atleast_2d(hypothesis[1]))
         with np.errstate(divide = 'ignore', invalid = 'ignore'):
             s2 = fit['ssr'] / fit['dfr']
-            pvals = _moderated_test(s2, fit['dfr'], est = fit['est'][:, 0], var = fit['var'], moderate = False, scale_var = sv)[0] if rows == 1 else \
-                _moderated_test(s2, fit['dfr'], ssh = fit['ssh'], q = fit['q'], moderate = False, scale_var = sv)[0]
+            pvals = _moderated_test(s2, fit['dfr'], est = fit['est'][:, 0], var = fit['var'], neighbors = neighbors, scale_var = sv)[0] if rows == 1 else \
+                _moderated_test(s2, fit['dfr'], ssh = fit['ssh'], q = fit['q'], neighbors = neighbors, scale_var = sv)[0]
         change = fit['est'][:, 0] if rows == 1 else list(fit['est'])
         df_out = GlycoDataFrame({'Glycan': df.index, 'Change': change, 'p-val': np.where(np.isfinite(pvals), pvals, 1.0)})  # a feature without residual df, or without any variance, shows no trend
     else:
-        df_out = GlycoDataFrame([(c, *get_glycan_change_over_time(np.column_stack((time, df.loc[c, samples].to_numpy(dtype = float))), degree = degree, scale_var = gamma ** 2 if transform != "Nothing" else 0)) for c in df.index],
+        Y = df[samples].to_numpy(dtype = float)
+        df_out = GlycoDataFrame([(c, *get_glycan_change_over_time(np.column_stack((time, y))[np.isfinite(y)], degree = degree, scale_var = sv)) for c, y in zip(df.index, Y)],
                                 columns = ['Glycan', 'Change', 'p-val'])
     if grouped_BH and dag is not None:
         corrpvals, significance = _family_corrected(df_out['Glycan'].tolist(), df_out['p-val'].tolist(), alpha, dag)
@@ -2158,46 +2124,8 @@ def get_time_series(
     df_out['corr p-val'] = corrpvals
     df_out['significant'] = significance
     df_out.attrs.update(
-        {'alpha': alpha, 'n': len(samples), 'test': f'OLS test of {hypothesis[2]}' if formula is not None else 'OLS trend given covariates' if covariates is not None else 'OLS trend', 'transform': transform, 'paired': False})
+        {'alpha': alpha, 'n': len(samples), 'test': f'moderated test of {hypothesis[2]}' if formula is not None else 'moderated trend given covariates' if covariates is not None else 'moderated trend' if degree == 1 else 'polynomial trend', 'transform': df_org.attrs['transform'], 'paired': False})
     return df_out.sort_values(by = 'corr p-val')
-
-
-def _rhythm_input(df: pd.DataFrame, # glycans in the first column, samples in the others
-                  motifs: bool, # quantify motifs instead of keeping glycans
-                  feature_set: str | list[str], # feature sets for quantify_motifs
-                  custom_motifs: str | list[str], # custom motifs for quantify_motifs
-                  transform: str | None, # "CLR", "ALR", "Nothing", or None to decide
-                  grouped_BH: bool, # whether a containment DAG is needed for the correction
-                  glycoproteomics: bool, # whether rows are glycoforms
-                  random_state: int | np.random.Generator | None # random state for imputation
-                  ) -> tuple[pd.DataFrame, nx.DiGraph | None, str]: # (features in the first column and transformed samples, containment DAG, transform applied)
-    "Preprocesses the input of get_jtk and get_cosinor, which have to stay identical: winsorization, imputation with a drawn prediction error, optional motif quantification, and the log-ratio transform"
-    df = replace_outliers_winsorization(df, relative = True)
-    annot = df.pop(df.columns[0])
-    df = impute_biosynthetic(df, glycans = annot.tolist(), draw = True, random_state = random_state)
-    df.insert(0, 'Molecule_Name', annot)
-    if transform is None:
-        transform = "CLR" if glycoproteomics or motifs else "ALR" if _mostly_N(df.iloc[:, 0]) else "CLR"  # as in preprocess_data: a glycoform ID with a sequence passes enforce_class, and one ALR reference glycoform would span every glycosite
-    dag, constant = None, []
-    if motifs:
-        df, counts = quantify_motifs(df, feature_set = feature_set, custom_motifs = custom_motifs, return_counts = True)
-        constant = _constant_motifs(counts)
-        df = df + 0.0000001
-        dag = get_motif_dag(df.index.tolist(), carriers = counts) if grouped_BH else None
-        df = df.reset_index()
-    elif glycoproteomics and grouped_BH:
-        # Composition containment off the raw glycoform frame
-        raw = df.set_index(df.columns[0]).astype(float)
-        dag = get_composition_dag(raw.index.tolist())
-    n = len(df)
-    if transform == "ALR":
-        df = get_additive_logratio_transformation(df, df.columns[1:].tolist(), [], paired = False, gamma = 0, random_state = random_state)
-    elif transform == "CLR":
-        df.iloc[:, 1:] = clr_transformation(df.iloc[:, 1:], df.columns[1:].tolist(), [], gamma = 0, random_state = random_state)
-    elif transform != "Nothing":
-        raise ValueError("Only ALR and CLR are valid transforms for now.")
-    applied = 'CLR' if transform == 'ALR' and len(df) == n else transform  # get_additive_logratio_transformation switches to CLR when no reference qualifies
-    return df[~df.iloc[:, 0].isin(constant)].reset_index(drop = True), dag, applied
 
 
 def _family_corrected(names: list[str], # features
@@ -2228,16 +2156,18 @@ def get_jtk(
         random_state: int | np.random.Generator | None = None  # optional random state for reproducibility
 ) -> GlycoDataFrame:  # DataFrame with JTK results: adjusted p-values, period length, lag phase, amplitude
     "Identifies rhythmically expressed glycans using Jonckheere-Terpstra-Kendall algorithm for time series analysis"
-    df = df_in.copy(deep = True)
-    if (df.shape[1] - 1) % timepoints:
+    n = df_in.shape[1] - 1
+    if n % timepoints:
         raise ValueError(
-            f"{df.shape[1] - 1} sample columns cannot be split into {timepoints} timepoints with the same number of replicates each; check timepoints and that the first column holds the glycans.")
-    replicates = (df.shape[1] - 1) // timepoints
-    alpha = get_alphaN(df.shape[1] - 1)
-    jtk = JTKTest(timepoints, periods, interval, replicates)
-    df, dag, transform = _rhythm_input(df, motifs, feature_set, custom_motifs, transform, grouped_BH, glycoproteomics, random_state)
+            f"{n} sample columns cannot be split into {timepoints} timepoints with the same number of replicates each; check timepoints and that the first column holds the glycans.")
+    alpha = get_alphaN(n)
+    jtk = JTKTest(timepoints, periods, interval, n // timepoints)
+    df, df_org, _, _ = preprocess_data(df_in, group1 = [1] * n, group2 = [], experiment = "anova", motifs = motifs, glycoproteomics = glycoproteomics, feature_set = feature_set, custom_motifs = custom_motifs,
+                                       transform = transform, random_state = random_state, circadian = True, motif_dag = motifs or grouped_BH)
+    df = df.drop(index = df_org.attrs['constant'], errors = 'ignore').dropna()  # ranks need every sample, so the glycoforms of a site missing in one are not tested
+    dag = df_org.attrs.get('motif_dag')
     results = []
-    for name, values in zip(df.iloc[:, 0].tolist(), df.iloc[:, 1:].to_numpy(dtype = float)):  # plain rows instead of a mixed-dtype Series per iterrows step
+    for name, values in zip(df.index, df.to_numpy(dtype = float)):
         p_val, period, phase, tau = jtk.test(values)
         results.append([name, p_val, period, phase, abs(tau)])
     df_out = GlycoDataFrame(results,
@@ -2249,14 +2179,14 @@ def get_jtk(
                                                            correction_method = correction_method)
     df_out['Adjusted_P_value'] = corrpvals
     df_out['significant'] = significance
-    df_out.attrs.update({'alpha': alpha, 'n': df.shape[1] - 1, 'test': 'JTK_CYCLE', 'transform': transform, 'paired': False})
+    df_out.attrs.update({'alpha': alpha, 'n': n, 'test': 'JTK_CYCLE', 'transform': df_org.attrs['transform'], 'paired': False})
     return df_out.sort_values("Adjusted_P_value").reset_index(drop = True)
 
 
 @_abundance_input('df_in')
 def get_cosinor(
         df_in: pd.DataFrame | str | Path,  # DataFrame with glycans in rows (first column) and samples in the other columns
-        timepoints: int | list[float] | np.ndarray,  # Number of timepoints, for columns arranged by ascending time with equal replicates (as in get_jtk), or the time of each sample column (any spacing or replication)
+        timepoints: int | str | list[float] | np.ndarray,  # Number of timepoints, for columns arranged by ascending time with equal replicates (as in get_jtk), the time of each sample column (any spacing or replication), or the metadata column that holds it
         interval: float = 1,  # Time units between timepoints (only used if timepoints is a number)
         periods: float | list[float] = [24],  # Candidate period(s) in time units; each feature gets its best-fitting one, with the p-value Bonferroni-corrected for the number of candidates
         motifs: bool = False,  # Analyze motifs instead of sequences
@@ -2266,18 +2196,25 @@ def get_cosinor(
         gamma: float = 0.07,  # Scale uncertainty of a sample's log-ratio, added to the variance of the test
         correction_method: str = "two-stage",  # Multiple testing correction method
         grouped_BH: bool = False,  # Two-stage adaptive Benjamini-Hochberg within groups instead of over all features: DAG-grouped families for motifs and glycoforms; at equal false positives this does worse than a flat correction, so it is only on request
-        glycoproteomics: bool | None = None,  # Whether rows are glycoforms, ordered by composition containment instead of substructure containment; default: whenever every row label is protein_site_glycan
-        random_state: int | np.random.Generator | None = None  # optional random state for reproducibility
-) -> GlycoDataFrame:  # DataFrame with cosinor results: best period, mesor, amplitude, acrophase (peak time, on the time axis of timepoints), R2, raw and adjusted p-values
-    "Identifies rhythmically expressed glycans or motifs with single-harmonic cosinor regression, reporting amplitude and acrophase (peak time) next to an F-test against no rhythm; unlike get_jtk, timepoints may be unevenly spaced or unevenly replicated"
-    feature_set = [feature_set] if isinstance(feature_set, str) else feature_set
-    custom_motifs = [custom_motifs] if isinstance(custom_motifs, str) else custom_motifs
+        glycoproteomics: bool | None = None,  # Whether rows are glycoforms, whose rhythm is then tested within their glycosite; default: whenever every row label is protein_site_glycan
+        random_state: int | np.random.Generator | None = None,  # optional random state for reproducibility
+        metadata: pd.DataFrame | None = None,  # per-sample variables indexed by sample column name, for formula; default: the frame's metadata
+        formula: str | None = None,  # R-style formula over metadata's columns and rhythm, the cosine and sine of the period, such as '~ rhythm * diet' or '~ rhythm + batch': every sample metadata describes is fit
+        test: str | None = None  # with formula, the term with rhythm to test ('rhythm:diet', for rhythms that differ between diets); default: the highest-order one
+) -> GlycoDataFrame:  # DataFrame with cosinor results: best period, mesor, amplitude, acrophase (peak time, on the time axis of timepoints; for an interaction, all three per group), R2, raw and adjusted p-values
+    "Identifies rhythmically expressed glycans or motifs with single-harmonic cosinor regression over all samples, reporting amplitude and acrophase (peak time) next to an F-test against no rhythm that accounts for batch effects of whole timepoints; unlike get_jtk, timepoints may be unevenly spaced or unevenly replicated. With a formula, tests any term with rhythm of a linear model of the samples' metadata, such as whether rhythms differ between groups"
     periods = [periods] if isinstance(periods, (int, float, np.number)) else list(periods)
     if not periods or min(periods) <= 0:
         raise ValueError(f"periods have to be positive cycle lengths in time units, got {periods}.")
-    df = df_in.copy(deep = True)
-    n = df.shape[1] - 1
-    if isinstance(timepoints, (int, np.integer)):
+    samples = df_in.columns[1:].tolist()
+    n = len(samples)
+    if metadata is None and isinstance(df_in, GlycoDataFrame):
+        metadata = df_in.metadata
+    if isinstance(timepoints, str):
+        if metadata is None or timepoints not in metadata.columns:
+            raise ValueError(f"metadata has no column '{timepoints}' with the time of each sample.")
+        t = metadata[timepoints].reindex(samples).to_numpy(dtype = float)
+    elif isinstance(timepoints, (int, np.integer)):
         if n % timepoints:
             raise ValueError(
                 f"{n} sample columns cannot be split into {timepoints} timepoints with the same number of replicates each; check timepoints and that the first column holds the glycans, or pass the time of each sample column.")
@@ -2287,21 +2224,59 @@ def get_cosinor(
         if len(t) != n:
             raise ValueError(
                 f"{len(t)} timepoints were given for {n} sample columns; pass one time per sample column, in column order.")
-    if len(np.unique(t)) < 4:
+    meta = pd.DataFrame(index = samples)
+    if formula is not None:
+        meta = metadata.loc[[s for s in samples if s in metadata.index]].copy() if metadata is not None else meta.iloc[:0]
+        if not len(meta):
+            raise ValueError("formula needs metadata: per-sample variables indexed by the sample column names (a GlycoDataFrame brings its own), and none of the samples has any.")
+        if not re.search(r'\brhythm\b', formula) or 'rhythm' not in (test or 'rhythm').split(':'):
+            raise ValueError("Name the rhythm as rhythm in formula and in test, as in formula = '~ rhythm * group' and test = 'rhythm:group'.")
+        t = pd.Series(t, index = samples).loc[meta.index].to_numpy()
+    samples, n = meta.index.tolist(), len(meta)
+    if np.isnan(t).any() or len(np.unique(t)) < 4:
         raise ValueError(
-            f"A cosinor needs at least 4 distinct timepoints to test for a rhythm, got {len(np.unique(t))}.")
+            f"A cosinor needs a time for every sample and at least 4 distinct timepoints to test for a rhythm, got {len(np.unique(t[np.isfinite(t)]))}.")
     alpha = get_alphaN(n)
-    df, dag, transform = _rhythm_input(df, motifs, feature_set, custom_motifs, transform, grouped_BH, glycoproteomics, random_state)
-    results = []
-    for name, values in zip(df.iloc[:, 0].tolist(), df.iloc[:, 1:].to_numpy(
-            dtype = float)):  # plain rows instead of a mixed-dtype Series per iterrows step
-        period, fit = min(((p, cosinor_fit(values, t, period = p, scale_var = gamma ** 2 if transform != "Nothing" else 0)) for p in periods), key = lambda pf: pf[1]['p_value'])
-        results.append(
-            [name, min(fit['p_value'] * len(periods), 1.0), period, fit['mesor'], fit['amplitude'], fit['acrophase'],
-             fit['r_squared']])
-    df_out = GlycoDataFrame(results,
-                            columns = ['Molecule_Name', 'P_value', 'Period_Length', 'Mesor', 'Amplitude', 'Acrophase',
-                                       'R2'])
+    df, df_org, _, _ = preprocess_data(df_in if formula is None else df_in[[df_in.columns[0]] + samples], group1 = [1] * n, group2 = [], experiment = "anova", motifs = motifs, glycoproteomics = glycoproteomics, feature_set = feature_set, custom_motifs = custom_motifs,
+                                       transform = transform, gamma = gamma, random_state = random_state, circadian = True, motif_dag = motifs or grouped_BH)
+    df = df.drop(index = df_org.attrs['constant'], errors = 'ignore')
+    Y, dag, fits, correlation = df.to_numpy(dtype = float), df_org.attrs.get('motif_dag'), [], {}
+    for period in periods:
+        waves = {'cos_': np.cos(2 * np.pi * t / period).round(12), 'sin_': np.sin(2 * np.pi * t / period).round(12)}
+        X = np.column_stack([np.ones(n), *waves.values()])
+        waves = {k: v for j, (k, v) in enumerate(waves.items(), 1) if np.linalg.matrix_rank(X[:, :j + 1]) > np.linalg.matrix_rank(X[:, :j])}  # one of them is all that timepoints half a period apart resolve, and none where all fall on one phase
+        if not waves:
+            continue
+        design = _design_matrix(meta.assign(**waves), re.sub(r'\brhythm\b', f"({' + '.join(waves)})", formula or '~ rhythm'), samples = samples)
+        rhythmic = {tm: frozenset(tm) - set(waves) for tm in design['terms'] if set(tm) & set(waves)}
+        others = sorted(set(test.split(':')) - {'rhythm'} if test else max(rhythmic.values(), key = len))
+        tested = [tm for tm, rest in rhythmic.items() if rest == set(others)]
+        if not tested:
+            raise ValueError(f"'{test}' is not a term of '{formula}'.")
+        cols = [0] + [c for tm in design['terms'] if tm in tested or not any(set(h) <= set(tm) for h in tested) for c in design['term_columns'][tm]]  # as _hypothesis: against the model of every term that does not contain it
+        hypothesis = (cols, np.eye(len(cols))[[cols.index(c) for tm in tested for c in design['term_columns'][tm]]], 'rhythm')
+        # a batch effect of a whole timepoint moves its replicates together, so the replicates are no independent evidence of a rhythm: they correlate by what the timepoints vary beyond the model
+        by = [v for v in design['levels'] if any(v in rest for rest in rhythmic.values())]
+        blocks = pd.factorize(pd.Series(list(zip(t, *(design['data'][v].astype(str) for v in by)))))[0]
+        rho = correlation[period] = _block_correlation(Y, design['X'], blocks)
+        fit = _linear_fit(Y, design, hypothesis = hypothesis, blocks = blocks, rho = rho)
+        with np.errstate(divide = 'ignore', invalid = 'ignore'):
+            p = _moderated_test(fit['ssr'] / fit['dfr'], fit['dfr'], ssh = fit['ssh'], q = fit['q'], moderate = False, scale_var = df_org.attrs['scale_var'])[0]
+            r2 = fit['ssh'] / (fit['ssh'] + fit['ssr'])
+        # mesor, cosine, and sine of every group whose rhythms are compared, or of all samples
+        cells = list(iter_product(*(design['levels'].get(v, [None]) for v in others)))
+        rows = np.vstack([_encode(design, {**{v: [x] * 3 for v, x in zip(others, cell)}, 'cos_': [0.0, 1.0, 0.0], 'sin_': [0.0, 0.0, 1.0]})[0][:, design['kept']] for cell in cells])
+        coef = _linear_fit(Y, design, hypothesis = (list(range(rows.shape[1])), rows, ''), blocks = blocks, rho = rho)['est'].reshape(len(Y), len(cells), 3)
+        mesor, cosine, sine = coef[..., 0], coef[..., 1] - coef[..., 0], coef[..., 2] - coef[..., 0]
+        names = [''] if len(cells) == 1 else ['_' + ':'.join(cell) for cell in cells]
+        fits.append(pd.DataFrame({'P_value': np.where(np.isfinite(p), p, 1.0), 'Period_Length': period, **{f'Mesor{x}': mesor[:, i] for i, x in enumerate(names)}, **{f'Amplitude{x}': np.hypot(cosine, sine)[:, i] for i, x in enumerate(names)},
+                                  **{f'Acrophase{x}': ((np.arctan2(sine, cosine) * period / (2 * np.pi)) % period)[:, i] for i, x in enumerate(names)}, 'R2': r2}, index = df.index))
+    if not fits:
+        raise ValueError(f"All samples fall on one phase of periods {periods}, so no rhythm of that length can be told from a constant level.")
+    best = np.argmin([f['P_value'] for f in fits], axis = 0)
+    df_out = pd.concat(fits).iloc[best * len(df) + np.arange(len(df))]
+    df_out['P_value'] = np.minimum(df_out['P_value'] * len(fits), 1.0)
+    df_out = GlycoDataFrame(df_out.rename_axis('Molecule_Name').reset_index())
     if grouped_BH and dag is not None:
         corrpvals, significance = _family_corrected(df_out['Molecule_Name'].tolist(), df_out['P_value'].tolist(), alpha, dag)
     else:
@@ -2309,7 +2284,7 @@ def get_cosinor(
                                                            correction_method = correction_method)
     df_out['Adjusted_P_value'] = corrpvals
     df_out['significant'] = significance
-    df_out.attrs.update({'alpha': alpha, 'n': n, 'test': 'cosinor', 'transform': transform, 'paired': False})
+    df_out.attrs.update({'alpha': alpha, 'n': n, 'test': 'cosinor' if formula is None else f"cosinor test of {':'.join(['rhythm', *others])}", 'transform': df_org.attrs['transform'], 'paired': False, 'timepoint_correlation': correlation})
     return df_out.sort_values("Adjusted_P_value").reset_index(drop = True)
 
 
@@ -2784,8 +2759,8 @@ def get_lectin_array(
         metadata: pd.DataFrame | None = None,  # per-sample variables indexed by the sample IDs of the first column, for formula; default: the frame's metadata
         formula: str | None = None,  # R-style formula over metadata's columns, such as '~ virus * inhibitor' or '~ treatment + batch': every sample metadata describes is fit; replaces group1, group2, and paired
         test: str | tuple | list | None = None  # with formula, what to compare: a term, a (variable, level, reference) comparison, or an expression over cells; default: the first term beside a pairing of samples
-) -> pd.DataFrame:  # DataFrame with altered glycan motifs, supporting lectins, and effect sizes
-    "Analyzes lectin microarray data by mapping lectin binding patterns to glycan motifs, calculating Cohen's d effect sizes between groups (with a formula, the effect of any comparison of a linear model of the samples' metadata) and clustering results by significance"
+) -> pd.DataFrame:  # DataFrame with glycan motifs, supporting lectins, effect-size scores (Cohen's d, or omega squared for several groups), p-values, and FDR-corrected p-values
+    "Analyzes lectin microarray data by mapping lectin binding patterns to glycan motifs, calculating Cohen's d effect sizes between groups (with a formula, the effect of any comparison of a linear model of the samples' metadata) and testing each motif on the samples' signals of its lectins"
     if formula is not None and (group1 is not None or group2 is not None or paired):
         raise ValueError("formula replaces group1, group2, and paired: name the comparison with test, and pairs as a subject term of the formula.")
     if isinstance(df, (str, Path)):
@@ -2869,21 +2844,21 @@ def get_lectin_array(
         print(f'Lectin(s) {", ".join(untestable)} have no finite effect size (e.g., fewer than two measured samples per group) and are excluded from analysis.')
     useable_lectin_mapping, motif_mapping = create_lectin_and_motif_mappings([lec for lec in lectin_list if lec not in untestable], lectin_lib)
     df_out = lectin_motif_scoring(useable_lectin_mapping, motif_mapping, lectin_score_dict, lectin_lib, idf)
-    df_out = df_out.sort_values(by = "score", ascending = False)
-    # Three tiers by exact k-means on one dimension: the best partition of the sorted distinct scores into runs, from running sums; fewer distinct scores than tiers take the lowest ones, as tiers need the spread to tell them apart
-    distinct, inverse, counts = np.unique(df_out['score'].to_numpy(dtype = float), return_inverse = True, return_counts = True)
-    tiers = np.arange(len(distinct)) if len(distinct) < 3 else np.zeros(len(distinct), dtype = int)
-    if len(distinct) >= 3:
-        n, s1, s2 = (np.concatenate([[0], np.cumsum(v)]) for v in (counts, counts * distinct, counts * distinct ** 2))
-        best, cuts = np.concatenate([[np.inf], s2[1:] - s1[1:] ** 2 / n[1:]]), []
-        for _ in range(2):
-            within = [best[:j] + s2[j] - s2[:j] - (s1[j] - s1[:j]) ** 2 / (n[j] - n[:j]) for j in range(1, len(n))]
-            cuts.append([0] + [int(np.argmin(c)) for c in within])
-            best = np.concatenate([[np.inf], [c.min() for c in within]])
-        second = cuts[1][len(distinct)]
-        first = cuts[0][second]
-        tiers[first:second], tiers[second:] = 1, 2
-    df_out['significance'] = np.array(['low significance', 'moderately significant', 'highly significant'], dtype = object)[tiers[inverse]]
+    # A motif's activity in a sample is the weighted mean of its lectins' standardized signals, and the test is on that activity: lectins that bind alike rise and fall together, so none is evidence of its own
+    weights = pd.DataFrame.from_dict(df_out.attrs.pop('weights'), orient = 'index').reindex(index = df_out['motif'], columns = list(useable_lectin_mapping)).fillna(0.0).to_numpy()
+    Z = df.loc[list(useable_lectin_mapping)].to_numpy(dtype = float)
+    with np.errstate(divide = 'ignore', invalid = 'ignore'):
+        Z = (Z - np.nanmean(Z, axis = 1, keepdims = True)) / np.nanstd(Z, axis = 1, ddof = 1, keepdims = True)
+        activity = weights @ np.nan_to_num(Z) / (weights @ np.isfinite(Z))
+    if formula is None:
+        labels = [0] * len(group1) + [1] * len(group2) if group2 else list(group1)
+        activity = activity[:, df.columns.get_indexer(group1 + group2)] if group2 else activity
+        design, hypothesis, layout = _group_design(list(range(len(labels))), labels, 'group', subjects = list(range(len(group1))) * 2 if group2 and paired else None)
+        test, one = 'group', bool(group2)
+    p = _model_tests(activity, design, hypothesis, layout, spec = test, moderate = True, t = one)['p']
+    df_out['p-val'] = np.where(np.isfinite(p), p, 1.0)
+    df_out['corr p-val'], df_out['significant'] = correct_multiple_testing(df_out['p-val'], alpha)
+    df_out = df_out.sort_values(by = ['corr p-val', 'p-val', 'score'], ascending = [True, True, False])
     temp = annotate_dataset(df_out.iloc[:, 0], condense = True)
     occurring_motifs = [temp.columns[temp.iloc[idx].astype(bool)].tolist() for idx in range(len(temp))]
     df_out.insert(1, "named_motifs", occurring_motifs)
@@ -2891,7 +2866,7 @@ def get_lectin_array(
         df_out["change"] = ["different"] * len(df_out)
     df_out.attrs.update(
         {'alpha': alpha, 'n': df.shape[1] if formula is not None else len(group1) + (len(group2) if group2 else 0),
-         'test': (f"Cohen's d of {hypothesis[2]}" if one else f'partial omega squared of {hypothesis[2]}') if formula is not None else "Cohen's d" if group2 else 'omega squared',
+         'test': f"moderated {'t' if one else 'F'}-test of {hypothesis[2]}",
          'transform': transform or None, 'paired': layout['block'] is not None if formula is not None else paired, 'dataset': in_name, 'provenance': in_prov})
     return df_out
 

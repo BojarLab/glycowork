@@ -815,6 +815,8 @@ class JTKTest:
         self._candidates = [(period, phase) for period in self.periods for phase in range(len(self.waveforms[period])) if not (
                 phase > 0 and (period + (phase * self.interval) in self.periods or period - (phase * self.interval) in self.periods))]
         self._candidate_waveforms = np.array([self.waveforms[period][phase] for period, phase in self._candidates])
+        signed = self._candidate_waveforms * np.sign(self._candidate_waveforms[np.arange(len(self._candidates)), (self._candidate_waveforms != 0).argmax(axis = 1)])[:, None]
+        self.n_tests = max(len(np.unique(signed[signed.any(axis = 1)], axis = 0)), 1)  # distinct waveforms, a waveform and its mirror image being one two-sided test, which the best p-value is corrected for
 
     def _generate_reference_waveforms(self, timepoints: int) -> dict[int, list[np.ndarray]]:
         timerange = np.arange(timepoints) * self.interval
@@ -844,7 +846,7 @@ class JTKTest:
             j = np.argmin(np.where(p_all < best_stats[0], p_all, np.inf))
             (period, phase), S = self._candidates[scored[j]], S_all[scored[j]]
             # The reference waveform is shifted backwards, and |S| makes an antiphase match score identically, so the reported lag has to be un-mirrored and offset by half a period when S is negative
-            best_stats = (p_all[j], period,
+            best_stats = (min(p_all[j] * self.n_tests, 1.0), period,
                           (period - phase * self.interval - (0 if S > 0 else period / 2)) % period,
                           S / self.max_stat)
         return best_stats
@@ -1715,12 +1717,44 @@ def _blocks(Y: np.ndarray, # features x samples, NaN where unmeasured
         yield rows, cols, Xf, Yb, bf, ((Yb - Xf @ bf) ** 2).sum(axis = 0), rank
 
 
+def _block_correlation(Y: np.ndarray, # features x samples, NaN where unmeasured
+                       X: np.ndarray, # design, samples x columns
+                       blocks: np.ndarray # block of each sample, such as its timepoint
+                       ) -> float: # correlation of the samples of one block, given the design; 0 where the blocks add nothing or hold no replicates
+    "One correlation within blocks for the whole table, as limma's duplicateCorrelation: every feature measured in all samples gives an estimate from its variance between and within blocks, averaged on Fisher's scale without the outer 15% on either side"
+    Y, Z = Y[np.isfinite(Y).all(axis = 1)], (np.asarray(blocks)[:, None] == np.unique(blocks)).astype(float)
+    XZ, M = np.column_stack([X, Z]), np.eye(len(X)) - X @ np.linalg.pinv(X)
+    within = len(X) - np.linalg.matrix_rank(XZ)
+    between = len(X) - within - np.linalg.matrix_rank(X)
+    if not len(Y) or within < 1 or between < 1:
+        return 0.0
+    ssw = ((Y.T - XZ @ np.linalg.lstsq(XZ, Y.T, rcond = None)[0]) ** 2).sum(axis = 0)
+    msw, msb, size = ssw / within, (((M @ Y.T) ** 2).sum(axis = 0) - ssw) / between, np.trace(Z.T @ M @ Z) / between
+    with np.errstate(divide = 'ignore', invalid = 'ignore'):
+        z = np.sort(np.arctanh(np.clip((msb - msw) / (msb + (size - 1) * msw), -0.99, 0.99)))
+    z = z[np.isfinite(z)]
+    k = int(0.15 * len(z))
+    return max(float(np.tanh(z[k:len(z) - k].mean())), 0.0) if len(z) else 0.0
+
+
 def _linear_fit(Y: np.ndarray, # features x samples, in the order of the design's samples, NaN where unmeasured
                 design: dict, # from _design_matrix
-                hypothesis: tuple | None = None # (cols, L, label) from _hypothesis
+                hypothesis: tuple | None = None, # (cols, L, label) from _hypothesis
+                blocks: np.ndarray | None = None, # block of each sample, for samples that are not independent
+                rho: float = 0.0 # correlation of the samples of one block, as from _block_correlation; above 0, the fit is by generalized least squares
                 ) -> dict: # 'ssr', 'dfr', 'n' (units fit: samples, or pairs within subjects), 'full' (whether no column dropped out), 'scale' (2 where pairs within subjects were fit as their differences, else 1); with a hypothesis 'est' (features x its rows), 'ssh', 'q' (its degrees of freedom) and, for one row, 'var' (its variance over the residual variance); NaN for a feature the samples it was measured in cannot fit or test
     "Least squares of every feature on a design, over the samples it was measured in, as R's lm does (a column those samples leave empty or confounded drops out, which leaves a hypothesis testable as long as it does not involve that column, and a term is then tested on the levels that remain, as anova() of nested lm fits does). A design of cells alone (each combination of its categorical variables its own mean) is solved in closed form, as cell means and the variance pooled within them; a subject term with at most two samples per subject, as the differences within subjects, which a paired two-group or paired 2 x 2 design turns into cells again"
     X, Y = design['X'], np.asarray(Y, dtype = float)
+    if rho > 0:  # samples of a block correlate: whitened over the samples a feature was measured in, they are independent again
+        out, ok, V = {}, np.isfinite(Y), np.where(np.asarray(blocks)[:, None] == np.asarray(blocks), rho, 0.0) + (1 - rho) * np.eye(len(X))
+        for mask in np.unique(ok, axis = 0):
+            rows, W = (ok == mask).all(axis = 1), np.linalg.inv(np.linalg.cholesky(V[np.ix_(mask, mask)]))
+            for k, v in _linear_fit(Y[np.ix_(rows, mask)] @ W.T, {**design, 'X': W @ X[mask], 'data': None}, hypothesis = hypothesis).items():
+                if np.ndim(v):
+                    out.setdefault(k, np.zeros((len(Y), *np.shape(v)[1:]), dtype = v.dtype))[rows] = v
+                else:
+                    out[k] = v
+        return out
     p = X.shape[1]
     cols, L = (list(range(p)), np.zeros((0, p))) if hypothesis is None else (list(hypothesis[0]), np.atleast_2d(hypothesis[1]))
     scale, data, levels = 1.0, design.get('data'), design['levels']
@@ -2287,20 +2321,14 @@ def cosinor_fit(y: np.ndarray | list[float], # one feature's (log-ratio transfor
                 period: float = 24, # rhythm period, in the units of t
                 scale_var: float = 0 # scale uncertainty of a sample's log-ratio, added to its variance
                 ) -> dict[str, float | np.ndarray]: # mesor, amplitude, acrophase (peak time, in units of t), r_squared, f_stat, p_value, beta (mesor, cosine and sine coefficients), y_hat (fit at each unique timepoint)
-    "Single-harmonic cosinor, fitted by weighted least squares to the timepoint means (weights: inverse squared standard errors) and F-tested against the intercept-only model"
-    y, t = np.asarray(y, dtype = float), np.asarray(t, dtype = float)
-    unique_t = np.unique(t)
-    y_means = np.array([y[t == u].mean() for u in unique_t])
-    sems = np.array([np.sqrt((y[t == u].var(ddof = 1) + scale_var) / k) if (k := (t == u).sum()) > 1 else np.nan for u in unique_t])
-    w, extra = (1.0 / (sems ** 2 + 1e-10), 0.0) if np.isfinite(sems).all() else (np.ones(len(unique_t)), scale_var)  # without replicates there are no standard errors, so every timepoint counts the same
-    X = np.column_stack([np.ones(len(unique_t)), np.cos(2 * np.pi * unique_t / period), np.sin(2 * np.pi * unique_t / period)])
-    beta = np.linalg.solve(X.T @ (w[:, None] * X) + np.eye(3) * 1e-12, X.T @ (w * y_means))
-    y_hat = X @ beta
-    ss_res, ss_tot = np.sum(w * (y_means - y_hat) ** 2), np.sum(w * (y_means - np.average(y_means, weights = w)) ** 2)
-    df_res = len(unique_t) - 3
-    f_stat = ((ss_tot - ss_res) / 2) / (ss_res / df_res + extra) if df_res > 0 and ss_res > 0 else 0.0
+    "Single-harmonic cosinor, fitted by least squares to every sample and F-tested against the intercept-only model"
+    y, unique_t = np.asarray(y, dtype = float), np.unique(t)
+    X, X_unique = [np.column_stack([np.ones(len(x)), np.cos(2 * np.pi * x / period), np.sin(2 * np.pi * x / period)]) for x in (np.asarray(t, dtype = float), unique_t.astype(float))]
+    beta, _, rank, _ = np.linalg.lstsq(X, y, rcond = None)
+    ss_res, ss_tot, df_res, q = np.sum((y - X @ beta) ** 2), np.sum((y - y.mean()) ** 2), len(y) - rank, rank - 1  # one of cosine and sine is all that timepoints half a period apart resolve
+    f_stat = max(ss_tot - ss_res, 0) / q / (max(ss_res / df_res, 1e-12) + scale_var) if df_res > 0 and q > 0 else 0.0  # the variance floor of _moderated_test, so that a constant feature has no rhythm
     return {'mesor': beta[0], 'amplitude': np.hypot(beta[1], beta[2]), 'acrophase': (np.arctan2(beta[2], beta[1]) * period / (2 * np.pi)) % period,
-            'r_squared': 1 - ss_res / ss_tot if ss_tot > 0 else 0.0, 'f_stat': f_stat, 'p_value': fdtrc(2, df_res, max(f_stat, 0)) if df_res > 0 and ss_res > 0 else 1.0, 'beta': beta, 'y_hat': y_hat}
+            'r_squared': 1 - ss_res / ss_tot if ss_tot > 0 else 0.0, 'f_stat': f_stat, 'p_value': fdtrc(q, df_res, f_stat) if f_stat > 0 else 1.0, 'beta': beta, 'y_hat': X_unique @ beta}
 
 
 def _bh(p_sorted, alpha):

@@ -1154,23 +1154,24 @@ def lectin_motif_scoring(
         class_weight_dict: dict[int, float] = {0: 1, 1: 0.5, 2: 0.5, 3: 0.25}, # Weights for binding classes
         specificity_weight_dict: dict[str, float] = {"<3": 1, "3-4": 0.75, ">4": 0.5}, # Weights for binding specificity
         duplicate_lectin_penalty_factor: float = 0.8 # Penalty for redundant lectins
-) -> pd.DataFrame: # DataFrame with scored motifs and supporting evidence
+) -> pd.DataFrame: # DataFrame with scored motifs and supporting evidence, the weights of their lectins (without idf) in attrs
     "Calculates weighted motif scores from lectin binding data incorporating specificity and redundancy factors"
-    output = []
+    output, weights = [], {}
     _vc = Counter(useable_lectin_mapping.values())
     useable_lectin_count = {k: _vc[v] for k, v in useable_lectin_mapping.items()}
     for motif, lectins in motif_mapping.items():
-        score = 0
+        score, weights[motif] = 0, {}
         for lectin, weight_class in lectins.items():
             same_lectin_count = useable_lectin_count[lectin]
             specificity_count = lectin_lib[useable_lectin_mapping[lectin]].get_all_binding_motifs_count()
             tf = 1/specificity_count
-            weight_final = class_weight_dict[weight_class] * (tf * idf[lectin])
-            weight_final *= (duplicate_lectin_penalty_factor ** same_lectin_count) if same_lectin_count > 1 else 1
-            score += lectin_score_dict[lectin] * weight_final
+            weights[motif][lectin] = class_weight_dict[weight_class] * tf * (duplicate_lectin_penalty_factor ** same_lectin_count if same_lectin_count > 1 else 1)
+            score += lectin_score_dict[lectin] * weights[motif][lectin] * idf[lectin]
         output.append({"motif": motif, "lectin(s)": ", ".join(lectins),
                        "change": "down" if score < 0 else "up", "score": round(abs(score), ndigits = 2)})
-    return pd.DataFrame(output)
+    df_out = pd.DataFrame(output)
+    df_out.attrs['weights'] = weights
+    return df_out
 
 
 def get_glycan_similarity(

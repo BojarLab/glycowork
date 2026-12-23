@@ -7,6 +7,7 @@ from glycowork.motif.processing import min_process_glycans, get_possible_linkage
 from collections import Counter, OrderedDict
 from functools import lru_cache, wraps
 from itertools import chain, permutations
+from types import MappingProxyType
 
 PTM_REGEX = re.compile(r"(?<=[A-Za-z{])(?<!Neu)(\d+/\d+|\d+)(?=\D)(?![^()]*\))")
 PTM_UNIT = re.compile(r"(?<=[A-Za-z{])(?<!Neu)(?:\d+/\d+|\d+)(?=\D)|O")  # in a residue label, one hit per 'O' of its PTM-wildcarded form: the stated position, or 'O' where none is stated
@@ -842,12 +843,12 @@ def _network_features(g: nx.DiGraph # Glycan or other network
 @lru_cache(maxsize = 10_000)
 def _topology_features(nodes: tuple[int, ...], # Nodes of a glycan graph
                        edges: tuple[tuple[int, int], ...] # Its (parent, child) edges
-                       ) -> dict[str, float]: # Graph features; cached and shared between glycans of one topology, so copy before editing
+                       ) -> MappingProxyType[str, float]: # Graph features; read-only, as they are cached and shared between glycans of one topology
     "_network_features of a glycan topology; the database has ten times fewer topologies than glycans"
     g = nx.DiGraph()
     g.add_nodes_from(nodes)
     g.add_edges_from(edges)
-    return _network_features(g)
+    return MappingProxyType(_network_features(g))
 
 
 def _glycan_features(glycan: str | GlycanGraph | nx.DiGraph # Glycan sequence or graph

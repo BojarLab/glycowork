@@ -16,8 +16,8 @@
 - `glycan_to_smiles` builds alditols linked from their last carbon (`Rib5P-ol(5-1)Rib5P-ol`) (2d50c6b)
 - `wurcs_to_iupac` refuses cyclodextrins instead of writing them as linear chains (bb74240)
 - `wurcs_to_iupac` names acetylated D-fucoses and D-FucNAc of unknown ring size `D-Fuc4Ac`, `D-FucNAc4Ac`, and `D-FucNAc` (were `6dGal4Ac`, `6dGalNAc4Ac`, and `6dGalNAc`) (ce4ae0f)
-- `glytoucan_to_glycan` names D-fucose `D-Fuc` instead of `6dGal` (`G65356JB`) ()
-- `PDB_TO_IUPAC` maps the GLYCAM codes `0NB`, `0QB`, `0eB` and `0kB` to their beta anomers (`0NB` is `D-All(b`) ()
+- `glytoucan_to_glycan` names D-fucose `D-Fuc` instead of `6dGal` (`G65356JB`) (1ada38b)
+- `PDB_TO_IUPAC` maps the GLYCAM codes `0NB`, `0QB`, `0eB` and `0kB` to their beta anomers (`0NB` is `D-All(b`) (9044d81)
 
 ##### Deprecated ⚠️
 
@@ -31,7 +31,7 @@
 
 #### annotate
 ##### Changed 🔄
-- `annotate_dataset(feature_set = ['graph'])` computes the graph features once per glycan topology and is over twice as fast on 2,000 glycans, with identical results ()
+- `annotate_dataset(feature_set = ['graph'])` computes the graph features once per glycan topology and is over twice as fast on 2,000 glycans, with identical results (727fe92)
 
 ##### Fixed 🐛
 - `annotate_dataset` counts furanoses and ketoses (`Araf`, `Fru`) in the class columns (`Pen`, `Hex`) of datasets mixing structures and compositions (c4e0d93)
@@ -42,6 +42,7 @@
 - `get_time_series` and `get_lectin_array` take `formula`, `test`, and `metadata` (`formula = '~ day * group'` tests trends that differ between groups) (ca0bfa6)
 - `get_glycoshift_per_site` takes `formula`, `contrast`, and `metadata` (`formula = '~ subject + group'` compares glycan shifts within subjects) (ca0bfa6)
 - `get_biodiversity` takes `formula`, `test`, and `metadata` (`formula = '~ treatment + batch'`), for alpha and beta diversity (bb74240)
+- `get_cosinor` takes `formula`, `test`, and `metadata` (`formula = '~ rhythm * diet'` tests rhythms that differ between groups) ()
 
 ##### Changed 🔄
 - `get_differential_expression` and `get_glycanova` are faster on glycoproteomics data (5be93a1)
@@ -49,6 +50,9 @@
 - With covariates, effect sizes, equivalence tests, and post-hoc tests use the fitted model (residual SD; partial omega² in `get_glycanova`) (f806ac8)
 - `get_glycanova(interaction = ...)` tests part contexts with an empty cell on their remaining df, as R does (f806ac8)
 - `get_differential_expression(interaction = ..., paired = True)` tests Levene across the four cells (f806ac8)
+- `get_lectin_array` tests every motif (`p-val`, `corr p-val`, `significant`) instead of sorting scores into tiers (`significance`) ()
+- `get_time_series` moderates variances ()
+- `get_time_series`, `get_jtk`, and `get_cosinor` test glycoforms within their glycosite ()
 
 ##### Fixed 🐛
 - `get_differential_expression(paired = True)` sets the equivalence margin from the SD of the paired differences (f806ac8)
@@ -59,6 +63,8 @@
 - `get_biodiversity(circadian = True)` takes a single number as `periods` (bb74240)
 - `get_biodiversity` names the problem when a table holds no measured value (bb74240)
 - `get_glycanova` refuses repeated sample names instead of mixing up their values (bb74240)
+- `get_cosinor` fits every sample instead of the timepoint means and accounts for batch effects of whole timepoints ()
+- `get_jtk` and `get_biodiversity(circadian = True)` correct their p-values for the phases and periods tried ()
 
 ### glycan_data
 #### loader
@@ -77,6 +83,7 @@
 ##### Fixed 🐛
 - `moderated_variance` leaves zero variances, such as a glycosite's reference glycoform, out of the prior (1bf6a0e)
 - `impute_biosynthetic` no longer depends on the order of samples or glycans (ca0bfa6)
+- `cosinor_fit` fits every sample instead of the timepoint means ()
 
 ### network
 #### biosynthesis
