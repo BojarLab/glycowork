@@ -6,13 +6,19 @@ import numpy as np
 import pandas as pd
 
 
-def _parse_formula(formula: str # right-hand side of an R-style formula, such as '~ genotype * treatment + age'
-                   ) -> tuple[list[tuple[str, ...]], list[str]]: # (terms by degree, then by first appearance, each a tuple of variable names; variables that C() makes categorical)
-    "Expands an R-style formula into its terms: + adds and - removes terms, a:b is an interaction, a * b is a + b + a:b, (a + b + c)^2 is every term of up to two of them, parentheses group, C(x) makes a numeric x categorical, and `backticks` quote names with spaces or symbols. 0, 1 and - 1 are accepted and change nothing, since every model keeps its intercept and contrasts are taken over cells"
+def _parse_formula(formula: str # right-hand side of an R-style formula, such as '~ genotype * treatment + age' or '~ group * day + (1 | subject)'
+                   ) -> tuple[list[tuple[str, ...]], list[str], str | None]: # (terms by degree, then by first appearance, each a tuple of variable names; variables that C() makes categorical; the variable of a random intercept, or None)
+    "Expands an R-style formula into its terms: + adds and - removes terms, a:b is an interaction, a * b is a + b + a:b, (a + b + c)^2 is every term of up to two of them, parentheses group, C(x) makes a numeric x categorical, (1 | subject) gives each subject a random intercept, and `backticks` quote names with spaces or symbols. 0, 1 and - 1 are accepted and change nothing, since every model keeps its intercept and contrasts are taken over cells"
     lhs, tilde, rhs = formula.partition('~')
     if tilde and lhs.strip():
         raise ValueError(f"'{formula}' has a left-hand side, but every glycan or motif is the response; give only the right-hand side, such as '~ group + age'.")
     tokens, pos, order, forced = re.findall(r"`[^`]*`|[A-Za-z_.][\w.]*|\d+(?:\.\d*)?|\S", rhs if tilde else lhs), [0], {}, []
+    random = [tokens[i + 3].strip('`') for i in range(len(tokens) - 4) if tokens[i:i + 3] == ['(', '1', '|'] and re.fullmatch(r"`[^`]+`|[A-Za-z_.][\w.]*", tokens[i + 3]) and tokens[i + 4] == ')' and (i == 0 or tokens[i - 1] == '+') and tokens[i + 5:i + 6] in ([], ['+'], ['-'])]
+    if tokens.count('|') != len(random) or len(random) > 1:
+        raise ValueError(f"'{formula}': a random effect is one intercept per level of one variable, added as + (1 | subject).")
+    if random:
+        i = tokens.index('|') - 2
+        tokens[i:i + 5] = ['0']  # a constant, which adds no term
 
     def peek():
         return tokens[pos[0]] if pos[0] < len(tokens) else None
@@ -89,8 +95,10 @@ def _parse_formula(formula: str # right-hand side of an R-style formula, such as
     if peek() is not None:
         raise ValueError(f"'{formula}': unexpected '{peek()}'.")
     if not terms:
-        raise ValueError(f"'{formula}' has no terms; name at least one variable, such as '~ group'.")
-    return [tuple(sorted(t, key = order.get)) for t in sorted(terms, key = len)], list(dict.fromkeys(forced))  # a stable sort, so terms of one degree keep their order of appearance
+        raise ValueError(f"'{formula}' has no terms{' to test beside its random effect' if random else ''}; name at least one variable, such as '~ group'.")
+    if random and any(random[0] in t for t in terms):
+        raise ValueError(f"'{formula}' has '{random[0]}' both as a term and as a random effect; keep one of them.")
+    return [tuple(sorted(t, key = order.get)) for t in sorted(terms, key = len)], list(dict.fromkeys(forced)), random[0] if random else None  # a stable sort, so terms of one degree keep their order of appearance
 
 
 def _encode(design: dict, # from _design_matrix
@@ -117,12 +125,12 @@ def _encode(design: dict, # from _design_matrix
 def _design_matrix(metadata: pd.DataFrame | pd.Series, # per-sample variables, indexed by sample name (a named Series for one variable)
                    formula: str, # right-hand side of an R-style formula over metadata's columns, as for _parse_formula
                    samples: list | None = None # sample names in column order; default: metadata's index
-                   ) -> dict: # 'X' (samples x columns), 'columns', 'terms', 'term_columns' (term -> column positions), 'coding' (term -> 'contrast', 'indicator' or 'numeric' per variable), 'levels' (categorical variable -> levels), 'centers' (numeric variable -> mean), 'absorbed' (terms the model absorbs whole), 'kept', 'names' and 'alias' (for _hypothesis), 'data' (the variables of the formula per sample), 'samples', 'formula'
+                   ) -> dict: # 'X' (samples x columns), 'columns', 'terms', 'term_columns' (term -> column positions), 'coding' (term -> 'contrast', 'indicator' or 'numeric' per variable), 'levels' (categorical variable -> levels), 'centers' (numeric variable -> mean), 'absorbed' (terms the model absorbs whole), 'kept', 'names' and 'alias' (for _hypothesis), 'data' (the variables of the formula per sample), 'samples', 'formula', 'random' (the variable of a random intercept, or None) and 'blocks' (its level per sample, as an integer)
     "Builds the model matrix of an R-style formula as R does: an intercept, treatment coding with the first level as reference (pandas categories keep their order, other values are sorted), a factor coded by indicators where the term without it is absent from the model, and interactions as products of their columns; numeric variables are centered, so cells are compared at their mean. A column constant within the levels of a finer factor outside its term (a factor that varies only between subjects, beside subject) is absorbed, as R aliases it, with a warning; a column that other columns explain otherwise raises, naming an empty combination of levels where there is one"
-    terms, forced = _parse_formula(formula)
+    terms, forced, random = _parse_formula(formula)
     meta = metadata.to_frame() if isinstance(metadata, pd.Series) else metadata
     samples = list(meta.index) if samples is None else list(samples)
-    variables = list(dict.fromkeys(v for t in terms for v in t))
+    variables = list(dict.fromkeys(v for t in terms for v in t)) + [random] * (random is not None)
     if missing := [v for v in variables if v not in meta.columns]:
         raise ValueError(f"The formula '{formula}' uses {missing}, which metadata lacks; its columns are {list(meta.columns)}.")
     if meta.index.duplicated().any():
@@ -132,7 +140,11 @@ def _design_matrix(metadata: pd.DataFrame | pd.Series, # per-sample variables, i
     meta = meta.loc[samples, variables]
     if meta.isna().any().any():
         raise ValueError(f"metadata has missing values for {meta.index[meta.isna().any(axis = 1)].tolist()[:5]} in {meta.columns[meta.isna().any()].tolist()}; every tested sample needs a value.")
-    levels, centers = {}, {}
+    levels, centers, blocks = {}, {}, None
+    if random is not None:
+        variables, blocks = variables[:-1], pd.factorize(meta[random].astype(str))[0]
+        if blocks.max() + 1 == len(blocks) or blocks.max() < 1:
+            raise ValueError(f"(1 | {random}) needs repeated samples of several levels of '{random}', and {'every sample has a level of its own' if blocks.max() else 'all samples share one'}; leave it out of the formula.")
     for v in variables:
         col = meta[v]
         if col.astype(str).nunique() < 2:
@@ -152,7 +164,7 @@ def _design_matrix(metadata: pd.DataFrame | pd.Series, # per-sample variables, i
     for t in terms:
         coding[t] = tuple('numeric' if v in centers else 'contrast' if frozenset(t) - {v} in present else 'indicator' for v in t)
         present.add(frozenset(t))
-    design = dict(terms = terms, coding = coding, levels = levels, centers = centers, data = meta, samples = samples, formula = formula)
+    design = dict(terms = terms, coding = coding, levels = levels, centers = centers, data = meta, samples = samples, formula = formula, random = random, blocks = blocks)
     X, names = _encode(design, {v: meta[v].tolist() for v in variables})
     widths = [int(np.prod([len(levels[v]) - (how == 'contrast') if how != 'numeric' else 1 for v, how in zip(t, coding[t])])) for t in terms]
     ends, gone = np.cumsum([1] + widths), []
@@ -291,7 +303,7 @@ def _hypothesis(design: dict, # from _design_matrix
 
 def _layout(design: dict, # from _design_matrix
             hypothesis: tuple # (cols, L, label) from _hypothesis
-            ) -> dict: # 'variables' (the categorical variables that form the cells), 'cells' (cell tuples in level order), 'code' (cell index per sample), 'C' (the hypothesis over the cell means, or None where it involves a numeric variable), 'involved' (per cell, whether the hypothesis compares it), 'tested' (the cell variables whose levels it compares), 'term' (the term it tests, or None), 'block' (a factor pairing samples within its levels, or None), 'reduced' (the design of the cells and the block alone, or None where that is the design)
+            ) -> dict: # 'variables' (the categorical variables that form the cells), 'cells' (cell tuples in level order), 'code' (cell index per sample), 'C' (the hypothesis over the cell means, or None where it involves a numeric variable), 'involved' (per cell, whether the hypothesis compares it), 'tested' (the cell variables whose levels it compares), 'term' (the term it tests, or None), 'block' (a factor pairing samples within its levels, or None), 'reduced' (the design of the cells and the block alone, or None where that is the design), 'units' (independent units per cell: its samples, or with a random effect the levels of it they come from), 'n' (independent units in all, for the sample-size aware alpha: samples of one subject that share the tested variables are one)
     "The cells a hypothesis is about: the combinations of the categorical variables it involves and of those that share a term with them, so that a covariate or a block of subjects forms no cells, while a factor that interacts with a tested one does. Preprocessing, floors, absent features, variance and effect-size columns, and decompositions all work within these cells"
     levels, cols, L, label = design['levels'], list(hypothesis[0]), np.atleast_2d(hypothesis[1]), hypothesis[2]
     term = next((t for t in design['terms'] if ':'.join(t) == label), None)
@@ -335,5 +347,9 @@ def _layout(design: dict, # from _design_matrix
     reduced = None
     if cvars and len(keep) < len(design['terms']):
         meta = pd.DataFrame({v: pd.Categorical(data[v].astype(str), categories = levels[v]) for v in cvars + ([block] if block else [])}, index = data.index)
-        reduced = _design_matrix(meta, '~ ' + ' + '.join(':'.join(f'`{v}`' for v in t) for t in keep), samples = design['samples'])
-    return dict(variables = cvars, cells = cells, code = code, C = C, involved = involved, tested = tested, term = term, block = block, reduced = reduced)
+        if design['random']:
+            meta[design['random']] = data[design['random']]
+        reduced = _design_matrix(meta, '~ ' + ' + '.join([':'.join(f'`{v}`' for v in t) for t in keep] + [f"(1 | `{design['random']}`)"] * bool(design['random'])), samples = design['samples'])
+    units = [int((code == c).sum()) if design['random'] is None else len(set(design['blocks'][code == c])) for c in range(len(cells))]
+    n = len(data) if design['random'] is None else sum(units) if C is not None else len(np.unique(np.column_stack([design['blocks'], design['X'][:, [c for j, c in enumerate(cols) if weight[j] > 1e-12]]]), axis = 0))
+    return dict(variables = cvars, cells = cells, code = code, C = C, involved = involved, tested = tested, term = term, block = block, reduced = reduced, units = units, n = n)

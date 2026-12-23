@@ -1066,30 +1066,43 @@ def manova_wilks(balances: np.ndarray, # log-ratios x samples, without NaN
 def manova_design(balances: np.ndarray, # log-ratios x samples, without NaN
                   X: np.ndarray, # the design's rows of these samples (design['X'] from _design_matrix)
                   hypothesis: tuple, # (cols, L, label) from _hypothesis
-                  smallest: int # the fewest of these samples in a cell the hypothesis compares
+                  smallest: int, # the fewest of these samples (with blocks, of their subjects) in a cell the hypothesis compares
+                  blocks: np.ndarray | None = None, # with a random intercept, the subject of each of these samples, as an integer
+                  ratio: float = 0.0 # with blocks, the typical ratio of the variance between subjects to the one within them (the first value of _random_fit's 'pool')
                   ) -> tuple[float, float]: # (F statistic, p-value); NaN where the log-ratios do not fit in the smallest cell or the residual df, or the hypothesis cannot be estimated from these samples
-    "Wilks' lambda with Rao's F for a linear hypothesis of the multivariate linear model, which is manova_wilks for groups, covariates and interactions: the residuals of the whole design against those plus the hypothesis, which for a term is what the model without it leaves over the model with it (on the levels these samples have, as anova() of nested lm fits), and otherwise its Wald form"
-    Y, (cols, L) = balances.T, (list(hypothesis[0]), np.atleast_2d(hypothesis[1]))
+    "Wilks' lambda with Rao's F for a linear hypothesis of the multivariate linear model, which is manova_wilks for groups, covariates and interactions: the residuals of the whole design against those plus the hypothesis, which for a term is what the model without it leaves over the model with it (on the levels these samples have, as anova() of nested lm fits), and otherwise its Wald form; with a random intercept, the hypothesis against the mixture of the residuals within and between subjects its estimates vary by, as in _random_fit"
+    Y, X, (cols, L) = balances.T, np.asarray(X, dtype = float), (list(hypothesis[0]), np.atleast_2d(hypothesis[1]))
     p, Xc = len(balances), X[:, cols]
-    bf, _, rank, _ = np.linalg.lstsq(X, Y, rcond = None)
-    R = Y - X @ bf
-    dfe = len(Y) - rank
-    if ((np.abs(L) > 1e-12).sum(axis = 1) == 1).all() and np.allclose(np.abs(L).max(axis = 1), 1):
-        red = [k for k in range(len(cols)) if not np.abs(L[:, k]).any()]
-        (bc, _, rc, _), (br, _, rr, _) = [np.linalg.lstsq(Xc[:, c], Y, rcond = None) for c in (list(range(len(cols))), red)]
-        Rc, Rr, h = Y - Xc @ bc, Y - Xc[:, red] @ br, rc - rr
-        H = Rr.T @ Rr - Rc.T @ Rc
-    else:
-        sing, Vt = np.linalg.svd(Xc)[1:]
-        rc = int((sing > 1e-10 * sing.max()).sum())
-        if np.abs(L @ Vt[rc:].T).max(initial = 0) > 1e-8 * max(np.abs(L).max(), 1):
+    if blocks is not None:
+        st = _strata(X, blocks)
+        W, T, b, _ = _strata_weights(X, st, hypothesis, ratio = ratio)
+        if not len(W) or (b and not st['db']) or (b != 1 and not st['dw']):
             return np.nan, np.nan
-        LB, LV = L @ np.linalg.lstsq(Xc, Y, rcond = None)[0], L @ Vt[:rc].T / sing[:rc]
-        H, h = LB.T @ np.linalg.solve(LV @ LV.T, LB), len(L)
+        within, total = Y - st['means'](Y), Y - st['Qx'] @ (st['Qx'].T @ Y)
+        within = within - st['Qw'] @ (st['Qw'].T @ within)
+        parts = [(share * M / d, d) for share, M, d in ((1 - b, within.T @ within, st['dw']), (b, total.T @ total - within.T @ within, st['db'])) if share and d]
+        E, h, H = sum(M for M, _ in parts), len(W), (W @ Y).T @ np.linalg.solve(T, W @ Y)
+        dfe = np.trace(E) ** 2 / max(sum(np.trace(M) ** 2 / d for M, d in parts), 1e-300)
+        E = E * dfe
+    else:
+        bf, _, rank, _ = np.linalg.lstsq(X, Y, rcond = None)
+        E, dfe = (Y - X @ bf).T @ (Y - X @ bf), len(Y) - rank
+        if ((np.abs(L) > 1e-12).sum(axis = 1) == 1).all() and np.allclose(np.abs(L).max(axis = 1), 1):
+            red = [k for k in range(len(cols)) if not np.abs(L[:, k]).any()]
+            (bc, _, rc, _), (br, _, rr, _) = [np.linalg.lstsq(Xc[:, c], Y, rcond = None) for c in (list(range(len(cols))), red)]
+            Rc, Rr, h = Y - Xc @ bc, Y - Xc[:, red] @ br, rc - rr
+            H = Rr.T @ Rr - Rc.T @ Rc
+        else:
+            sing, Vt = np.linalg.svd(Xc)[1:]
+            rc = int((sing > 1e-10 * sing.max()).sum())
+            if np.abs(L @ Vt[rc:].T).max(initial = 0) > 1e-8 * max(np.abs(L).max(), 1):
+                return np.nan, np.nan
+            LB, LV = L @ np.linalg.lstsq(Xc, Y, rcond = None)[0], L @ Vt[:rc].T / sing[:rc]
+            H, h = LB.T @ np.linalg.solve(LV @ LV.T, LB), len(L)
     if not h or not 0 < p < min(dfe, smallest):
         return np.nan, np.nan
     ridge = np.eye(p) * 1e-6 * dfe  # the ridge of hotellings_t2, for nearly collinear balances
-    lam = np.exp(np.linalg.slogdet(R.T @ R + ridge)[1] - np.linalg.slogdet(R.T @ R + H + ridge)[1])
+    lam = np.exp(np.linalg.slogdet(E + ridge)[1] - np.linalg.slogdet(E + H + ridge)[1])
     s = np.sqrt((p ** 2 * h ** 2 - 4) / (p ** 2 + h ** 2 - 5)) if p ** 2 + h ** 2 > 5 else 1.0
     df1, df2 = p * h, s * (dfe - (p - h + 1) / 2) - (p * h - 2) / 2
     F = max((lam ** (-1 / s) - 1) * df2 / df1, 0.0)
@@ -1488,12 +1501,24 @@ def permanova_design(dist: np.ndarray | pd.DataFrame, # square distance matrix, 
                      permutations: int = 999, # number of permutations
                      random_state: int | np.random.Generator | None = None # optional random state for reproducibility
                      ) -> tuple[float, float]: # (pseudo-F, p-value); NaN where the design leaves no residual df
-    "PERMANOVA of a linear hypothesis of a design (McArdle and Anderson 2001), which for groups alone is permanova_with_permutation: what the hypothesis explains of the squared distances over what the whole design leaves, against permutations of the residuals of the design without the hypothesis (Freedman and Lane 1983), so that covariates, pairs, and other factors are held fixed"
+    "PERMANOVA of a linear hypothesis of a design (McArdle and Anderson 2001), which for groups alone is permanova_with_permutation: what the hypothesis explains of the squared distances over what the whole design leaves, against permutations of the residuals of the design without the hypothesis (Freedman and Lane 1983), so that covariates, pairs, and other factors are held fixed. With a random intercept, a comparison within subjects holds each subject fixed, one between them compares the subjects' centroids, and one that takes a single sample per subject uses those samples alone"
     def basis(A):
         u, s, _ = np.linalg.svd(A, full_matrices = False)
         return u[:, s > 1e-10 * max(s.max(initial = 0), 1e-300)]
 
     D2, X, Xc, L = np.square(np.asarray(dist, dtype = float)), design['X'], design['X'][:, list(hypothesis[0])], np.atleast_2d(hypothesis[1])
+    if design['random'] is not None:
+        st, blocks = _strata(X, design['blocks']), design['blocks']
+        W = _strata_weights(X, st, hypothesis)[0]
+        used, own = np.abs(W).max(axis = 0) > 1e-9, st['means'](W.T).T  # the samples compared, and the part of the comparison between subjects
+        if len(set(blocks[used])) == used.sum():
+            D2, X, Xc = D2[np.ix_(used, used)], X[used], Xc[used]
+        elif 2 * (own ** 2).sum() > (W ** 2).sum():
+            M = (st['Z'] / st['Z'].sum(axis = 0)).T
+            G = M @ (-0.5 * (D2 - D2.mean(axis = 0) - D2.mean(axis = 1)[:, None] + D2.mean())) @ M.T
+            D2, X, Xc = np.diag(G) + np.diag(G)[:, None] - 2 * G, M @ X, M @ Xc
+        else:
+            X, Xc, L = np.column_stack([X, st['Z']]), np.column_stack([Xc, st['Z']]), np.column_stack([L, np.zeros((len(L), st['Z'].shape[1]))])
     n, (s, vt) = len(D2), np.linalg.svd(L)[1:]
     Q0 = basis(Xc @ vt[int((s > 1e-10).sum()):].T)  # the model under the hypothesis
     Qh, Qx = basis(Xc - Q0 @ (Q0.T @ Xc)), basis(X)
@@ -1657,6 +1682,19 @@ def implied_by_containment(pvals: np.ndarray, # p-values of the tested motifs
     return implied
 
 
+def _inverse_trigamma(v: np.ndarray | float # positive values
+                      ) -> np.ndarray | float: # x with trigamma(x) = v
+    "Newton's inversion of the trigamma function (Smyth 2004)"
+    x = 0.5 / v + 0.5
+    for _ in range(50):
+        tri = polygamma(1, x)
+        dx = tri * (1 - tri / v) / polygamma(2, x)
+        x += dx
+        if np.max(np.abs(dx / x), initial = 0) < 1e-8:
+            break
+    return x
+
+
 def moderated_variance(residual_var: np.ndarray, # per-feature within-group variance
                        df_resid: float | np.ndarray,  # residual degrees of freedom of the design; per-feature when missingness makes it vary
                        neighbors: list[list[int]] | None = None  # per-feature indices of containment neighbors, for a local prior
@@ -1675,15 +1713,8 @@ def moderated_variance(residual_var: np.ndarray, # per-feature within-group vari
     if v <= 0 or not np.isfinite(v):
         d0 = cap  # variances look homogeneous, so shrink as hard as the cap allows
     else:
-        x = 0.5 / v + 0.5
-        for _ in range(50):  # Newton inversion of the trigamma function
-            tri = polygamma(1, x)
-            dx = tri * (1 - tri / v) / polygamma(2, x)
-            x += dx
-            if abs(dx / x) < 1e-8:
-                break
         # the prior may contribute a fraction of the typical feature's data, which stops a chance-homogeneous variance set from producing absurdly small p-values in tiny cohorts
-        d0 = float(np.clip(2 * x, 0.1, cap))
+        d0 = float(np.clip(2 * _inverse_trigamma(v), 0.1, cap))
     # Motifs that contain one another are measured on overlapping structures and so share measurement noise, which makes them a better variance reference than unrelated motifs
     prior = np.array([np.exp(np.mean(ls2[[j for j in nb + [i] if info[j]]])) if neighbors and any(info[j] for j in nb) else np.exp(np.mean(ls2[info]))
                       for i, nb in enumerate(neighbors if neighbors else [[]] * len(s2))])
@@ -1737,14 +1768,113 @@ def _block_correlation(Y: np.ndarray, # features x samples, NaN where unmeasured
     return max(float(np.tanh(z[k:len(z) - k].mean())), 0.0) if len(z) else 0.0
 
 
+def _strata(X: np.ndarray, # design, samples x columns
+            blocks: np.ndarray # the subject of each sample, as an integer
+            ) -> dict: # 'means' (a function: samples x columns to their subjects' means, per sample), 'Qx' and 'Qw' (orthonormal bases of the design and of its part within subjects), 'dw' and 'db' (residual df within and between subjects), 'k' (what a subject's variance is multiplied by in the mean square between subjects: the samples per subject, where all have the same number), 'size' (samples of its subject, per sample), 'Z' (subject indicators)
+    "Splits the residuals of a design into what varies within and between the levels of a random effect, as the error strata of a split-plot analysis"
+    Z = (blocks[:, None] == np.unique(blocks)).astype(float)
+    size = Z @ Z.sum(axis = 0)
+
+    def means(M):
+        return Z @ (Z.T @ M) / size[:, None]
+
+    (Qx, sx, _), (Qw, sw, _) = [np.linalg.svd(A, full_matrices = False) for A in (X, X - means(X))]
+    Qx, Qw = Qx[:, sx > 1e-10 * sx.max()], Qw[:, sw > 1e-10 * sx.max()]
+    dw = len(X) - Z.shape[1] - Qw.shape[1]
+    db = len(X) - Qx.shape[1] - dw
+    return dict(means = means, Qx = Qx, Qw = Qw, dw = dw, db = db, k = (len(X) - ((Z.T @ Qx) ** 2).sum()) / db if db else 1.0, size = size, Z = Z)
+
+
+def _strata_weights(X: np.ndarray, # design, samples x columns
+                    strata: dict, # from _strata
+                    hypothesis: tuple, # (cols, L, label) from _hypothesis
+                    ratio: float = 0.0 # variance between subjects over the variance within them; above 0, the estimates are by generalized least squares
+                    ) -> tuple[np.ndarray, np.ndarray, float, bool]: # (weights of the samples in each row's estimate, whose covariance over a sample's variance within subjects is weights @ weights.T, that covariance, share of the mean square between subjects in the error of the estimates (1 minus it is that of the one within), whether the rows are the hypothesis itself); without rows where the samples cannot test it
+    "The generalized least squares estimates of a hypothesis as weights over the samples, and which error stratum they are tested against: a comparison within subjects has share 0, one between subjects with equally many samples share 1. A term these samples cannot estimate whole is tested on what remains of it, as nested lm fits in R do"
+    Xc, L, shrink = X[:, list(hypothesis[0])], np.atleast_2d(hypothesis[1]), (1 - 1 / np.sqrt(1 + strata['size'] * max(ratio, 0.0)))[:, None]
+
+    def white(M):  # the symmetric square root of the inverse covariance, up to a constant
+        return M - shrink * strata['means'](M)
+
+    Xw = white(Xc)
+    W = white((L @ np.linalg.pinv(Xw, rcond = 1e-10)).T).T
+    whole = np.abs(W @ Xc - L).max(initial = 0) <= 1e-8 * max(np.abs(L).max(), 1)
+    if not whole:
+        W = W[:0]
+        if ((np.abs(L) > 1e-12).sum(axis = 1) == 1).all():
+            own = np.abs(L).any(axis = 0)
+            R = Xw[:, own] - Xw[:, ~own] @ np.linalg.lstsq(Xw[:, ~own], Xw[:, own], rcond = None)[0]
+            u, s, _ = np.linalg.svd(R, full_matrices = False)
+            W = white(u[:, s > 1e-8 * np.linalg.norm(Xw, 2)]).T
+    T = W @ W.T
+    share = float(np.trace(np.linalg.solve(T, (W @ strata['Z']) @ (W @ strata['Z']).T))) / len(W) / strata['k'] if len(W) else 0.0
+    return W, T, 0.0 if share < 1e-9 else 1.0 if abs(share - 1) < 1e-9 else share, whole
+
+
+def _random_fit(Y: np.ndarray, # features x samples, NaN where unmeasured
+                design: dict, # from _design_matrix, with a random effect; its 'pool' (from an earlier fit of the whole table) is used where it has one
+                hypothesis: tuple # (cols, L, label) from _hypothesis
+                ) -> dict: # as from _linear_fit, with 'pool' (between-over-within variance ratio typical of the table, spread of its logarithm across features)
+    "The linear mixed model with a random intercept, (1 | subject). Every feature has a mean square within and one between subjects, and each comparison is tested against the mixture of the two its estimate varies by, with Satterthwaite's df, which in balanced data are the exact tests of a split-plot analysis (paired tests within subjects, tests of subject means between them). Features share information in two ways: one typical ratio of the two variances sets the generalized least squares weights, and each mean square is shrunk toward the other times that ratio, as far as the ratio agrees across features beyond sampling error"
+    X, blocks, ok, pool = design['X'], design['blocks'], np.isfinite(Y), design.get('pool')
+    whole = _strata(X, blocks)
+    share = _strata_weights(X, whole, hypothesis)[2]
+    if (share and not whole['db']) or (share != 1 and not whole['dw']):
+        raise ValueError(f"'{design['formula']}' leaves no variance {'between' if share and not whole['db'] else 'within'} the levels of '{design['random']}' to test {hypothesis[2]} against; a comparison {'between them needs two or more of them per group' if share and not whole['db'] else 'within them needs more samples of each'}.")
+    masks, which = np.unique(ok, axis = 0, return_inverse = True)
+    groups = [(np.flatnonzero(which.ravel() == i), mask, _strata(X[mask], blocks[mask])) for i, mask in enumerate(masks) if mask.any()]
+    msw, msb, dw, db, k, rank = np.full((6, len(Y)), np.nan)
+    for rows, mask, st in groups:
+        y = Y[np.ix_(rows, mask)].T
+        within = y - st['means'](y)
+        ssw = ((within - st['Qw'] @ (st['Qw'].T @ within)) ** 2).sum(axis = 0)
+        ssb = np.maximum(((y - st['Qx'] @ (st['Qx'].T @ y)) ** 2).sum(axis = 0) - ssw, 0)
+        dw[rows], db[rows], k[rows], rank[rows] = st['dw'], st['db'], st['k'], st['Qx'].shape[1]
+        msw[rows], msb[rows] = ssw / max(st['dw'], 1), ssb / max(st['db'], 1)
+    use = (dw > 0) & (db > 0) & (msw > 1e-12) & (msb > 1e-12)
+    if pool is None:
+        ratio, spread = 0.0, np.inf
+        if use.any():
+            lr = np.log(msb[use] / msw[use]) - digamma(db[use] / 2) + np.log(db[use] / 2) + digamma(dw[use] / 2) - np.log(dw[use] / 2)
+            ratio = (np.exp(lr.mean()) - 1) / k[use].mean()
+            for _ in range(20):  # with equally many samples per feature this is the solution already
+                ratio = max(ratio + (lr - np.log1p(k[use] * ratio)).mean() / (k[use] / (1 + k[use] * ratio)).mean(), -0.999 / k[use].max())
+            if use.sum() >= 10:  # the spread of a ratio across fewer features says too little, and each stratum then stands on its own
+                spread = max(np.var(lr - np.log1p(k[use] * ratio), ddof = 1) - (polygamma(1, dw[use] / 2) + polygamma(1, db[use] / 2)).mean(), 0.0)
+        pool = (float(ratio), float(spread))
+    ratio, spread = pool
+    ew, eb = dw.copy(), db.copy()  # df with those of the prior
+    if np.isfinite(spread) and use.any():
+        typical, (w0, b0) = np.maximum(1 + k[use] * ratio, 1e-3), [2 * _inverse_trigamma(spread + polygamma(1, d[use] / 2)) for d in (db, dw)]
+        ew[use], eb[use] = dw[use] + w0, db[use] + b0
+        msw[use], msb[use] = (dw[use] * msw[use] + w0 * msb[use] / typical) / ew[use], (db[use] * msb[use] + b0 * msw[use] * typical) / eb[use]
+    q = len(np.atleast_2d(hypothesis[1]))
+    est, var, ssh, s2, dfr, n, qs = np.full((len(Y), q), np.nan), *np.full((6, len(Y)), np.nan)
+    for rows, mask, st in groups:
+        W, T, b, full = _strata_weights(X[mask], st, hypothesis, ratio = ratio)
+        if not len(W) or (b and not st['db']) or (b != 1 and not st['dw']):
+            continue
+        e = Y[np.ix_(rows, mask)] @ W.T
+        ssh[rows], qs[rows] = (e * np.linalg.solve(T, e.T).T).sum(axis = 1), len(W)
+        if full:
+            est[rows], var[rows] = e, T[0, 0] if q == 1 else np.nan
+        pw, pb = (1 - b) * msw[rows], b * msb[rows]
+        s2[rows] = np.maximum(pw + pb, np.minimum(msw[rows], msb[rows]) if b > 1 else 0)
+        with np.errstate(divide = 'ignore', invalid = 'ignore'):
+            dfr[rows], n[rows] = [np.where(s2[rows] > 0, s2[rows] ** 2 / (pw ** 2 / np.maximum(a, 1) + pb ** 2 / np.maximum(c, 1)), (b != 1) * a + (b != 0) * c) for a, c in ((ew[rows], eb[rows]), (dw[rows], db[rows]))]
+    return dict(ssr = s2 * dfr, dfr = dfr, n = n + rank, full = rank == X.shape[1], scale = 1.0, sd = np.sqrt(np.where(db > 0, msw + (msb - msw) / k, msw)), est = est, ssh = ssh, q = qs, var = var, pool = pool)
+
+
 def _linear_fit(Y: np.ndarray, # features x samples, in the order of the design's samples, NaN where unmeasured
                 design: dict, # from _design_matrix
                 hypothesis: tuple | None = None, # (cols, L, label) from _hypothesis
                 blocks: np.ndarray | None = None, # block of each sample, for samples that are not independent
                 rho: float = 0.0 # correlation of the samples of one block, as from _block_correlation; above 0, the fit is by generalized least squares
-                ) -> dict: # 'ssr', 'dfr', 'n' (units fit: samples, or pairs within subjects), 'full' (whether no column dropped out), 'scale' (2 where pairs within subjects were fit as their differences, else 1); with a hypothesis 'est' (features x its rows), 'ssh', 'q' (its degrees of freedom) and, for one row, 'var' (its variance over the residual variance); NaN for a feature the samples it was measured in cannot fit or test
-    "Least squares of every feature on a design, over the samples it was measured in, as R's lm does (a column those samples leave empty or confounded drops out, which leaves a hypothesis testable as long as it does not involve that column, and a term is then tested on the levels that remain, as anova() of nested lm fits does). A design of cells alone (each combination of its categorical variables its own mean) is solved in closed form, as cell means and the variance pooled within them; a subject term with at most two samples per subject, as the differences within subjects, which a paired two-group or paired 2 x 2 design turns into cells again"
+                ) -> dict: # 'ssr', 'dfr', 'n' (units fit: samples, or pairs within subjects), 'full' (whether no column dropped out), 'scale' (2 where pairs within subjects were fit as their differences, else 1), 'sd' (residual standard deviation of the units fit, with a random effect that of one sample, between and within subjects together); with a hypothesis 'est' (features x its rows), 'ssh', 'q' (its degrees of freedom) and, for one row, 'var' (its variance over the residual variance); NaN for a feature the samples it was measured in cannot fit or test
+    "Least squares of every feature on a design, over the samples it was measured in, as R's lm does (a column those samples leave empty or confounded drops out, which leaves a hypothesis testable as long as it does not involve that column, and a term is then tested on the levels that remain, as anova() of nested lm fits does). A design of cells alone (each combination of its categorical variables its own mean) is solved in closed form, as cell means and the variance pooled within them; a subject term with at most two samples per subject, as the differences within subjects, which a paired two-group or paired 2 x 2 design turns into cells again; a random intercept, by _random_fit"
     X, Y = design['X'], np.asarray(Y, dtype = float)
+    if design.get('random') is not None:
+        return _random_fit(Y, design, hypothesis)
     if rho > 0:  # samples of a block correlate: whitened over the samples a feature was measured in, they are independent again
         out, ok, V = {}, np.isfinite(Y), np.where(np.asarray(blocks)[:, None] == np.asarray(blocks), rho, 0.0) + (1 - rho) * np.eye(len(X))
         for mask in np.unique(ok, axis = 0):
@@ -1811,7 +1941,8 @@ def _linear_fit(Y: np.ndarray, # features x samples, in the order of the design'
             if rf > rr:
                 ssh[i], q[i] = ((Y[i, m] - Xc[m][:, red] @ br) ** 2).sum() - ((Y[i, m] - Xc[m] @ bf) ** 2).sum(), rf - rr
     q[np.isnan(ssh)] = np.nan
-    out = dict(ssr = ssr / scale, dfr = dfr, n = n, full = full, scale = scale)
+    with np.errstate(divide = 'ignore', invalid = 'ignore'):
+        out = dict(ssr = ssr / scale, dfr = dfr, n = n, full = full, scale = scale, sd = np.sqrt(ssr / dfr))
     if hypothesis is not None:
         out.update(est = np.where(fin[:, None], est, np.nan), ssh = ssh / scale, q = q, var = np.where(fin, W[:, 0, 0] * scale, np.nan) if len(L) == 1 else np.full(len(Y), np.nan))
     return out
@@ -2039,102 +2170,6 @@ def get_glycoform_diff(df_res: pd.DataFrame, # result from .motif.analysis.get_d
             object.__setattr__(df_out, attr, getattr(df_res, attr))
     df_out.attrs.update({**df_res.attrs, 'alpha': alpha, 'test': 'Cauchy combination test', 'level': level})
     return df_out.sort_values(by = 'corr p-val')
-
-
-def get_glm(group: pd.DataFrame, # longform data of glycoform abundances for a glycosite
-            glycan_features: list[str] = ['H', 'N', 'A', 'F', 'G'], # extracted glycan features to consider as variables
-            scale_var: float = 0, # scale uncertainty of a sample's log-ratio, added to the residual variance
-            sample_design: pd.DataFrame | None = None, # per-sample design matrix (samples x columns, from a formula), in place of the intercept and Condition; needs a Sample column
-            contrast: np.ndarray | None = None, # with sample_design, the comparison of its columns that is tested, as one row of weights
-            block: pd.Series | None = None # with sample_design, the subject of each sample (indexed by sample name) for paired samples: each subject's own glycan profile (intercept and feature slopes) is fit within it, and subjects are the unit of replication
-            ) -> tuple[tuple[pd.Series, pd.Series] | str, list[str]]: # ((coefficients, p-values) per term, or a failure message; retained variables); with sample_design, the contrast of the intercepts ('Condition') and of each feature's slope ('{feature}_Condition')
-    "given glycoform data from a glycosite, constructs & fits a GLM formula for main+interaction effects"
-    retained_vars = [c for c in glycan_features if c in group.columns and max(group[c]) > 0]
-    if not retained_vars:
-        return ("No variables retained", [])
-    terms = ['Condition']
-    for col in retained_vars:  # Main and interaction effects
-        terms += [col, f'{col}_Condition']
-    try:
-        # every column of the sample design, once as such and once per feature: each feature's effect on abundance is modeled by the design, which for Condition are its main effect and its interaction
-        base = np.column_stack([np.ones(len(group)), group['Condition'].values.astype(float)]) if sample_design is None else sample_design.loc[group['Sample']].to_numpy(dtype = float)
-        X = np.column_stack([base] + [base * group[c].values.astype(float)[:, None] for c in retained_vars])
-        y = group['Abundance'].values.astype(float)
-        absorbed = 0
-        if block is not None:
-            # paired samples: the pairing factor gives each subject its own glycan profile, its intercept and feature slopes, which only that subject's rows inform, so they are projected out
-            # within each subject instead of fit as columns (thousands of them with every feature, beyond 10 s per site at 45 subjects)
-            subj = block.loc[group['Sample']].to_numpy()
-            Phi, Z = np.column_stack([np.ones(len(group))] + [group[c].values.astype(float) for c in retained_vars]), np.column_stack([y, X])
-            for k in pd.unique(subj):
-                r = subj == k
-                Z[r] -= Phi[r] @ np.linalg.lstsq(Phi[r], Z[r], rcond = None)[0]
-                absorbed += np.linalg.matrix_rank(Phi[r])
-            y, X = Z[:, 0], Z[:, 1:]
-        beta, *_ = np.linalg.lstsq(X, y, rcond = None)
-        rank = np.linalg.matrix_rank(X) + absorbed
-        if X.shape[0] - rank < 1:
-            return ("GLM fitting failed: insufficient residual degrees of freedom", [])
-        A, e = np.linalg.pinv(X.T @ X), y - X @ beta
-        if block is not None or 'Sample' in group:
-            # The glycoforms of one sample share its deviations from its group, so the sample is the unit of replication (the subject, for paired samples): the variance is clustered by it, with the
-            # degrees of freedom of the comparison of samples by their design; rows treated as independent called 35% of IgG glycosites between random halves of healthy donors
-            clusters, uniq = pd.factorize(group['Sample'] if block is None else subj)
-            n_clusters = clusters.max() + 1
-            if block is None:
-                dof = n_clusters - (2 if sample_design is None else np.linalg.matrix_rank(sample_design.loc[uniq].to_numpy(dtype = float)))
-            else:  # the subjects, less the design's columns within subjects
-                seen = group['Sample'].unique()
-                dof = 2 * n_clusters - np.linalg.matrix_rank(np.column_stack([block.loc[seen].to_numpy()[:, None] == uniq[None, :], sample_design.loc[seen].to_numpy(dtype = float)]))
-            if dof < 1:
-                return ("GLM fitting failed: fewer than three samples" if block is None else "GLM fitting failed: too few subjects for the design", [])
-            U = np.zeros((n_clusters, X.shape[1]))
-            np.add.at(U, clusters, X * e[:, None])
-            V = A @ U.T @ U @ A * n_clusters / (n_clusters - 1) * (X.shape[0] - 1) / (X.shape[0] - rank)
-        else:
-            dof = X.shape[0] - rank
-            V = A * (e ** 2).sum() / dof
-        if sample_design is None:
-            se = np.sqrt(np.diag(V) + np.diag(A) * scale_var)
-            names = ['Intercept'] + terms
-            return (pd.Series(beta, index = names), pd.Series(2 * stdtr(dof, -np.abs(beta / se)), index = names)), retained_vars
-        K = np.kron(np.eye(1 + len(retained_vars)), np.atleast_2d(contrast))  # the contrast within each block of the design
-        est, se = K @ beta, np.sqrt(np.diag(K @ V @ K.T) + np.diag(K @ A @ K.T) * scale_var)
-        names = ['Condition'] + [f'{c}_Condition' for c in retained_vars]
-        return (pd.Series(est, index = names), pd.Series(2 * stdtr(dof, -np.abs(est / se)), index = names)), retained_vars
-    except Exception as e:
-        return (f"GLM fitting failed: {str(e)}", [])
-
-
-def process_glm_results(df: pd.DataFrame, # long-form per-site log-ratios: one row per glycoform and sample, with Glycosite, Sample, Condition, Abundance, and the glycan features
-                        alpha: float, # significance threshold
-                        glycan_features: list[str], # extracted glycan features to consider as variables
-                        scale_var: float = 0, # scale uncertainty of a sample's log-ratio, added to the residual variance
-                        sample_design: pd.DataFrame | None = None, # per-sample design matrix (samples x columns, from a formula), in place of Condition
-                        contrast: np.ndarray | None = None, # with sample_design, the comparison of its columns that is tested, as one row of weights
-                        block: pd.Series | None = None # with sample_design, the subject of each sample for paired samples, as get_glm takes it
-                        ) -> pd.DataFrame: # regression coefficients, p-values, and significance for each condition/interaction
-    "tests for interaction effects of glycan features and the condition on glycoform abundance via a GLM"
-    results = df.groupby('Glycosite', group_keys = False)[df.columns].apply(lambda x: get_glm(x.reset_index(drop = True), glycan_features = glycan_features, scale_var = scale_var, sample_design = sample_design, contrast = contrast, block = block))
-    all_retained_vars = set()
-    for _, retained_vars in results:
-        all_retained_vars.update(retained_vars)
-    int_terms = ['Condition'] + [f'{v}_Condition' for v in sorted(all_retained_vars)]
-    out = {idx: [v[1].get(term, 1.0) for term in int_terms] if not isinstance(v, str) else [1.0] * len(int_terms) for
-           idx, (v, _) in results.items()}
-    out2 = {idx: [v[0].get(term, 0.0) for term in int_terms] if not isinstance(v, str) else [0.0] * len(int_terms) for
-            idx, (v, _) in results.items()}
-    df_pvals = pd.DataFrame(out).T
-    df_coefs = pd.DataFrame(out2).T
-    df_pvals.columns = int_terms
-    df_coefs.columns = int_terms
-    df_out = pd.DataFrame(index = df_pvals.index)
-    for term in int_terms:
-        corrpvals, significance = correct_multiple_testing(df_pvals[term], alpha)
-        df_out[f'{term}_coefficient'] = df_coefs[term]
-        df_out[f'{term}_corr_pval'] = corrpvals
-        df_out[f'{term}_significant'] = significance
-    return df_out.sort_values(by = 'Condition_corr_pval')
 
 
 def partial_corr(x: np.ndarray, # typically values from a column or row

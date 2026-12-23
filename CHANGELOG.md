@@ -42,7 +42,8 @@
 - `get_time_series` and `get_lectin_array` take `formula`, `test`, and `metadata` (`formula = '~ day * group'` tests trends that differ between groups) (ca0bfa6)
 - `get_glycoshift_per_site` takes `formula`, `contrast`, and `metadata` (`formula = '~ subject + group'` compares glycan shifts within subjects) (ca0bfa6)
 - `get_biodiversity` takes `formula`, `test`, and `metadata` (`formula = '~ treatment + batch'`), for alpha and beta diversity (bb74240)
-- `get_cosinor` takes `formula`, `test`, and `metadata` (`formula = '~ rhythm * diet'` tests rhythms that differ between groups) ()
+- `get_cosinor` takes `formula`, `test`, and `metadata` (`formula = '~ rhythm * diet'` tests rhythms that differ between groups) (53cfe2f)
+- Formulas take a random intercept for repeated samples (`formula = '~ group * day + (1 | subject)'`) ()
 
 ##### Changed 🔄
 - `get_differential_expression` and `get_glycanova` are faster on glycoproteomics data (5be93a1)
@@ -50,9 +51,12 @@
 - With covariates, effect sizes, equivalence tests, and post-hoc tests use the fitted model (residual SD; partial omega² in `get_glycanova`) (f806ac8)
 - `get_glycanova(interaction = ...)` tests part contexts with an empty cell on their remaining df, as R does (f806ac8)
 - `get_differential_expression(interaction = ..., paired = True)` tests Levene across the four cells (f806ac8)
-- `get_lectin_array` tests every motif (`p-val`, `corr p-val`, `significant`) instead of sorting scores into tiers (`significance`) ()
-- `get_time_series` moderates variances ()
-- `get_time_series`, `get_jtk`, and `get_cosinor` test glycoforms within their glycosite ()
+- `get_lectin_array` tests every motif (`p-val`, `corr p-val`, `significant`) instead of sorting scores into tiers (`significance`) (53cfe2f)
+- `get_time_series` moderates variances (53cfe2f)
+- `get_time_series`, `get_jtk`, and `get_cosinor` test glycoforms within their glycosite (53cfe2f)
+- `paired = True` fits a random intercept per pair in `get_differential_expression`, `get_glycoshift_per_site`, and `get_biodiversity` ()
+- `get_glycoshift_per_site` moderates variances ()
+- `get_biodiversity` moderates variances across glycosites ()
 
 ##### Fixed 🐛
 - `get_differential_expression(paired = True)` sets the equivalence margin from the SD of the paired differences (f806ac8)
@@ -63,8 +67,8 @@
 - `get_biodiversity(circadian = True)` takes a single number as `periods` (bb74240)
 - `get_biodiversity` names the problem when a table holds no measured value (bb74240)
 - `get_glycanova` refuses repeated sample names instead of mixing up their values (bb74240)
-- `get_cosinor` fits every sample instead of the timepoint means and accounts for batch effects of whole timepoints ()
-- `get_jtk` and `get_biodiversity(circadian = True)` correct their p-values for the phases and periods tried ()
+- `get_cosinor` fits every sample instead of the timepoint means and accounts for batch effects of whole timepoints (53cfe2f)
+- `get_jtk` and `get_biodiversity(circadian = True)` correct their p-values for the phases and periods tried (53cfe2f)
 
 ### glycan_data
 #### loader
@@ -72,18 +76,21 @@
 - `GlycoDataFrame.metadata` holds a dataset's per-sample variables, such as `subject` or `day` (1bf6a0e)
 
 ##### Fixed 🐛
-- `glycan_binding` names D-fucose `D-Fuc` instead of `6dGal` in two glycans ()
+- `glycan_binding` names D-fucose `D-Fuc` instead of `6dGal` in two glycans (1ada38b)
 
 #### stats
 ##### Added ✨
 - `censored_contrast_test` and `manova_design` test any contrast of a linear model, for absent features and compositional shifts (f806ac8)
 - `permanova_design` tests any hypothesis of a linear model by PERMANOVA; `anosim` takes `pairs` (bb74240)
-- `get_glm` and `process_glm_results` take a per-sample `sample_design` with its `contrast`, and the `block` of paired samples (ca0bfa6)
+- `manova_design` and `permanova_design` test designs with a random intercept ()
+
+##### Deprecated ⚠️
+- Removed `get_glm` and `process_glm_results` ()
 
 ##### Fixed 🐛
 - `moderated_variance` leaves zero variances, such as a glycosite's reference glycoform, out of the prior (1bf6a0e)
 - `impute_biosynthetic` no longer depends on the order of samples or glycans (ca0bfa6)
-- `cosinor_fit` fits every sample instead of the timepoint means ()
+- `cosinor_fit` fits every sample instead of the timepoint means (53cfe2f)
 
 ### network
 #### biosynthesis
@@ -91,3 +98,6 @@
 - `get_differential_biosynthesis` takes `formula`, `contrast`, and `metadata` (`formula = '~ group + C(day)'`) (ca0bfa6)
 - `get_biosynthetic_coherence` takes `formula`, `contrast`, and `metadata` (`formula = '~ group + batch'`) (bb74240)
 - `get_differential_biosynthesis` takes tables with the glycans in the index (bb74240)
+
+##### Changed 🔄
+- `paired = True` fits a random intercept per pair in `get_differential_biosynthesis` and `get_biosynthetic_coherence` ()

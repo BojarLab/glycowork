@@ -64,7 +64,7 @@ from glycowork.glycan_data.stats import (
     pi0_tst, TST_grouped_benjamini_hochberg, compare_inter_vs_intra_group,
     correct_multiple_testing, bh_adjust, partial_corr, estimate_technical_variance, MissForest, impute_and_normalize,
     impute_biosynthetic,
-    variance_based_filtering, get_glycoform_diff, get_glm, process_glm_results,
+    variance_based_filtering, get_glycoform_diff,
     replace_outliers_winsorization, perform_tests_monte_carlo, hsic, pvca, cosinor_fit, spearman_exact_pvals, _studentized_range_sf, detection_test, _moderated_test, JTKTest
 )
 from glycowork.glycan_data.design import _parse_formula, _design_matrix, _hypothesis
@@ -4403,83 +4403,6 @@ def test_split_glycoform_id():
     assert split_glycoform_id('Gal(b1-4)Glc') == ('', 'Gal(b1-4)Glc')
 
 
-def test_get_glm():
-    # Test GLM fitting
-    data = pd.DataFrame({
-        'Glycosite': ['Site1'] * 8 + ['Site2'] * 8,
-        'Abundance': [1.0, 1.2, 0.8, 1.1, 1.3, 0.9, 1.4, 0.7,  # Site1 abundances
-                     2.0, 2.2, 1.8, 2.1, 2.3, 1.9, 2.4, 1.7],  # Site2 abundances
-        'Condition': [0, 0, 0, 0, 1, 1, 1, 1] * 2,
-        'H': [1, 2, 1, 2, 1, 2, 1, 2] * 2,
-        'N': [2, 3, 2, 3, 2, 3, 2, 3] * 2
-    })
-    before = list(data.columns)
-    model, variables = get_glm(data)
-    assert list(data.columns) == before  # the interaction columns are scratch for the fit
-    if not isinstance(model, str):  # If model fitting succeeded
-        params, pvalues = model
-        assert list(params.index) == list(pvalues.index) == ['Intercept', 'Condition', 'H', 'H_Condition', 'N',
-                                                             'N_Condition']
-        assert params.notna().all() and ((pvalues >= 0) & (pvalues <= 1)).all()
-        assert len(variables) > 0
-    # all retained features have max == 0 → early return
-    data_empty = pd.DataFrame({'H': [0, 0, 0, 0], 'N': [0, 0, 0, 0],
-                               'Abundance': [1., 2., 1., 2.], 'Condition': [0, 0, 1, 1]})
-    result, vars_ = get_glm(data_empty)
-    assert result == "No variables retained"
-    assert vars_ == []
-    # GLM fit raises → returns failure message
-    with patch('numpy.linalg.lstsq', side_effect = ValueError("forced")):
-        result, vars_ = get_glm(data)
-        assert "GLM fitting failed" in result
-    # the glycoforms of a sample are clustered by it, so two samples leave no degrees of freedom
-    two = pd.DataFrame({'Abundance': [1.0, 2.0, 3.0, 4.0, 2.5, 3.5], 'Condition': [0, 0, 0, 1, 1, 1], 'H': [5, 4, 3, 5, 4, 3], 'Sample': ['a'] * 3 + ['b'] * 3})
-    assert get_glm(two) == ("GLM fitting failed: fewer than three samples", [])
-    # as many parameters as samples leaves no residual degrees of freedom
-    data_saturated = pd.DataFrame({'Abundance': [1.0, 2.0], 'Condition': [0, 1], 'H': [0.0, 1.0], 'N': [1.0, 0.0]})
-    result, vars_ = get_glm(data_saturated)
-    assert "insufficient residual degrees of freedom" in result
-    # the sample is the unit of replication: when the glycoforms of each sample shift together, their rows are no independent replicates
-    rng = np.random.default_rng(0)
-    clustered = pd.DataFrame({'Sample': np.repeat([f's{i}' for i in range(6)], 5), 'Condition': np.repeat([0, 0, 0, 1, 1, 1], 5), 'H': np.tile(np.arange(5.0), 6)})
-    clustered['Abundance'] = clustered.H * (0.5 + np.repeat(rng.normal(0, 1, 6), 5)) + rng.normal(0, 0.1, 30)
-    p_clustered = get_glm(clustered, glycan_features = ['H'])[0][1]['H_Condition']
-    p_rows = get_glm(clustered.drop(columns = 'Sample'), glycan_features = ['H'])[0][1]['H_Condition']
-    assert p_rows < p_clustered
-    # a per-sample design and the contrast of its columns give the same model as Condition
-    design = pd.DataFrame({'one': 1.0, 'condition': [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, index = [f's{i}' for i in range(6)])
-    coefs, pvals = get_glm(clustered, glycan_features = ['H'], sample_design = design, contrast = np.array([0.0, 1.0]))[0]
-    assert list(coefs.index) == ['Condition', 'H_Condition'] and np.isclose(pvals['H_Condition'], p_clustered, rtol = 1e-10)
-    # paired samples: each subject's own glycan profile is fit within it, so with complete pairs the shifts are the regression of the differences within subjects on the features
-    rows, base = [], rng.normal(0, 1, (8, 6))
-    for k in range(8):
-        for g in (0, 1):
-            rows += [dict(Sample = f's{k}_{g}', Row = j, H = float(j), Abundance = base[k, j] + g * 0.3 * j + rng.normal(0, 0.2)) for j in range(6)]
-    pairs = pd.DataFrame(rows)
-    design = pd.DataFrame({'group': [0.0, 1.0] * 8}, index = [f's{k}_{g}' for k in range(8) for g in (0, 1)])
-    coefs = get_glm(pairs, glycan_features = ['H'], sample_design = design, contrast = np.array([1.0]), block = pd.Series(np.repeat([f'k{k}' for k in range(8)], 2), index = design.index))[0][0]
-    D = pairs.pivot_table(index = 'Sample', columns = 'Row', values = 'Abundance')
-    d = (D.loc[[f's{k}_1' for k in range(8)]].to_numpy() - D.loc[[f's{k}_0' for k in range(8)]].to_numpy()).ravel()
-    assert np.allclose(coefs.to_numpy(), np.linalg.lstsq(np.column_stack([np.ones(48), np.tile(np.arange(6.0), 8)]), d, rcond = None)[0])
-
-
-def test_process_glm_results():
-    # Test GLM results processing
-    data = pd.DataFrame({
-        'Glycosite': ['Site1'] * 8 + ['Site2'] * 8,
-        'Abundance': [1.0, 1.2, 0.8, 1.1, 1.3, 0.9, 1.4, 0.7,  # Site1 abundances
-                     2.0, 2.2, 1.8, 2.1, 2.3, 1.9, 2.4, 1.7],  # Site2 abundances
-        'Condition': [0, 0, 0, 0, 1, 1, 1, 1] * 2,
-        'H': [1, 2, 1, 2, 1, 2, 1, 2] * 2,
-        'N': [2, 3, 2, 3, 2, 3, 2, 3] * 2
-    })
-    result = process_glm_results(data, 0.05, ['H', 'N'])
-    assert 'Condition_coefficient' in result.columns
-    assert 'Condition_corr_pval' in result.columns
-    assert 'Condition_significant' in result.columns
-    assert result.shape[0] == len(['Site1', 'Site2'])
-
-
 def test_replace_outliers_winsorization():
     # Test Winsorization-based outlier replacement
     data = pd.Series([1, 2, 3, 10, 2, 3, 1, 2, 3, 1])  # 10 is an outlier
@@ -7708,11 +7631,12 @@ def test_formula_contrasts():
     cov = meta['age']
     assert cmp(get_differential_expression(df_m, group1 = wt, group2 = ko, motifs = True, covariates = cov, random_state = 0),
                get_differential_expression(df_m, formula = '~ genotype + age', metadata = meta, motifs = True, random_state = 0), cols)
-    # paired samples are a subject term; the second pair of groups of an interaction its difference in differences
+    # paired samples are a random intercept per pair, with effect sizes and redistribution of the differences within pairs; the second pair of groups of an interaction its difference in differences
     paired_m = meta.iloc[:12].assign(subject = [f'p{i % 6}' for i in range(12)])
     sub = df_m.iloc[:, :13]
-    assert cmp(get_differential_expression(sub, group1 = samples_m[:6], group2 = samples_m[6:12], paired = True, motifs = True, random_state = 0),
-               get_differential_expression(sub, formula = '~ subject + treatment', metadata = paired_m, motifs = True, random_state = 0), cols)
+    pairs = get_differential_expression(sub, group1 = samples_m[:6], group2 = samples_m[6:12], paired = True, motifs = True, random_state = 0)
+    assert cmp(pairs, get_differential_expression(sub, formula = '~ (1 | subject) + treatment', metadata = paired_m, motifs = True, random_state = 0), ['Log2FC', 'p-val', 'corr p-val', 'corr Levene p-val'])
+    assert cmp(pairs, get_differential_expression(sub, formula = '~ subject + treatment', metadata = paired_m, motifs = True, random_state = 0), ['Log2FC', 'Effect size', 'corr Levene p-val', 'Redistribution p-val', 'Residual p-val', 'Share shift'])
     old = get_differential_expression(df_m, group1 = samples_m[:6], group2 = samples_m[12:18], interaction = (samples_m[6:12], samples_m[18:]), random_state = 0)
     new = get_differential_expression(df_m, formula = '~ genotype * treatment', contrast = 'genotype:treatment', metadata = meta.assign(genotype = meta['genotype'].astype(str).replace({'WT': 'a', 'KO': 'b'})), random_state = 0)
     assert cmp(old, new, cols[:5])
@@ -8112,6 +8036,37 @@ def test_get_biodiversity_glycoproteomics():
     gp.insert(0, 'ID', sites)
     gp.loc[gp['ID'].str.startswith('P2_'), ['a1', 'a2']] = np.nan
     assert all(m.startswith('P1_10_') for m in get_biodiversity(gp, group1 = ['a1', 'a2', 'a3'], group2 = ['b1', 'b2', 'b3'], metrics = ['alpha'], glycoproteomics = True)[0]['Metric'])
+
+
+def test_get_biodiversity_glycoproteomics_moderated():
+    # the variance of each index is moderated over all glycosites
+    rng, g1, g2 = np.random.default_rng(0), ['a1', 'a2', 'a3', 'a4'], ['b1', 'b2', 'b3', 'b4']
+    table = pd.DataFrame(rng.lognormal(3, 0.3, (60, 8)), columns = g1 + g2, index = [f'P{i // 3}_10_{c}' for i, c in zip(range(60), ['H5N4', 'H5N4A1', 'H5N4A2'] * 20)])
+    run = lambda table, **kwargs: get_biodiversity(table.rename_axis('ID').reset_index(), metrics = ['alpha'], glycoproteomics = True, **kwargs)[0]
+    share = preprocess_data(table.rename_axis('ID').reset_index(), group1 = g1, group2 = g2, experiment = 'diff', glycoproteomics = True, impute = False, random_state = 0, motif_dag = False)[1].loc[table.index, g1 + g2].to_numpy().reshape(20, 3, 8)
+    share = share / share.sum(axis = 1, keepdims = True)
+    H, sites = -(share * np.log(share)).sum(axis = 1), [f'P{i}_10_shannon_diversity' for i in range(20)]
+    d, res = H[:, 4:] - H[:, :4], run(table, group1 = g1, group2 = g2)
+    assert np.allclose(res.set_index('Metric').loc[sites, 'p-val'], _moderated_test((H[:, :4].var(axis = 1, ddof = 1) + H[:, 4:].var(axis = 1, ddof = 1)) / 2, 6, est = d.mean(axis = 1), var = 0.5)[0]) and res.attrs['test'].startswith('moderated')
+    # pairs have a random intercept each, and a site with two complete pairs keeps the samples measured without their partner
+    holes, subjects = table.copy(), pd.DataFrame({'group': ['a'] * 4 + ['b'] * 4, 'subject': list('stuv') * 2}, index = g1 + g2)
+    holes.loc[[i for i in table.index if i.startswith('P1_')], 'a1'], holes.loc[[i for i in table.index if i.startswith('P2_')], ['a1', 'a2', 'b3']] = np.nan, np.nan
+    pairs, by_formula = [run(table, **k).set_index('Metric')['p-val'] for k in (dict(group1 = g1, group2 = g2, paired = True), dict(formula = '~ group + (1 | subject)', metadata = subjects))]
+    assert np.allclose(pairs, by_formula.loc[pairs.index]) and (pairs.loc[sites] < 0.05).sum() <= 3
+    pairs = run(holes, group1 = g1, group2 = g2, paired = True).set_index('Metric')['p-val']
+    assert not pairs.index.str.startswith('P2_').any() and 'P1_10_shannon_diversity' in pairs.index and len(pairs) == 57
+    several = run(table, group1 = [1, 1, 1, 2, 2, 2, 3, 3], group2 = []).set_index('Metric')
+    groups = [H[:, :3], H[:, 3:6], H[:, 6:]]
+    ssw = sum(((g - g.mean(axis = 1, keepdims = True)) ** 2).sum(axis = 1) for g in groups)
+    ssb = sum(g.shape[1] * (g.mean(axis = 1) - H.mean(axis = 1)) ** 2 for g in groups)
+    assert np.allclose(several.loc[[f'{s} (ANOVA)' for s in sites], 'p-val'], _moderated_test(ssw / 5, 5, ssh = ssb, q = 2)[0])
+    meta = pd.DataFrame({'group': list('uuuuvvvv'), 'batch': list('klklklkl')}, index = g1 + g2)
+    assert run(table, formula = '~ group + batch', metadata = meta).attrs['test'] == 'moderated linear model of group per metric'
+    # a site with one glycoform in every sample of a group shows no variance there, so its p-value is no smaller than that of complete separation
+    table.loc[['P0_10_H5N4A1', 'P0_10_H5N4A2'], g1] = 0.0
+    assert run(table, group1 = g1, group2 = g2).set_index('Metric').filter(like = 'P0_10_', axis = 0)['p-val'].min() >= 2 / 70
+    table.loc['P0_10_H5N4A1', g1] = [1e-4, 0.0, 2e-4, 0.0]  # nor does one with traces of a second glycoform
+    assert run(table, group1 = g1, group2 = g2).set_index('Metric').loc[['P0_10_shannon_diversity', 'P0_10_simpson_diversity'], 'p-val'].min() >= 2 / 70
 
 
 def test_permanova_design():
@@ -9366,10 +9321,31 @@ def test_get_glycoshift_per_site_glycan_class():
     lv = df.metadata['group'].astype(str)
     by_formula = get_glycoshift_per_site(df, formula = '~ group', contrast = ('group', lv[list(df.group2)[0]], lv[list(df.group1)[0]]), random_state = 42)
     pd.testing.assert_frame_equal(by_formula, out)
-    assert by_formula.attrs['test'].startswith('clustered GLM of group')
+    assert by_formula.attrs['test'].startswith('moderated t-test of group')
     pd.testing.assert_frame_equal(get_glycoshift_per_site(df.set_index(df.columns[0]), formula = '~ group', metadata = df.metadata, contrast = ('group', lv[list(df.group2)[0]], lv[list(df.group1)[0]]), random_state = 42), out)
     with pytest.raises(ValueError, match = 'replaces group1'):
         get_glycoshift_per_site(df, group1 = list(df.group1), group2 = list(df.group2), formula = '~ group')
+
+
+def test_get_glycoshift_per_site_moderated():
+    # each sample's profile at a site is the regression of its glycoforms on their features, and the profiles are compared between the samples with one variance prior over all sites and features
+    rng, comps, acids = np.random.default_rng(0), ['H5N4', 'H6N5', 'H5N4A1', 'H5N4A2', 'H6N5A2', 'H6N5A3'], np.array([0, 0, 1, 2, 2, 3])
+    g1, g2 = [f'a{i}' for i in range(4)], [f'b{i}' for i in range(4)]
+    logs = rng.normal(0, rng.uniform(0.05, 0.4, (8, 1, 1)), (8, 6, 8))
+    logs[:4, :, 4:] += 0.8 * acids[:, None]  # sialylation rises at four of eight sites
+    df = pd.DataFrame(2 ** (10 + logs.reshape(48, 8)), columns = g1 + g2, index = [f'P{s}_10_{c}' for s in range(8) for c in comps]).rename_axis('ID').reset_index()
+    out = get_glycoshift_per_site(df, group1 = g1, group2 = g2, impute = False, random_state = 0).sort_index()
+    clr = preprocess_data(df, group1 = g1, group2 = g2, experiment = 'diff', glycoproteomics = True, impute = False, random_state = 0, motif_dag = False)[0].loc[df['ID'], g1 + g2].to_numpy().reshape(8, 6, 8)
+    feats = process_for_glycoshift(df.set_index('ID').iloc[:6])
+    weights = np.linalg.pinv(np.column_stack([np.ones(6), feats[0][[c for c in feats[1] if feats[0][c].max() > 0]].to_numpy(dtype = float)]))
+    norm, terms = np.linalg.norm(weights, axis = 1), ['Condition'] + [f'{c}_Condition' for c in feats[1] if feats[0][c].max() > 0]
+    Y = (weights @ clr / norm[:, None]).reshape(-1, 8)
+    est, s2 = Y[:, 4:].mean(axis = 1) - Y[:, :4].mean(axis = 1), (Y[:, :4].var(axis = 1, ddof = 1) + Y[:, 4:].var(axis = 1, ddof = 1)) / 2
+    p = _moderated_test(s2, 6, est = est, var = 0.5, scale_var = 0.07 ** 2)[0].reshape(8, -1)
+    for k, term in enumerate(terms):
+        assert np.allclose(out[f'{term}_coefficient'], est.reshape(8, -1)[:, k] * norm[k]) and np.allclose(out[f'{term}_corr_pval'], correct_multiple_testing(p[:, k], out.attrs['alpha'])[0])
+    sia = next(t for t in terms if t.startswith(('Neu5Ac', 'A_')))
+    assert out[f'{sia}_significant'].iloc[:4].all()
 
 
 def test_get_glycoshift_per_site_basic(sample_glycoshift_df):
@@ -9397,6 +9373,18 @@ def test_get_glycoshift_per_site_paired(sample_glycoshift_df):
     result = get_glycoshift_per_site(sample_glycoshift_df, group1, group2,
                                     paired=True)
     assert isinstance(result, pd.DataFrame)
+    # every pair has a random intercept, which finds a shift that differences between subjects hide
+    rng, comps, acids = np.random.default_rng(2), ['H5N4', 'H6N5', 'H5N4A1', 'H5N4A2', 'H6N5A2', 'H6N5A3'], np.array([0, 0, 1, 2, 2, 3])
+    g1, g2 = [f'a{i}' for i in range(4)], [f'b{i}' for i in range(4)]
+    logs = rng.normal(0, 0.1, (12, 6, 8)) + np.tile(rng.normal(0, 0.6, (12, 1, 4)), 2) * acids[:, None]
+    logs[:4, :, 4:] += 0.8 * acids[:, None]
+    df = pd.DataFrame(2 ** (10 + logs.reshape(72, 8)), columns = g1 + g2, index = [f'P{s:02d}_10_{c}' for s in range(12) for c in comps]).rename_axis('ID').reset_index()
+    pairs, plain = [get_glycoshift_per_site(df, group1 = g1, group2 = g2, paired = p, impute = False, random_state = 0).sort_index() for p in (True, False)]
+    meta = pd.DataFrame({'group': ['a'] * 4 + ['b'] * 4, 'subject': [f's{i}' for i in range(4)] * 2}, index = g1 + g2)
+    by_formula = get_glycoshift_per_site(df, formula = '~ group + (1 | subject)', contrast = ('group', 'b', 'a'), metadata = meta, impute = False, random_state = 0).sort_index()
+    pd.testing.assert_frame_equal(pairs, by_formula, check_like = True)
+    sia = next(c for c in pairs.columns if c.startswith('Neu5Ac') and c.endswith('_significant'))
+    assert pairs[sia].iloc[:4].all() and plain[sia].sum() == 1 and pairs.attrs['test'] == 'moderated paired t-test of group: 2 vs 1'
 
 
 def test_get_glycoshift_per_site_no_imputation(sample_glycoshift_df):
@@ -9832,11 +9820,11 @@ def test_get_differential_biosynthesis(abundance_data):
     # glycans may sit in the index
     pd.testing.assert_frame_equal(get_differential_biosynthesis(odf.set_index('glycan'), analysis = 'steps', formula = '~ group + secretor', metadata = meta), by_formula)
     pd.testing.assert_frame_equal(get_differential_biosynthesis(odf.set_index('glycan'), group1 = samples[:8], group2 = samples[8:], analysis = 'steps'), plain)
-    # pairs as subjects equal the paired call
+    # a random intercept per pair equals the paired call, whose effect sizes are in standard deviations of the differences within pairs
     meta['subject'] = [f'p{i}' for i in range(8)] * 2
     paired_call = get_differential_biosynthesis(odf, group1 = samples[:8], group2 = samples[8:], analysis = 'steps', paired = True)
-    by_formula = get_differential_biosynthesis(odf, analysis = 'steps', formula = '~ subject + group', metadata = meta, contrast = ('group', 'b', 'a'))
-    assert np.allclose(by_formula.loc[paired_call.index, ['p-val', 'Effect size']], paired_call[['p-val', 'Effect size']], rtol = 1e-10)
+    by_formula = get_differential_biosynthesis(odf, analysis = 'steps', formula = '~ group + (1 | subject)', metadata = meta, contrast = ('group', 'b', 'a')).loc[paired_call.index]
+    assert np.allclose(by_formula['p-val'], paired_call['p-val'], rtol = 1e-10) and np.allclose(by_formula['Effect size'], paired_call['Effect size'] * 2 ** 0.5, rtol = 1e-10)
     with pytest.raises(ValueError, match = 'replaces group1'):
         get_differential_biosynthesis(odf, group1 = samples[:8], group2 = samples[8:], formula = '~ group', metadata = meta)
     results = get_differential_biosynthesis(
@@ -10481,9 +10469,10 @@ def test_get_biosynthetic_coherence_paired():
   df = _make_df()
   g1 = [c for c in df.columns if c.startswith("g1_")]
   g2 = [c for c in df.columns if c.startswith("g2_")]
-  result, _ = get_biosynthetic_coherence(df, g1, g2, paired = True)
+  result, per_glycan = get_biosynthetic_coherence(df, group1 = g1, group2 = g2, paired = True)
   assert list(result.index) == ["global_r2_weighted"]
   assert set(result.columns) == _EXPECTED_COLS
+  assert per_glycan["p_val"].between(0, 1).all()
   # one glycan split over two rows (isomer peaks) is still one glycan with its whole abundance
   split = pd.concat([df.iloc[:2], df.iloc[[2]] / 2, df.iloc[[2]] / 2, df.iloc[3:]])
   pd.testing.assert_frame_equal(get_biosynthetic_coherence(split, group1 = g1, group2 = g2, n_permutations = 0)[0],
@@ -13578,18 +13567,143 @@ def test_glycoworkbench_to_iupac_unparseable():
 
 
 def test_parse_formula():
-    assert _parse_formula('~ a * b + x') == ([('a',), ('b',), ('x',), ('a', 'b')], [])
+    assert _parse_formula('~ a * b + x') == ([('a',), ('b',), ('x',), ('a', 'b')], [], None)
     assert _parse_formula('~ (a + b + c)^2')[0] == [('a',), ('b',), ('c',), ('a', 'b'), ('a', 'c'), ('b', 'c')]
     assert _parse_formula('~ (a + b + x)^3 - a:b:x')[0] == [('a',), ('b',), ('x',), ('a', 'b'), ('a', 'x'), ('b', 'x')]
     assert _parse_formula('~ a * b - a:b')[0] == [('a',), ('b',)]
-    assert _parse_formula('~ C(t) + a:b') == ([('t',), ('a', 'b')], ['t'])
+    assert _parse_formula('~ C(t) + a:b') == ([('t',), ('a', 'b')], ['t'], None)
     assert _parse_formula('~ 0 + g')[0] == _parse_formula('g - 1')[0] == [('g',)]  # no intercept to drop, as contrasts are taken over cells
     assert _parse_formula('~ b:a + a')[0] == [('a',), ('b', 'a')]  # by degree, variables in order of appearance, as R orders them
     assert _parse_formula('~ `ST3GAL1+2` + a')[0] == [('ST3GAL1+2',), ('a',)]
+    assert _parse_formula('~ (1 | s) + a * b') == _parse_formula('~ a * b + (1|`s`)') == ([('a',), ('b',), ('a', 'b')], [], 's')
     for bad, msg in [('y ~ a', 'left-hand side'), ('~ 1', 'no terms'), ('~ a +', 'unexpected end'), ('~ (a + b', 'expected'), ('~ a:1', 'stand alone'),
-                     ('~ C(a + b)', 'expected'), ('~ a^x', 'positive whole number'), ('~ 3b', 'backticks')]:
+                     ('~ C(a + b)', 'expected'), ('~ a^x', 'positive whole number'), ('~ 3b', 'backticks'), ('~ (1 | s)', 'beside its random effect'), ('~ s + a + (1 | s)', 'both as a term'),
+                     ('~ a + (a | s)', 'one intercept'), ('~ a + (1 | s/t)', 'one intercept'), ('~ a + (1 | s) + (1 | t)', 'one intercept'), ('~ a * (1 | s)', 'one intercept'), ('~ a - (1 | s)', 'one intercept')]:
         with pytest.raises(ValueError, match = msg):
             _parse_formula(bad)
+
+
+def _repeated_measures(rng, features = 30, subjects = 12):
+    # subjects of two groups, each sampled before and after; how much subjects differ varies between features
+    meta = pd.DataFrame({'group': np.repeat(['ctrl', 'case'], subjects), 'time': pd.Categorical(['pre', 'post'] * subjects, ['pre', 'post']), 'subject': np.repeat([f'P{i}' for i in range(subjects)], 2)}, index = [f'x{i}' for i in range(2 * subjects)])
+    meta['group'] = pd.Categorical(meta['group'], ['ctrl', 'case'])
+    return meta, rng.normal(size = (features, 2 * subjects)) + (rng.normal(size = (features, subjects)) * rng.uniform(0.3, 2, (features, 1)))[:, np.repeat(np.arange(subjects), 2)] + 10
+
+
+def test_random_intercept():
+    from scipy.stats import ttest_ind
+    from scipy.spatial.distance import pdist, squareform
+    from glycowork.glycan_data.stats import _linear_fit, _moderated_test, manova_design, hotellings_t2, permanova_design, permanova_with_permutation
+    # one feature alone shares nothing: the split-plot tests of R's aov(Error(s))
+    meta = pd.DataFrame({'s': np.repeat([f'p{i}' for i in range(8)], 2), 'g': np.repeat(['a', 'b'], 8), 'e': ['pre', 'post'] * 8}, index = range(16))
+    y = np.array([[3.1, 4.0, 2.2, 2.9, 3.7, 4.8, 2.5, 2.4, 5.1, 6.6, 4.2, 5.9, 4.4, 5.0, 3.9, 6.1]])
+    d = _design_matrix(meta, '~ g * e + (1 | s)')
+    for term, F in [('g', 15.546848381601347), ('e', 25.5622119815668), ('g:e', 3.995391705069145)]:
+        r = _linear_fit(y, d, hypothesis = _hypothesis(d, term))
+        assert r['ssh'][0] / (r['ssr'][0] / r['dfr'][0]) == pytest.approx(F, rel = 1e-9) and r['dfr'][0] == pytest.approx(6)
+    assert r['sd'][0] == pytest.approx(np.sqrt((5.87 / 6 + 1.085 / 6) / 2))  # of one sample, between and within subjects together
+    # unbalanced: with lme's variance ratio, lme's estimates
+    sub = np.repeat(np.arange(9), [1, 2, 3, 4, 2, 3, 1, 3, 2])
+    u = pd.DataFrame({'g': np.array(['a', 'b'])[sub % 2], 's': sub, 'x': np.arange(21) % 5}, index = range(21))
+    ud, V = _design_matrix(u, '~ g + x + (1 | s)'), np.eye(21) + 0.8 * (sub[:, None] == sub)
+    z = np.random.default_rng(1).normal(size = (4, 21))
+    r = _linear_fit(z, dict(ud, pool = (0.8, np.inf)), hypothesis = _hypothesis(ud, 'g'))
+    W = np.linalg.solve(ud['X'].T @ np.linalg.solve(V, ud['X']), ud['X'].T @ np.linalg.inv(V))
+    assert np.allclose(r['est'][:, 0], z @ W[1]) and np.allclose(r['var'], W[1] @ W[1])
+    # many features: with each stratum on its own, the tests of subject means, of changes, and of their differences between groups
+    rng = np.random.default_rng(0)
+    meta, Y = _repeated_measures(rng)
+    d, M, D, case = _design_matrix(meta, '~ group * time + (1 | subject)'), (Y[:, ::2] + Y[:, 1::2]) / 2, Y[:, 1::2] - Y[:, ::2], np.arange(12) >= 6
+    own = dict(d, pool = (1.0, np.inf))
+    p = {t: (lambda f: _moderated_test(f['ssr'] / f['dfr'], f['dfr'], est = f['est'][:, 0], var = f['var'], moderate = False)[0])(_linear_fit(Y, own, hypothesis = _hypothesis(d, t))) for t in ('group', 'group:time')}
+    assert np.allclose(p['group'], ttest_ind(M[:, case], M[:, ~case], axis = 1).pvalue) and np.allclose(p['group:time'], ttest_ind(D[:, case], D[:, ~case], axis = 1).pvalue)
+    # sharing between features adds df, never more than the other stratum has
+    f = _linear_fit(Y, d, hypothesis = _hypothesis(d, 'group'))
+    assert f['pool'][0] > 0 and np.isfinite(f['pool'][1]) and (f['dfr'] > 10).all() and (f['dfr'] <= 20).all() and np.allclose(f['est'][:, 0], (M[:, case].mean(axis = 1) - M[:, ~case].mean(axis = 1)))
+    # a subject left with one sample still counts between subjects, a feature with a group unmeasured does not
+    Z = Y.copy()
+    Z[0, 1], Z[1, 12:] = np.nan, np.nan
+    g = _linear_fit(Z, d, hypothesis = _hypothesis(d, 'group'))
+    assert np.isfinite(g['ssh'][0]) and np.isnan(g['ssh'][1]) and g['full'].tolist()[:3] == [True, False, True]
+    # several log-ratios or a distance matrix at once
+    for t, one, two, pair in [('group', M[:3, ~case], M[:3, case], False), ('group:time', D[:3, ~case], D[:3, case], False)]:
+        assert manova_design(Y[:3], d['X'], _hypothesis(d, t), 6, blocks = d['blocks'])[1] == pytest.approx(hotellings_t2(one.T, two.T, paired = pair)[1], rel = 1e-4)
+    d1, fixed = _design_matrix(meta, '~ time + (1 | subject)'), _design_matrix(meta, '~ subject + time')
+    assert manova_design(Y[:3], d1['X'], _hypothesis(d1, 'time'), 12, blocks = d1['blocks'])[1] == pytest.approx(hotellings_t2(Y[:3, ::2].T, Y[:3, 1::2].T, paired = True)[1], rel = 1e-4)
+    dist = squareform(pdist(Y.T))
+    assert permanova_design(dist, d, _hypothesis(d, 'group'), permutations = 99, random_state = 0)[0] == pytest.approx(permanova_with_permutation(squareform(pdist(M.T)), case.tolist(), permutations = 9, random_state = 0)[0])
+    assert permanova_design(dist, d1, _hypothesis(d1, 'time'), permutations = 99, random_state = 0) == pytest.approx(permanova_design(dist, fixed, _hypothesis(fixed, 'time'), permutations = 99, random_state = 0))
+    assert permanova_design(dist, d, _hypothesis(d, 'post:case - post:ctrl'), permutations = 99, random_state = 0)[0] == pytest.approx(permanova_with_permutation(dist[1::2, 1::2], case.tolist(), permutations = 9, random_state = 0)[0])
+    # one subject per group leaves nothing to test the groups against
+    few = meta[meta.subject.isin(['P0', 'P6'])]
+    fd = _design_matrix(few, '~ group + (1 | subject)')
+    with pytest.raises(ValueError, match = 'two or more of them per group'):
+        _linear_fit(Y[:, [0, 1, 12, 13]], fd, hypothesis = _hypothesis(fd, 'group'))
+    for bad, msg in [(meta.iloc[::2], 'a level of its own'), (meta[meta.subject == 'P0'].assign(group = ['a', 'b']), 'share one')]:
+        with pytest.raises(ValueError, match = msg):
+            _design_matrix(bad, '~ group + (1 | subject)')
+
+
+def test_random_intercept_analyses():
+    from glycowork.motif.analysis import _absent_tests, _formula_setup
+    rng = np.random.default_rng(3)
+    glycans = ['Neu5Ac(a2-3)Gal(b1-3)GalNAc', 'Gal(b1-3)GalNAc', 'Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc', 'Gal(b1-3)[Neu5Ac(a2-6)]GalNAc', 'Gal(b1-3)[GlcNAc(b1-6)]GalNAc', 'Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc',
+               'Neu5Ac(a2-3)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc', 'Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)]GalNAc', 'Fuc(a1-2)Gal(b1-3)GalNAc', 'Fuc(a1-2)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc', 'GlcNAc(b1-3)GalNAc', 'Neu5Ac(a2-6)GalNAc']
+    meta, Y = _repeated_measures(rng, features = 12)
+    Y[0, 12:] += 6
+    Y[1, 1::2] += 5
+    df = GlycoDataFrame(pd.DataFrame(2 ** Y, columns = meta.index).assign(glycan = glycans)[['glycan', *meta.index]])
+    f = '~ group * time + (1 | subject)'
+    res = get_differential_expression(df, metadata = meta, formula = f, contrast = ('group', 'case', 'ctrl'))
+    assert res.set_index('Glycan').significant[glycans[0]] and res.attrs['alpha'] == pytest.approx(get_alphaN(24)) and np.isfinite(res['Effect size']).all()
+    # technical replicates: the subjects count, not the samples
+    tech = get_differential_expression(df, metadata = meta, formula = '~ group + (1 | subject)')
+    assert tech.attrs['alpha'] == pytest.approx(get_alphaN(12)) and tech.set_index('Glycan').significant[glycans[0]]
+    assert (tech.set_index('Glycan')['p-val'] > get_differential_expression(df, metadata = meta, formula = '~ group').set_index('Glycan')['p-val'].reindex(tech['Glycan'])).mean() > 0.5
+    motifs = get_differential_expression(df, metadata = meta, formula = f, contrast = ('time', 'post', 'pre'), motifs = True)
+    assert {'Redistribution p-val', 'Residual p-val'} <= set(motifs.columns) and motifs['Redistribution p-val'].notna().any()
+    anova, posthoc = get_glycanova(df, metadata = meta, formula = f, test = 'time', motifs = True)
+    assert anova.significant.any() and len(posthoc)
+    assert get_glycanova(df, metadata = meta, formula = f, test = 'group:time')[0]['p-val'].notna().all()
+    trend = get_time_series(df, metadata = meta.assign(day = (meta.time == 'post') * 3.0 + np.arange(24) % 3), formula = '~ day + (1 | subject)')
+    assert trend.set_index('Glycan').significant[glycans[1]] and trend.attrs['alpha'] == pytest.approx(get_alphaN(24))
+    replicates = get_time_series(df, metadata = meta.assign(day = np.repeat(np.arange(12) % 4, 2) * 1.0), formula = '~ day + (1 | subject)')  # one day per subject, two samples each
+    assert replicates.attrs['alpha'] == pytest.approx(get_alphaN(12)) and replicates['p-val'].between(0, 1).all()
+    for test in ('group', 'time'):
+        stats, _ = get_biodiversity(df, metadata = meta, formula = f, test = test, permutations = 99)
+        assert 'Beta diversity (PERMANOVA)' in stats.Metric.values and stats['p-val'].between(0, 1).all()
+    assert len(get_differential_biosynthesis(df, metadata = meta, formula = f, contrast = ('group', 'case', 'ctrl')))
+    lectins = pd.DataFrame(Y[:8].T, columns = ['SNA', 'MAL-II', 'ConA', 'PNA', 'WGA', 'UEA-I', 'AAL', 'LCA'], index = meta.index).rename_axis('sample').reset_index()
+    assert get_lectin_array(lectins, metadata = meta, formula = '~ group + (1 | subject)')['p-val'].between(0, 1).all()
+    with pytest.raises(ValueError, match = "'~ subject"):
+        get_cosinor(df, np.tile([0., 6, 12, 18], 6), metadata = meta, formula = '~ rhythm + (1 | subject)', periods = 24)
+    # a glycan absent from a whole cell is tested on detection by subject: between groups Fisher's exact test of 6 against 6 subjects, within them McNemar's of 12 pairs, whatever the samples per subject
+    for formula, spec, seen, p in [('~ group + (1 | subject)', None, meta.group == 'case', 2 / 924), ('~ time + (1 | subject)', None, meta.time == 'post', 2 / 2 ** 12), (f, ('group', 'case', 'ctrl'), meta.group == 'case', 2 / 924)]:
+        design, _, layout, *_ = _formula_setup(df, meta, formula, spec, True)
+        got = _absent_tests(Y[:1], seen.to_numpy()[None], np.zeros((1, 24)), design, layout)
+        assert got[0][0] == pytest.approx(p) and got[2][0] == pytest.approx(np.pi)
+
+
+def test_random_intercept_glycoshift():
+    rng = np.random.default_rng(5)
+    meta, _ = _repeated_measures(rng)
+    comps = ['H5N2', 'H5N4', 'H5N4F1', 'H5N4F1A1', 'H5N4F1A2', 'H6N2', 'H6N5F1A3']
+    rows = {f'P{s}_10_{c}': 2 ** (rng.normal(size = 24) * 0.3 + np.repeat(rng.normal(size = 12), 2) + 8 + (np.arange(24) >= 12) * (c in comps[4:5]) * 3 * (s == 0)) for s in range(4) for c in comps}
+    df = pd.DataFrame(rows, index = meta.index).T.rename_axis('glycoform').reset_index()
+    res = get_glycoshift_per_site(df, metadata = meta, formula = '~ group + (1 | subject)', contrast = ('group', 'case', 'ctrl'))
+    ignored = get_glycoshift_per_site(df, metadata = meta, formula = '~ group', contrast = ('group', 'case', 'ctrl'))
+    assert len(res) == 4 and np.allclose(res.filter(like = '_coefficient'), ignored.loc[res.index].filter(like = '_coefficient')) and res.attrs['alpha'] == pytest.approx(get_alphaN(12))
+    rest = [i for i in res.index if not i.startswith('P0')]  # two samples per subject are no two subjects
+    assert res.Condition_corr_pval.loc[rest].mean() > ignored.Condition_corr_pval.loc[rest].mean()
+    sites = get_biodiversity(df, metadata = meta, formula = '~ group + (1 | subject)', metrics = ['alpha'])[0]
+    assert len(sites) == 12 and sites['p-val'].between(0, 1).all()
+    # a site with one glycoform on one side is called no more strongly than complete separation of the subjects allows, or of the pairs within them
+    for side, contrast, least in ((meta['group'] == 'ctrl', ('group', 'case', 'ctrl'), 2 / 924), (meta['time'] == 'pre', ('time', 'post', 'pre'), 2 / 2 ** 12)):
+        flat = df.set_index('glycoform')
+        flat.loc[[f'P1_10_{c}' for c in comps[1:]], side.to_numpy()] = 0.0
+        for formula in ('~ group + time + (1 | subject)', '~ group * time + (1 | subject)'):
+            p = get_biodiversity(flat.reset_index(), metadata = meta, formula = formula, test = contrast, metrics = ['alpha'])[0].set_index('Metric')['p-val']
+            assert np.allclose(p[[f'P1_10_{m}' for m in ('species_richness', 'shannon_diversity', 'simpson_diversity')]], least)
 
 
 def test_design_matrix_and_hypothesis():
