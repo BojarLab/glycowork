@@ -43,7 +43,7 @@
 - `get_glycoshift_per_site` takes `formula`, `contrast`, and `metadata` (`formula = '~ subject + group'` compares glycan shifts within subjects) (ca0bfa6)
 - `get_biodiversity` takes `formula`, `test`, and `metadata` (`formula = '~ treatment + batch'`), for alpha and beta diversity (bb74240)
 - `get_cosinor` takes `formula`, `test`, and `metadata` (`formula = '~ rhythm * diet'` tests rhythms that differ between groups) (53cfe2f)
-- Formulas take a random intercept for repeated samples (`formula = '~ group * day + (1 | subject)'`) ()
+- Formulas take a random intercept for repeated samples (`formula = '~ group * day + (1 | subject)'`) (5b12a07)
 
 ##### Changed 🔄
 - `get_differential_expression` and `get_glycanova` are faster on glycoproteomics data (5be93a1)
@@ -54,9 +54,9 @@
 - `get_lectin_array` tests every motif (`p-val`, `corr p-val`, `significant`) instead of sorting scores into tiers (`significance`) (53cfe2f)
 - `get_time_series` moderates variances (53cfe2f)
 - `get_time_series`, `get_jtk`, and `get_cosinor` test glycoforms within their glycosite (53cfe2f)
-- `paired = True` fits a random intercept per pair in `get_differential_expression`, `get_glycoshift_per_site`, and `get_biodiversity` ()
-- `get_glycoshift_per_site` moderates variances ()
-- `get_biodiversity` moderates variances across glycosites ()
+- `paired = True` fits a random intercept per pair in `get_differential_expression`, `get_glycoshift_per_site`, and `get_biodiversity` (5b12a07)
+- `get_glycoshift_per_site` moderates variances (5b12a07)
+- `get_biodiversity` moderates variances across glycosites (5b12a07)
 
 ##### Fixed 🐛
 - `get_differential_expression(paired = True)` sets the equivalence margin from the SD of the paired differences (f806ac8)
@@ -82,10 +82,10 @@
 ##### Added ✨
 - `censored_contrast_test` and `manova_design` test any contrast of a linear model, for absent features and compositional shifts (f806ac8)
 - `permanova_design` tests any hypothesis of a linear model by PERMANOVA; `anosim` takes `pairs` (bb74240)
-- `manova_design` and `permanova_design` test designs with a random intercept ()
+- `manova_design` and `permanova_design` test designs with a random intercept (5b12a07)
 
 ##### Deprecated ⚠️
-- Removed `get_glm` and `process_glm_results` ()
+- Removed `get_glm` and `process_glm_results` (5b12a07)
 
 ##### Fixed 🐛
 - `moderated_variance` leaves zero variances, such as a glycosite's reference glycoform, out of the prior (1bf6a0e)
@@ -100,4 +100,4 @@
 - `get_differential_biosynthesis` takes tables with the glycans in the index (bb74240)
 
 ##### Changed 🔄
-- `paired = True` fits a random intercept per pair in `get_differential_biosynthesis` and `get_biosynthetic_coherence` ()
+- `paired = True` fits a random intercept per pair in `get_differential_biosynthesis` and `get_biosynthetic_coherence` (5b12a07)

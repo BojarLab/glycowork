@@ -13634,6 +13634,12 @@ def test_random_intercept():
     assert permanova_design(dist, d, _hypothesis(d, 'group'), permutations = 99, random_state = 0)[0] == pytest.approx(permanova_with_permutation(squareform(pdist(M.T)), case.tolist(), permutations = 9, random_state = 0)[0])
     assert permanova_design(dist, d1, _hypothesis(d1, 'time'), permutations = 99, random_state = 0) == pytest.approx(permanova_design(dist, fixed, _hypothesis(fixed, 'time'), permutations = 99, random_state = 0))
     assert permanova_design(dist, d, _hypothesis(d, 'post:case - post:ctrl'), permutations = 99, random_state = 0)[0] == pytest.approx(permanova_with_permutation(dist[1::2, 1::2], case.tolist(), permutations = 9, random_state = 0)[0])
+    # a feature that does not change has a change of exactly 0, whatever its level, and a small change stays
+    still, aged = np.repeat(rng.uniform(-12, 30, (50, 1)), 21, axis = 1), meta.assign(age = rng.normal(50, 10, len(meta))).iloc[:21]
+    for formula, term in [('~ time + (1 | subject)', 'time'), ('~ group + age + (1 | subject)', 'group'), ('~ time + age', 'time'), ('~ group * time', 'group:time')]:
+        des = _design_matrix(aged, formula)
+        f, g = [_linear_fit(still + shift * des['X'][:, _hypothesis(des, term)[0]] @ np.abs(_hypothesis(des, term)[1]).T.sum(axis = 1), des, hypothesis = _hypothesis(des, term)) for shift in (0, 1e-6)]
+        assert not f['est'].any() and not f['ssh'].any() and np.allclose(g['est'], 1e-6, rtol = 1e-3)
     # one subject per group leaves nothing to test the groups against
     few = meta[meta.subject.isin(['P0', 'P6'])]
     fd = _design_matrix(few, '~ group + (1 | subject)')

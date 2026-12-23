@@ -1854,7 +1854,9 @@ def _random_fit(Y: np.ndarray, # features x samples, NaN where unmeasured
         W, T, b, full = _strata_weights(X[mask], st, hypothesis, ratio = ratio)
         if not len(W) or (b and not st['db']) or (b != 1 and not st['dw']):
             continue
-        e = Y[np.ix_(rows, mask)] @ W.T
+        y = Y[np.ix_(rows, mask)]
+        e = y @ W.T
+        e[np.abs(e) <= 1e-12 * np.sqrt(np.outer((y ** 2).sum(axis = 1), np.diag(T)))] = 0  # a feature that does not change has a change of 0, not the rounding of the weights
         ssh[rows], qs[rows] = (e * np.linalg.solve(T, e.T).T).sum(axis = 1), len(W)
         if full:
             est[rows], var[rows] = e, T[0, 0] if q == 1 else np.nan
@@ -1930,6 +1932,7 @@ def _linear_fit(Y: np.ndarray, # features x samples, in the order of the design'
     ssr, dfr, n, full, est, W = solve(X, L if len(cols) == p else np.zeros((0, p)))
     if len(cols) < p:  # a type II term: its sum of squares in the model of the terms that do not contain it, over the residual variance of the whole design
         est, W = solve(X[:, cols], L)[4:]
+    est[np.abs(est) <= 1e-12 * np.sqrt(np.nansum(Y ** 2, axis = 1)[:, None] * np.einsum('fqq->fq', W))] = 0  # a feature that does not change has a change of 0, not the rounding of the fit
     ssh, fin, q = np.full(len(Y), np.nan), np.isfinite(dfr) & np.isfinite(W).all(axis = (1, 2)), np.where(np.isfinite(dfr), float(len(L)), np.nan)
     ssh[fin] = (est[fin] * np.linalg.solve(W[fin], est[fin][..., None])[..., 0]).sum(axis = 1)
     if len(L) and ((np.abs(L) > 1e-12).sum(axis = 1) == 1).all() and np.allclose(np.abs(L).max(axis = 1), 1):
