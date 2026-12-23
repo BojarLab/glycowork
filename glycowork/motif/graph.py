@@ -792,14 +792,9 @@ def subgraph_isomorphism_with_negation(glycan: str | GlycanGraph | nx.DiGraph, #
         return bool(valid_matches)
 
 
-def generate_graph_features(glycan: str | GlycanGraph | nx.DiGraph, # Glycan sequence or network graph
-                            glycan_graph: bool = True, # True if input is glycan, False if network
-                            label: str = 'network' # Label for output dataframe if glycan_graph=False
-                            ) -> pd.DataFrame: # Dataframe of graph features
-    "Compute graph features of glycan or network"
-    g = ensure_graph(glycan) if glycan_graph else glycan
-    glycan = label if not glycan_graph else glycan
-    nbr_node_types = len(set(nx.get_node_attributes(g, "string_labels").values()) if glycan_graph else set(g.nodes()))
+def _network_features(g: nx.DiGraph # Glycan or other network
+                      ) -> dict[str, float]: # Graph features by name; 'nbr_node_types' counts nodes and is a placeholder for glycans
+    "Graph features that depend on nodes and edges alone, not on node labels"
     # Adjacency matrix:
     A = nx.to_numpy_array(g)
     N = A.shape[0]
@@ -825,7 +820,7 @@ def generate_graph_features(glycan: str | GlycanGraph | nx.DiGraph, # Glycan seq
         'maxDeg': np.max(deg), 'nbrDeg4': np.sum(deg > 3),
         'max_deg_leaves': np.max(deg_to_leaves), 'mean_deg_leaves': np.mean(deg_to_leaves),
         'deg_assort': 0.0 if N == 1 else nx.degree_assortativity_coefficient(g_undir), 'size_corona': 0 if N <= 1 else len(nx.k_corona(g_undir, max(nx.core_number(g_undir).values())).nodes()),
-        'size_core': 0 if N <= 1 else len(nx.k_core(g_undir).nodes()), 'nbr_node_types': nbr_node_types,
+        'size_core': 0 if N <= 1 else len(nx.k_core(g_undir).nodes()), 'nbr_node_types': N,
         'N': N, 'dens': np.sum(deg) / 2
     }
     for centr, vals in centralities.items():
@@ -841,7 +836,38 @@ def generate_graph_features(glycan: str | GlycanGraph | nx.DiGraph, # Glycan seq
         eigval = np.linalg.eigvalsh((A + A.T + np.eye(N)) / np.sqrt(np.outer(d, d)))
         distr = d / d.sum()
         features.update({'egap': 1 - np.sort(eigval[np.argsort(np.abs(eigval))[-2:]])[0], 'entropyStation': np.sum(distr * np.log(distr))})
-    return pd.DataFrame(features, index = [glycan])
+    return features
+
+
+@lru_cache(maxsize = 10_000)
+def _topology_features(nodes: tuple[int, ...], # Nodes of a glycan graph
+                       edges: tuple[tuple[int, int], ...] # Its (parent, child) edges
+                       ) -> dict[str, float]: # Graph features; cached and shared between glycans of one topology, so copy before editing
+    "_network_features of a glycan topology; the database has ten times fewer topologies than glycans"
+    g = nx.DiGraph()
+    g.add_nodes_from(nodes)
+    g.add_edges_from(edges)
+    return _network_features(g)
+
+
+def _glycan_features(glycan: str | GlycanGraph | nx.DiGraph # Glycan sequence or graph
+                     ) -> dict[str, float]: # Graph features by name
+    "generate_graph_features of a glycan, as a dictionary"
+    if isinstance(glycan, (str, GlycanGraph)):
+        g = _as_graph(glycan)
+        features, labels = _topology_features(tuple(g.nodes), tuple((u, v) for u in g.succ for v in g.succ[u])), _sl(g)
+    else:  # a networkx graph from outside can carry edge weights, which its topology does not tell
+        g = ensure_graph(glycan)
+        features, labels = _network_features(g), nx.get_node_attributes(g, "string_labels").values()
+    return {**features, 'nbr_node_types': len(set(labels))}
+
+
+def generate_graph_features(glycan: str | GlycanGraph | nx.DiGraph, # Glycan sequence or network graph
+                            glycan_graph: bool = True, # True if input is glycan, False if network
+                            label: str = 'network' # Label for output dataframe if glycan_graph=False
+                            ) -> pd.DataFrame: # Dataframe of graph features
+    "Compute graph features of glycan or network"
+    return pd.DataFrame(_glycan_features(glycan) if glycan_graph else _network_features(glycan), index = [glycan if glycan_graph else label])
 
 
 def get_linkage_number(node: int, # Linkage node

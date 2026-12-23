@@ -4743,6 +4743,26 @@ def test_generate_graph_features():
     features = generate_graph_features("GalNAc", glycan_to_nxGraph("GalNAc"))
 
 
+def test_generate_graph_features_shares_topologies():
+    from glycowork.motif.graph import _glycan_features, _topology_features
+    glycans = ["Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-6)]Gal", "Gal(b1-4)Gal(b1-4)[Gal(b1-4)]Gal", "Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-3)Gal", "GalNAc", "{Neu5Ac(a2-?)}Gal(b1-3)GalNAc"]
+    # a networkx graph is computed from scratch, a string from its cached topology
+    fresh = pd.concat([generate_graph_features(glycan_to_nxGraph(g).copy()).set_axis([g]) for g in glycans])
+    _topology_features.cache_clear()
+    pd.testing.assert_frame_equal(annotate_dataset(glycans, feature_set = ['graph']), fresh, check_exact = True)
+    assert _topology_features.cache_info().misses == 4  # the first two differ in labels only
+    assert fresh.nbr_node_types.tolist() == [6, 2, 6, 1, 5]
+    # editing a result leaves the cache alone
+    _glycan_features(glycans[0])['N'] = -1
+    assert generate_graph_features(glycans[0]).N.tolist() == [7]
+    # edge weights of a graph from outside still count
+    weighted = glycan_to_nxGraph(glycans[0]).copy()
+    nx.set_edge_attributes(weighted, 2, 'weight')
+    assert generate_graph_features(weighted).dens.tolist() == [2 * fresh.dens.iloc[0]]
+    network = generate_graph_features(nx.DiGraph([('a', 'b'), ('b', 'c')]), glycan_graph = False, label = 'net')
+    assert network.index.tolist() == ['net'] and network.nbr_node_types.tolist() == [3]
+
+
 def test_largest_subgraph():
     glycan1 = "Gal(b1-4)GlcNAc(b1-4)GlcNAc"
     glycan2 = "Man(a1-3)GlcNAc(b1-4)GlcNAc"
