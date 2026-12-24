@@ -5715,6 +5715,23 @@ def test_annotate_dataset_n_jobs(monkeypatch):
             annotate_dataset(glycans, n_jobs = bad)
 
 
+def test_annotate_chunk():
+    from glycowork.motif.annotate import _annotate_chunk
+    # What each worker of annotate_dataset(n_jobs = ...) runs, called in this process
+    glycans, options = ["Gal(b1-4)GlcNAc", "Fuc(a1-2)Gal(b1-3)GalNAc"], {'feature_set': ['custom'], 'custom_motifs': ['rFoo-Hex', 'LacNAc_type2']}
+    with pytest.warns(UserWarning, match = 'not known glycoletters'):
+        expected = annotate_dataset(glycans, **options)
+    # The calling process has already warned about the regex
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        pd.testing.assert_frame_equal(_annotate_chunk(glycans, **options), expected, check_exact = True)
+    # A malformed glycan has to reach the calling process as an error, since only that one can rescue the whole dataset
+    malformed = ["Ma3(Ma6)Mb4GNb4GN;"]
+    assert len(annotate_dataset(malformed)) == 1
+    with pytest.raises(Exception):  # annotate_dataset refuses it with a bare Exception
+        _annotate_chunk(malformed)
+
+
 def test_annotate_dataset_n_jobs_does_not_rerun_the_script(tmp_path):
     # Workers that ran the script again would load whatever it loads, and would fail without an if __name__ == '__main__' guard
     script = tmp_path / 'script.py'
