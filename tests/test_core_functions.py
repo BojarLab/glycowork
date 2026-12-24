@@ -4071,6 +4071,9 @@ def test_partial_corr():
         C = rng.normal(size = (20, 6))
         pvals.append(partial_corr(C @ np.full(6, 0.3) + rng.normal(size = 20) * 0.7, C @ np.full(6, 0.3) + rng.normal(size = 20) * 0.7, C)[1])
     assert np.mean(np.array(pvals) < 0.05) < 0.08
+    # residuals of six samples in the same order are 2 of 120 orders of the five a control leaves, not p = 0
+    ramp = np.arange(6.0)
+    assert partial_corr(ramp, 2 * ramp + 1, np.array([[1.0], [-1], [1], [-1], [1], [-1]])) == pytest.approx((1, 2 / 120))
 
 
 def test_spearman_pvals_of_constant_features_and_tails():
@@ -7936,6 +7939,7 @@ def test_get_biodiversity(sample_jtk_df):
                                          timepoints = 8, interval = 3, periods = [12, 24])
     assert any('db-RDA' in m for m in cstats_b['Metric'])
     assert isinstance(cdist_b, pd.DataFrame) and not cdist_b.empty
+    assert cstats.attrs['test'] == 'JTK_CYCLE per metric'
     one, listed = [get_biodiversity(sample_jtk_df, cgroups, [], circadian = True, timepoints = 8, interval = 3, periods = p, random_state = 0)[0] for p in (24, [24])]
     pd.testing.assert_frame_equal(one, listed)
     with pytest.raises(ValueError, match = 'no measured value'):
@@ -8164,6 +8168,25 @@ def test_get_time_series(sample_time_series_data):
         get_time_series(df, formula = '~ time', covariates = meta['group'])
     with pytest.raises(ValueError, match = 'no numeric variable'):
         get_time_series(df, metadata = meta, formula = '~ group')
+    # Several sampleIDs: replicates of one sampleID and timepoint count as one sample, and each sampleID is compared with itself, as the formula over the same names says
+    rng, names = np.random.default_rng(0), [f'Hex{h}HexNAc{n}' for h in range(3, 11) for n in range(2, 7)]
+    cols, share, ignored = [f'T{s}_h{t}_r{r}' for s in range(3) for t in (0, 4, 8, 12, 24) for r in range(3)], [], []
+    for _ in range(10):  # three technical replicates of each of 15 samples, without any trend
+        y = np.repeat(rng.normal(0, 0.4, (40, 15)), 3, axis = 1) + np.repeat(rng.normal(0, 0.1, (40, 3)), 15, axis = 1) + rng.normal(0, 0.1, (40, 45))
+        noise = pd.DataFrame(2.0 ** (6 + y), columns = cols)
+        noise.insert(0, 'glycan', names)
+        res = get_time_series(noise)
+        share.append((res['p-val'] < 0.05).mean())
+        ignored.append((get_time_series(noise, formula = '~ time')['p-val'] < 0.05).mean())
+    assert np.mean(share) < 0.08 < 0.15 < np.mean(ignored) and res.attrs['alpha'] == pytest.approx(get_alphaN(15))
+    same = get_time_series(noise, formula = '~ subject + time + (1 | sample)').set_index('Glycan')['p-val']
+    assert np.allclose(res.set_index('Glycan')['p-val'], same[res['Glycan']])
+    single = noise[['glycan'] + cols[::3]]  # one replicate each
+    assert np.allclose(get_time_series(single).set_index('Glycan').loc[names, 'p-val'], get_time_series(single, formula = '~ time + (1 | subject)').set_index('Glycan').loc[names, 'p-val'])
+    age = noise[['glycan'] + cols[:6]].set_axis(['glycan'] + [f'K{i}_{30 + 7 * i ** 2}_{r}' for i in range(3) for r in (1, 2)], axis = 1)  # one age per person
+    assert get_time_series(age).attrs['alpha'] == pytest.approx(get_alphaN(3))
+    by_sex = pd.Series([c[1] == '0' for c in cols], index = cols)  # a covariate that differs between the sampleIDs
+    assert get_time_series(noise, covariates = by_sex)['p-val'].between(0, 1).all()
 
 
 def test_get_SparCC():
@@ -8187,6 +8210,25 @@ def test_get_SparCC():
     # six samples: exact Spearman p-values, so a perfect rank correlation is 2 of 720 orders, never the t approximation's p far below that
     corr6, pvals6 = get_SparCC(df1.iloc[:, :7], df2.iloc[:, :7], transform = "Nothing")
     assert (corr6.abs().values > 1 - 1e-9).any() and (pvals6.values >= 2 / 720 - 1e-12).all()
+    # two tables that share nothing but the difference between two groups correlate through it, and no longer given the groups; what they share within the groups stays
+    rng, group = np.random.default_rng(0), np.repeat(['a', 'b'], 12)
+    shift, shared = np.outer(rng.normal(0, 2, 20), group == 'b'), rng.normal(0, 1, 24)
+    tables = []
+    for _ in range(2):
+        y = shift + rng.normal(0, 0.3, (20, 24))
+        y[0] = shared + rng.normal(0, 0.1, 24)
+        tables.append(pd.DataFrame(2.0 ** (6 + y), columns = [f's{i}' for i in range(24)]))
+        tables[-1].insert(0, 'glycan', [f'Hex{h}HexNAc{n}' for h in range(3, 8) for n in range(2, 6)])
+    meta = pd.DataFrame({'group': group}, index = tables[0].columns[1:])
+    plain, given = get_SparCC(*tables, transform = 'Nothing'), get_SparCC(*tables, transform = 'Nothing', metadata = meta, formula = '~ group')
+    assert (plain[1] < 0.01).to_numpy().mean() > 0.3 and (given[1] < 0.01).to_numpy().sum() == 1 and given[1].iloc[0, 0] < 0.01 and given[0].attrs['test'] == "Spearman given '~ group'"
+    first = get_SparCC(*tables, transform = 'Nothing', metadata = meta.iloc[:20], formula = '~ group')  # the samples metadata describes
+    assert first[0].attrs['n'] == 20
+    for bad, kw in [('needs metadata', {}), ('use one of them', {'metadata': meta, 'partial_correlations': True}), ('degrees of freedom', {'metadata': meta.assign(group = [f'g{i}' for i in range(24)])})]:
+        with pytest.raises(ValueError, match = bad):
+            get_SparCC(*tables, formula = '~ group', **kw)
+    with pytest.raises(ValueError, match = "'~ subject'"):
+        get_SparCC(*tables, metadata = meta.assign(subject = np.tile(np.arange(12), 2).astype(str)), formula = '~ group + (1 | subject)')
 
 
 def test_get_SparCC_uncertain_topology():
@@ -9127,6 +9169,15 @@ def test_time_series_and_jtk_accept_glycoforms(glycoform_timecourse, capsys):
     assert 'by_motif_family' in capsys.readouterr().out  # the composition DAG, not the Sia/Fuc fallback, drove the grouping
     jtk = get_jtk(glycoform_timecourse, timepoints = 3, interval = 4, periods = [2], glycoproteomics = True)
     assert 'Adjusted_P_value' in jtk.columns and len(jtk) > 0
+    # every site missed in one sample, the first one seen at a single timepoint only
+    rng = np.random.default_rng(0)
+    holes = pd.DataFrame(2 ** rng.normal(8, 0.3, (9, 12)), columns = [f'T1_h{t}_r{r}' for t in (0, 4, 8, 12) for r in range(3)])
+    holes.insert(0, 'ID', [f'P{s}_10_{c}' for s in range(3) for c in ('H5N4', 'H5N4F1', 'H5N4F1A1')])
+    holes.iloc[:3, 4:], holes.iloc[3:6, 1], holes.iloc[6:, 5] = 0.0, 0.0, 0.0
+    curved = get_time_series(holes, degree = 2, min_samples = 0).set_index('Glycan')
+    assert (curved.loc[[g for g in curved.index if g.startswith('P0')], 'p-val'] == 1).all() and (curved['p-val'] < 1).any()
+    with pytest.raises(ValueError, match = 'get_cosinor'):
+        get_jtk(holes, timepoints = 4, interval = 4, periods = [12])
 
 
 def test_get_cosinor(sample_jtk_df, tmp_path):
@@ -9160,6 +9211,9 @@ def test_get_cosinor(sample_jtk_df, tmp_path):
         get_cosinor(sample_jtk_df, timepoints = 8, interval = 3, transform = 'wrong')
     with pytest.raises(ValueError, match = "cannot be split"):
         get_cosinor(sample_jtk_df, timepoints = 5)
+    # samples every 6 h see only one of the two waves of a 12 h rhythm, so it peaks at one of them
+    sparse = get_cosinor(sample_jtk_df[[c for c in sample_jtk_df.columns if '_h' not in c or c.endswith('_r1')]], timepoints = 8, interval = 6, periods = 12, random_state = 0)
+    assert len(sparse) == len(sample_jtk_df) and (sparse['Amplitude'] > 0).all() and np.allclose(sparse['Acrophase'] % 6, 0)
     with pytest.raises(ValueError, match = "one time per sample column"):
         get_cosinor(sample_jtk_df, timepoints = [0, 3, 6])
     with pytest.raises(ValueError, match = "at least 4 distinct"):
@@ -9210,6 +9264,7 @@ def test_get_cosinor_calibration_and_formula():
     res = get_cosinor(df, timepoints = 'zt', metadata = meta, formula = '~ rhythm * diet', random_state = 0).set_index('Molecule_Name')
     assert res['significant'][names[0]] and not res['significant'][names[1]] and res.attrs['test'] == 'cosinor test of rhythm:diet'
     assert res['Amplitude_fat'][names[0]] > 1.2 > 0.4 > res['Amplitude_chow'][names[0]] and abs(res['Acrophase_fat'][names[0]] - 8) < 1
+    assert get_cosinor(df, timepoints = 'zt', metadata = meta, formula = '~ rhythm * diet', test = 'C(diet) : rhythm', random_state = 0).set_index('Molecule_Name').equals(res)
     both = get_cosinor(df, timepoints = 'zt', metadata = meta, formula = '~ rhythm + diet', random_state = 0).set_index('Molecule_Name')
     assert both['significant'][names[1]] and 'Amplitude' in both.columns
     with pytest.raises(ValueError, match = 'Name the rhythm'):
@@ -13660,6 +13715,12 @@ def test_random_intercept_analyses():
     Y[1, 1::2] += 5
     df = GlycoDataFrame(pd.DataFrame(2 ** Y, columns = meta.index).assign(glycan = glycans)[['glycan', *meta.index]])
     f = '~ group * time + (1 | subject)'
+    # complete pairs are preprocessed as pairs, so the formula of paired = True is the paired call, also where the reference of ALR is searched within pairs
+    *_, before, after, paired = _formula_setup(df, meta, '~ time + (1 | subject)', None, True)
+    assert paired and meta.loc[before, 'subject'].tolist() == meta.loc[after, 'subject'].tolist() and not _formula_setup(df, meta, '~ group + (1 | subject)', None, True)[-1]
+    colon = glycomics_data_loader.human_colorectal_N_PMID26085185
+    pairs, model = [get_differential_expression(colon, **k).set_index('Glycan')['p-val'] for k in ({}, {'formula': '~ group + (1 | subject)'})]
+    assert np.allclose(pairs, model[pairs.index])
     res = get_differential_expression(df, metadata = meta, formula = f, contrast = ('group', 'case', 'ctrl'))
     assert res.set_index('Glycan').significant[glycans[0]] and res.attrs['alpha'] == pytest.approx(get_alphaN(24)) and np.isfinite(res['Effect size']).all()
     # technical replicates: the subjects count, not the samples

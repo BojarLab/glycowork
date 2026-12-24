@@ -139,7 +139,7 @@ def _design_matrix(metadata: pd.DataFrame | pd.Series, # per-sample variables, i
         raise ValueError(f"metadata has no row for samples {absent[:5]}{' ...' if len(absent) > 5 else ''}; index it by sample name, with a row for every sample tested.")
     meta = meta.loc[samples, variables]
     if meta.isna().any().any():
-        raise ValueError(f"metadata has missing values for {meta.index[meta.isna().any(axis = 1)].tolist()[:5]} in {meta.columns[meta.isna().any()].tolist()}; every tested sample needs a value.")
+        raise ValueError(f"metadata has missing values for {meta.index[meta.isna().any(axis = 1)].tolist()[:5]} in {meta.columns[meta.isna().any()].tolist()}; every tested sample needs a value, and samples left out of metadata (metadata.dropna()) are not tested.")
     levels, centers, blocks = {}, {}, None
     if random is not None:
         variables, blocks = variables[:-1], pd.factorize(meta[random].astype(str))[0]

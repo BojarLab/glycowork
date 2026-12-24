@@ -1073,7 +1073,8 @@ def _group_design(samples: list, # sample names, in column order
                   subjects: list | None = None, # the pair of each sample, for paired samples
                   covariates: pd.DataFrame | pd.Series | dict | None = None, # per-sample nuisance variables indexed by sample name (a dict maps samples to one covariate)
                   time: list | None = None, # instead of groups, a numeric value per sample (get_time_series' timepoints) whose slope is tested
-                  random: bool = False # whether the pairs get a random intercept, as (1 | subject) in a formula, instead of one mean each
+                  random: bool = False, # whether the pairs get a random intercept, as (1 | subject) in a formula, instead of one mean each
+                  replicates: list | None = None # the biological sample each column measured, for technical replicates, which gets a random intercept, as (1 | sample) in a formula
                   ) -> tuple[dict, tuple, dict]: # (design, hypothesis, layout)
     "The linear model of a call by groups or by timepoints, which then runs through the same engine as a formula: groups, factor, pairs, and timepoints become the variables group, factor, subject, and time, a numeric covariate with more than two values a slope, any other covariate a factor, and a constant one nothing"
     meta = pd.DataFrame(index = list(samples))
@@ -1086,7 +1087,9 @@ def _group_design(samples: list, # sample names, in column order
             meta[name] = pd.Categorical([str(x) for x in lab], categories = [str(x) for x in order])
     if time is not None:
         meta['time'] = np.asarray(time, dtype = float)
-    terms = (['(1 | subject)' if random else 'subject'] if subjects is not None else []) + (['time'] if time is not None else ['group * factor' if factor is not None else 'group'])
+    if replicates is not None:
+        meta['sample'] = replicates
+    terms = (['(1 | subject)' if random else 'subject'] if subjects is not None else []) + (['(1 | sample)'] if replicates is not None else []) + (['time'] if time is not None else ['group * factor' if factor is not None else 'group'])
     if covariates is not None:
         cov = covariates.copy() if isinstance(covariates, pd.DataFrame) else pd.Series(covariates).to_frame()
         if cov.index.duplicated().any():
@@ -1147,8 +1150,9 @@ def _formula_setup(df: pd.DataFrame, # abundance table, glycans in the first col
         return design, hypothesis, layout, spec, samples, code.tolist(), [], False
     lo = int(np.argmin(C[0])) if C is not None else 0
     group1, group2, paired = [s for s, c in zip(samples, code) if c == lo], [s for s, c in zip(samples, code) if c != lo], False
-    if layout['block'] is not None:
-        subj = design['data'][layout['block']].astype(str)
+    pairing = layout['block'] or design['random']
+    if pairing is not None:
+        subj = design['data'][pairing].astype(str)
         partner = dict(zip(subj.loc[group2], group2))
         if len(partner) == len(group2) and sorted(subj.loc[group1]) == sorted(partner):
             group2, paired = [partner[s] for s in subj.loc[group1]], True
@@ -2058,6 +2062,8 @@ def get_glycan_change_over_time(
                 p_value = 2 * stdtr(dfr, -abs(coefficients) / np.sqrt((1 - r ** 2) * ssy / ssx / dfr + scale_var / np.sum((time - time.mean()) ** 2)))
     else:
         # Polynomial Regression
+        if len(np.unique(time)) <= degree:  # too few timepoints for a curve of this degree
+            return np.full(degree + 1, np.nan), 1.0
         coefficients = np.polyfit(time, glycan_abundance, degree)
         residuals = glycan_abundance - np.polyval(coefficients, time)
         n = len(time)
@@ -2069,7 +2075,7 @@ def get_glycan_change_over_time(
 
 
 def get_time_series(
-        df: pd.DataFrame | str | Path,  # DataFrame with sample IDs as 'sampleID_timepoint_replicate' in col 1 (e.g., T1_h5_r1)
+        df: pd.DataFrame | str | Path,  # DataFrame with sample IDs as 'sampleID_timepoint_replicate' in col 1 (e.g., T1_h5_r1); with several sampleIDs, a linear trend compares each one followed over time with itself and counts replicates as one sample
         impute: bool = True,  # Replace zeros with impute_biosynthetic predictions
         motifs: bool = False,  # Analyze motifs instead of sequences
         feature_set: str | list[str] = ['known', 'exhaustive'],  # Feature sets to use; exhaustive, known, terminal1, terminal2, terminal3, chemical, graph, custom, size_branch
@@ -2083,7 +2089,7 @@ def get_time_series(
         glycoproteomics: bool | None = None, # Whether rows are glycoforms, ordered by composition containment instead of substructure containment; default: whenever every row label is protein_site_glycan
         random_state: int | np.random.Generator | None = None,  # optional random state for reproducibility
         covariates: pd.DataFrame | pd.Series | dict | None = None,  # per-sample nuisance variables indexed by sample column name (e.g., disease status, sex, batch), fit beside the timepoint, so a trend is the one given them; linear trends (degree = 1) only
-        metadata: pd.DataFrame | None = None,  # per-sample variables indexed by sample column name, for formula; default: the frame's metadata (a GlycoDataFrame brings its own), with 'time' read from 'sampleID_timepoint_replicate' names where it has none
+        metadata: pd.DataFrame | None = None,  # per-sample variables indexed by sample column name, for formula; default: the frame's metadata (a GlycoDataFrame brings its own), with 'time', 'subject' (the sampleID), and 'sample' (the sampleID at a timepoint) read from 'sampleID_timepoint_replicate' names where it has none
         formula: str | None = None,  # R-style formula over metadata's columns, such as '~ day * group + batch' or, for subjects followed over time, '~ day * group + (1 | subject)': every sample metadata describes is fit, and numeric variables are slopes; replaces covariates and degree
         test: str | tuple | list | None = None  # with formula, what to test: a term ('day:group', for trends that differ between groups), a (variable, level, reference) comparison, or an expression over cells; default: the highest-order term with a numeric variable
 ) -> GlycoDataFrame:  # DataFrame with regression coefficients and FDR-corrected p-values
@@ -2111,17 +2117,23 @@ def get_time_series(
             named[x] = float(str(x).split('_')[1].strip('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'))  # units before or after the timepoint (h5, 5h, d0) are dropped, a bare number (63) is read whole
         except (IndexError, ValueError):
             continue
+    course = pd.DataFrame({'time': list(named.values()), 'subject': [str(x).split('_')[0] for x in named]}, index = list(named))
+    course['sample'] = [f'{s}_{t:g}' for s, t in zip(course['subject'], course['time'])]  # what the replicates of a sampleID at a timepoint have in common
     if formula is None:
         if len(named) < len(samples):
             raise ValueError(f"Sample columns have to be named 'sampleID_timepoint_replicate' (e.g., 'T1_h5_r1'); could not read a timepoint from {[x for x in samples if x not in named][:3]}")
         time = np.array([named[x] for x in samples])
         if degree == 1:  # the timepoint as a numeric variable of the same linear model a formula runs through
-            design, hypothesis, _ = _group_design(samples, None, 'time', covariates = covariates, time = time)
+            times = course.groupby('subject')['time'].nunique()
+            repeats = len(times) > 1 and len(course) > course['sample'].nunique() > 2  # with a single sampleID, nothing tells technical replicates from samples of their own, and two samples leave no variance between them to test against
+            design, hypothesis, _ = _group_design(samples, None, 'time', subjects = course['subject'].tolist() if len(times) > 1 and times.min() > 1 and covariates is None else None, covariates = covariates, time = time,
+                                                   random = not repeats and len(times) > 2, replicates = course['sample'].tolist() if repeats else None)
     else:
-        metadata = metadata.copy()
-        if 'time' not in metadata.columns and any('time' in tm for tm in _parse_formula(formula)[0]):  # a formula's time, where metadata has none, is read from 'sampleID_timepoint_replicate' names, as the call without formula reads it
+        metadata, (terms, _, random) = metadata.copy(), _parse_formula(formula)
+        unread = [v for v in course.columns if v not in metadata.columns and (v == random or any(v in tm for tm in terms))]
+        if unread and named:  # the time, subject, and sample of a formula, where metadata has none, are read from 'sampleID_timepoint_replicate' names, as the call without formula reads them
             metadata = metadata if metadata.index.isin(samples).any() else pd.DataFrame(index = list(named))  # samples as rows bring no metadata of their own
-            metadata['time'] = metadata.index.map(named).astype(float)
+            metadata[unread] = course[unread].reindex(metadata.index)
         samples = [c for c in df.columns if c in metadata.index]
         if not samples:
             raise ValueError("formula needs metadata: per-sample variables indexed by the sample column names (a GlycoDataFrame brings its own), and none of the samples has any.")
@@ -2134,7 +2146,7 @@ def get_time_series(
             test = ':'.join(max(numeric, key = len))
         hypothesis = _hypothesis(design, test)
     # Sample-size aware alpha via Bayesian-Adaptive Alpha Adjustment
-    alpha = get_alphaN(len(samples) if formula is None else _layout(design, hypothesis)['n'])
+    alpha = get_alphaN(_layout(design, hypothesis)['n'] if degree == 1 else len(samples))
     # over all samples as one group: within groups, a glycan one group never detected would get a floor, an extreme log-ratio no trend test can absorb
     df, df_org, _, _ = preprocess_data(df.reset_index(names = 'glycan'), group1 = [1] * len(samples), group2 = [], experiment = "anova", motifs = motifs, glycoproteomics = glycoproteomics, feature_set = feature_set, impute = impute,
                                        min_samples = min_samples, transform = transform, gamma = gamma, custom_scale = custom_scale, custom_motifs = custom_motifs, random_state = random_state, motif_dag = motifs or grouped_BH)
@@ -2199,7 +2211,10 @@ def get_jtk(
     jtk = JTKTest(timepoints, periods, interval, n // timepoints)
     df, df_org, _, _ = preprocess_data(df_in, group1 = [1] * n, group2 = [], experiment = "anova", motifs = motifs, glycoproteomics = glycoproteomics, feature_set = feature_set, custom_motifs = custom_motifs,
                                        transform = transform, random_state = random_state, circadian = True, motif_dag = motifs or grouped_BH)
-    df = df.drop(index = df_org.attrs['constant'], errors = 'ignore').dropna()  # ranks need every sample, so the glycoforms of a site missing in one are not tested
+    df = df.drop(index = df_org.attrs['constant'], errors = 'ignore')
+    if len(df) and df.isna().any(axis = 1).all():
+        raise ValueError("Every glycosite is unmeasured in at least one sample, and the ranks of get_jtk need all of them; get_cosinor tests each glycosite on the samples that measured it.")
+    df = df.dropna()  # ranks need every sample, so the glycoforms of a site missing in one are not tested
     dag = df_org.attrs.get('motif_dag')
     results = []
     for name, values in zip(df.index, df.to_numpy(dtype = float)):
@@ -2259,12 +2274,12 @@ def get_cosinor(
         if len(t) != n:
             raise ValueError(
                 f"{len(t)} timepoints were given for {n} sample columns; pass one time per sample column, in column order.")
-    meta = pd.DataFrame(index = samples)
+    meta, asked = pd.DataFrame(index = samples), [re.sub(r"^C\((.+)\)$", r"\1", x.strip()).strip('`') for x in (test or 'rhythm').split(':')]
     if formula is not None:
         meta = metadata.loc[[s for s in samples if s in metadata.index]].copy() if metadata is not None else meta.iloc[:0]
         if not len(meta):
             raise ValueError("formula needs metadata: per-sample variables indexed by the sample column names (a GlycoDataFrame brings its own), and none of the samples has any.")
-        if not re.search(r'\brhythm\b', formula) or 'rhythm' not in (test or 'rhythm').split(':'):
+        if not re.search(r'\brhythm\b', formula) or 'rhythm' not in asked:
             raise ValueError("Name the rhythm as rhythm in formula and in test, as in formula = '~ rhythm * group' and test = 'rhythm:group'.")
         t = pd.Series(t, index = samples).loc[meta.index].to_numpy()
     samples, n = meta.index.tolist(), len(meta)
@@ -2286,7 +2301,7 @@ def get_cosinor(
         if design['random'] is not None:
             raise ValueError(f"get_cosinor compares rhythms within subjects, so name '{design['random']}' as a term of the formula, as in '~ {design['random']} + rhythm', instead of (1 | {design['random']}).")
         rhythmic = {tm: frozenset(tm) - set(waves) for tm in design['terms'] if set(tm) & set(waves)}
-        others = sorted(set(test.split(':')) - {'rhythm'} if test else max(rhythmic.values(), key = len))
+        others = sorted(set(asked) - {'rhythm'} if test else max(rhythmic.values(), key = len))
         tested = [tm for tm, rest in rhythmic.items() if rest == set(others)]
         if not tested:
             raise ValueError(f"'{test}' is not a term of '{formula}'.")
@@ -2302,9 +2317,10 @@ def get_cosinor(
             r2 = fit['ssh'] / (fit['ssh'] + fit['ssr'])
         # mesor, cosine, and sine of every group whose rhythms are compared, or of all samples
         cells = list(iter_product(*(design['levels'].get(v, [None]) for v in others)))
-        rows = np.vstack([_encode(design, {**{v: [x] * 3 for v, x in zip(others, cell)}, 'cos_': [0.0, 1.0, 0.0], 'sin_': [0.0, 0.0, 1.0]})[0][:, design['kept']] for cell in cells])
-        coef = _linear_fit(Y, design, hypothesis = (list(range(rows.shape[1])), rows, ''), blocks = blocks, rho = rho)['est'].reshape(len(Y), len(cells), 3)
-        mesor, cosine, sine = coef[..., 0], coef[..., 1] - coef[..., 0], coef[..., 2] - coef[..., 0]
+        k = len(waves) + 1
+        rows = np.vstack([_encode(design, {**{v: [x] * k for v, x in zip(others, cell)}, **{w: np.eye(k)[j] for j, w in enumerate(waves, 1)}})[0][:, design['kept']] for cell in cells])
+        coef = dict(zip(['mesor', *waves], np.moveaxis(_linear_fit(Y, design, hypothesis = (list(range(rows.shape[1])), rows, ''), blocks = blocks, rho = rho)['est'].reshape(len(Y), len(cells), k), 2, 0)))
+        mesor, (cosine, sine) = coef['mesor'], [coef[w] - coef['mesor'] if w in waves else np.zeros((len(Y), len(cells))) for w in ('cos_', 'sin_')]
         names = [''] if len(cells) == 1 else ['_' + ':'.join(cell) for cell in cells]
         fits.append(pd.DataFrame({'P_value': np.where(np.isfinite(p), p, 1.0), 'Period_Length': period, **{f'Mesor{x}': mesor[:, i] for i, x in enumerate(names)}, **{f'Amplitude{x}': np.hypot(cosine, sine)[:, i] for i, x in enumerate(names)},
                                   **{f'Acrophase{x}': ((np.arctan2(sine, cosine) * period / (2 * np.pi)) % period)[:, i] for i, x in enumerate(names)}, 'R2': r2}, index = df.index))
@@ -2560,7 +2576,7 @@ def get_biodiversity(
     df_out["corr p-val"] = corrpvals
     df_out["significant"] = significance
     df_out.attrs.update(
-        {'alpha': alpha, 'n': len(group_sizes), 'test': ('moderated ' if glycoproteomics and not circadian else '') + ('ANOVA/t-test per metric' if design is None else f'linear model of {hypothesis[2]} per metric'), 'transform': df_org.attrs.get('transform'), 'paired': paired})
+        {'alpha': alpha, 'n': len(group_sizes), 'test': 'JTK_CYCLE per metric' if circadian else ('moderated ' if glycoproteomics else '') + ('ANOVA/t-test per metric' if design is None else f'linear model of {hypothesis[2]} per metric'), 'transform': df_org.attrs.get('transform'), 'paired': paired})
     return df_out.sort_values(by = ['corr p-val', 'p-val']).reset_index(drop = True), distance_matrix
 
 
@@ -2574,15 +2590,31 @@ def get_SparCC(
         transform: str | None = None,  # Transformation type: "CLR" or "ALR"
         gamma: float = 0.07,  # Unused, since a rank correlation has no variance to carry it; kept so existing calls keep working
         partial_correlations: bool = False,  # Use regularized partial correlations
-        random_state: int | np.random.Generator | None = None  # optional random state for reproducibility
+        random_state: int | np.random.Generator | None = None,  # optional random state for reproducibility
+        metadata: pd.DataFrame | None = None,  # per-sample variables indexed by the sample column names of df1, for formula; default: the metadata of df1, else of df2
+        formula: str | None = None  # R-style formula over metadata's columns whose variables are taken out of both tables first, such as '~ group' for correlations within groups or '~ subject' for those within subjects; every sample metadata describes is used
 ) -> tuple[pd.DataFrame, pd.DataFrame]:  # (Spearman correlation matrix, FDR-corrected p-value matrix)
-    "Calculates SparCC (Sparse Correlations for Compositional Data) between two matching datasets (e.g., glycomics)"
+    "Calculates SparCC (Sparse Correlations for Compositional Data) between two matching datasets (e.g., glycomics), with a formula as partial correlations given the samples' variables"
+    if formula is not None and metadata is None:
+        metadata = next((d.metadata for d in (df1, df2) if isinstance(d, GlycoDataFrame) and d.metadata is not None), None)
     gcol2 = df1.columns[0] if df1.columns[0] in df2.columns else df2.columns[0]
     if set(df2.columns) - {gcol2} == set(df1.columns[1:]):  # the same samples are paired by name, in df1's order; a df2 with its glycans first but its samples in another order was paired by position
         df2 = df2[[gcol2] + df1.columns[1:].tolist()]
     if df1.shape[1] != df2.shape[1]:
         raise ValueError(
             f"df1 has {df1.shape[1] - 1} samples but df2 has {df2.shape[1] - 1}; SparCC correlates the two datasets sample by sample, so both need the same samples in the same order.")
+    if formula is not None:
+        if partial_correlations:
+            raise ValueError("partial_correlations controls for other glycans or motifs, and formula for the samples' variables; use one of them.")
+        kept = [0] + [i for i, s in enumerate(df1.columns) if i and metadata is not None and s in metadata.index]
+        if len(kept) < 2:
+            raise ValueError("formula needs metadata: per-sample variables indexed by the sample column names of df1 (a GlycoDataFrame brings its own), and none of the samples has any.")
+        df1, df2 = df1.iloc[:, kept], df2.iloc[:, kept]
+        design = _design_matrix(metadata, formula, samples = df1.columns[1:].tolist())
+        if design['random'] is not None:
+            raise ValueError(f"get_SparCC correlates within subjects, so name '{design['random']}' as a term of the formula, as in '~ {design['random']}', instead of (1 | {design['random']}).")
+        if len(kept) - 1 <= design['X'].shape[1] + 1:
+            raise ValueError(f"'{formula}' takes {design['X'].shape[1]} parameters, which leaves {len(kept) - 1} samples no degrees of freedom for a correlation.")
     df1, df2 = df1.copy(), df2.copy()
     df1.iloc[:, 0] = strip_suffixes(df1.iloc[:, 0])
     df2.iloc[:, 0] = strip_suffixes(df2.iloc[:, 0])
@@ -2641,15 +2673,16 @@ def get_SparCC(
                 correlation_matrix[i, j] = corr
                 p_value_matrix[i, j] = p_val
     else:
+        Q = np.linalg.qr(np.ones((len(df1), 1)) if formula is None else design['X'])[0]
         with np.errstate(divide = 'ignore', invalid = 'ignore'):
-            Z1, Z2 = [(R - R.mean(axis = 0)) / np.linalg.norm(R - R.mean(axis = 0), axis = 0) for R in (np.column_stack([_average_ranks(c) for c in d.values.T]) for d in (df1, df2))]
+            Z1, Z2 = [np.where((norm := np.linalg.norm(E, axis = 0)) > 1e-9 * len(E), E / norm, np.nan) for E in (R - Q @ (Q.T @ R) for R in (np.column_stack([_average_ranks(c) for c in d.values.T]) for d in (df1, df2)))]
         correlation_matrix = np.clip(Z1.T @ Z2, -1, 1)
-        p_value_matrix = _spearman_pvals(correlation_matrix, df1.shape[0])
+        p_value_matrix = _spearman_pvals(correlation_matrix, df1.shape[0], controls = Q.shape[1] - 1)
     p_value_matrix = np.reshape(correct_multiple_testing(p_value_matrix.flatten(), alpha)[0], p_value_matrix.shape)
     correlation_df = pd.DataFrame(correlation_matrix, index = df1.columns, columns = df2.columns)
     p_value_df = pd.DataFrame(p_value_matrix, index = df1.columns, columns = df2.columns)
     correlation_df.attrs.update(
-        {'alpha': alpha, 'n': df1.shape[0], 'test': 'partial Spearman' if partial_correlations else 'Spearman',
+        {'alpha': alpha, 'n': df1.shape[0], 'test': 'partial Spearman' if partial_correlations else 'Spearman' if formula is None else f"Spearman given '{formula}'",
          'transform': transform, 'paired': False})
     return correlation_df, p_value_df
 

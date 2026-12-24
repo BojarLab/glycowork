@@ -2279,14 +2279,13 @@ def _spearman_pvals(r: np.ndarray | float, # Spearman correlation(s), all on the
                     n: int, # number of samples
                     controls: int = 0 # variables regressed out of both sides first, each costing a degree of freedom
                     ) -> np.ndarray: # two-sided p-value(s); NaN where r is NaN
-    "Spearman p-values: the exact null up to 9 samples; from 10, the larger of the t approximation and the Edgeworth series of AS 89, since the t runs anti-conservative in the tails and the series falls to 0 beyond p ~ 1e-4; after controls, the t with n - 2 - controls degrees of freedom, which holds at every n"
-    if not controls and n <= 9:
+    "Spearman p-values: the exact null up to 9 samples; from 10, the larger of the t approximation and the Edgeworth series of AS 89, since the t runs anti-conservative in the tails and the series falls to 0 beyond p ~ 1e-4; controls leave the null of n - controls samples, as the t alone gives a perfect correlation of a few samples p = 0"
+    n = n - controls
+    if n <= 9:
         return spearman_exact_pvals(r, n)
-    r, dof = np.asarray(r, dtype = float), n - 2 - controls
+    r, dof = np.asarray(r, dtype = float), n - 2
     with np.errstate(divide = 'ignore', invalid = 'ignore'):
         p = 2 * stdtr(dof, -np.abs(r * np.sqrt(dof / ((1 + r) * (1 - r)))))
-    if controls:
-        return p
     b, x = 1 / n, -(np.abs(r) - 6 / (n * (n ** 2 - 1))) * np.sqrt(n - 1)  # P(R >= r): AS 89 counts the observed rank order into the tail
     y = x ** 2
     u = x * b * (0.2274 + b * (0.2531 + 0.1745 * b) + y * (-0.0758 + b * (0.1033 + 0.3932 * b) - y * b * (0.0879 + 0.0151 * b - y * (0.0072 - 0.0831 * b + y * b * (0.0131 - 0.00046 * y)))))

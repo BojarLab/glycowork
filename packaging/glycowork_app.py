@@ -1312,12 +1312,13 @@ class AnalyzeTab(QWidget):
         self.adjust_grid = QGridLayout(self.adjust_box)
         self.adjust_grid.setContentsMargins(0, 0, 0, 0)
         self.adjust_box.setToolTip('Fits these variables of the samples beside the groups, so that the comparison is the one given them: a batch, a time point, '
-                                   'or the subject of paired samples. Numbers that several samples share count as levels, others as a slope.')
+                                   'or the subject of paired or repeated samples, which gets a random intercept. Numbers that several samples share count as '
+                                   'levels, others as a slope.')
         form.addRow('Adjust for', self.adjust_box)
         self.formula = QLineEdit()
         self.formula.setToolTip("The linear model fit to the samples, in R's formula notation over the variables in the sample list: group is the groups "
-                                'compared, + b adjusts for b, a * b adds the interaction of a and b, and C(x) takes the numbers of x as levels. Built from the '
-                                'choices above; edit it for more, or clear it to build it again.')
+                                'compared, + b adjusts for b, a * b adds the interaction of a and b, C(x) takes the numbers of x as levels, and (1 | subject) '
+                                'marks repeated samples of a subject. Built from the choices above; edit it for more, or clear it to build it again.')
         form.addRow('Model', self.formula)
         self.options = form
         layout.addLayout(form)
@@ -1511,19 +1512,34 @@ class AnalyzeTab(QWidget):
             box.setEnabled(not (key == 'time' and v == time))
         if self.formula.isModified() and self.formula.text().strip():
             return
-        variables, extra, pairs = self.variables.reindex([s for s in self.names if s in self.assignment] or self.names), [], False
+        variables, extra, random, pairs = self.variables.reindex([s for s in self.names if s in self.assignment] or self.names), [], [], False
         for v, box in self.adjust.items():
             values = variables[v].dropna() if v in variables.columns else pd.Series(dtype = float)
             if box.isChecked() and box.isEnabled() and len(values):
                 # Text, and numbers that several samples share, are levels; levels of at most two samples each pair the samples, as a subject does
-                numeric = pd.api.types.is_numeric_dtype(values)
-                levels = not numeric or values.nunique() <= len(values) / 2
-                extra.append(f'C({_term(v)})' if numeric and levels else _term(v))
-                pairs = pairs or levels and values.value_counts().max() <= 2
+                numeric, size = pd.api.types.is_numeric_dtype(values), values.value_counts()
+                levels = not numeric or len(size) <= len(values) / 2
+                pairs = pairs or levels and size.max() <= 2
+                # Levels that repeat as subjects do, at most twice each or each within one group, get a random intercept; a model takes one
+                within = len(self.order) > 1 and len(size) > len(self.order) and values.index.to_series().map(self.assignment).groupby(values).nunique().max() == 1
+                if levels and not random and len(size) > 1 and size.max() > 1 and (size.max() == 2 or within):
+                    random = [f'(1 | {_term(v)})']
+                else:
+                    extra.append(f'C({_term(v)})' if numeric and levels else _term(v))
+        if key == 'time' and time in variables.columns and not random and all(s.count('_') > 1 for s in variables.index):
+            # Names as sampleID_timepoint_replicate (T1_h5_r1) tell which samples are replicates of one, and which follow one subject over time; get_time_series reads both from them
+            course = pd.DataFrame([s.split('_')[:2] for s in variables.index], columns = ['subject', 'point']).assign(time = variables[time].to_numpy())
+            points = course.groupby('subject')['point'].nunique()
+            if len(points) > 1 and course['point'].nunique() == course['time'].nunique() == len(course[['point', 'time']].drop_duplicates()):
+                repeats = 'sample' not in variables.columns and len(course) > len(course[['subject', 'point']].drop_duplicates()) > 2
+                if points.min() > 1 and len(points) > len(self.order) and not extra and 'subject' not in variables.columns:
+                    extra, random = (['subject'], []) if repeats or len(points) == 2 else ([], ['(1 | subject)'])
+                random = ['(1 | sample)'] if repeats else random
         main = ([f'{_term(time)} * group' if len(self.order) > 1 else _term(time)] if time else []) if key == 'time' else ['group']
         # Paired samples beside other variables pair by their position in each group, unless a variable chosen already pairs them
-        pair = ['pair'] if key in ('diff', 'lectin') and self.paired.isChecked() and extra and not pairs else []
-        self.formula.setText(f'~ {" + ".join(pair + main + extra)}' if main + extra else '')
+        if key in ('diff', 'lectin') and self.paired.isChecked() and extra + random and not pairs:
+            extra, random = (['pair'] + extra, random) if random else (extra, ['(1 | pair)'])
+        self.formula.setText(f'~ {" + ".join(main + extra + random)}' if main + extra + random else '')
 
     def set_busy(self, text):
         self.run_button.setEnabled(not text)
@@ -2061,9 +2077,9 @@ def main():
                 job = {'analysis': 'diff', 'df': content['df'], 'kind': content['kind'], 'paired': content['paired'], 'motifs': False, 'feature_set': [],
                        'groups': groups, 'transform': None, 'annotate': True, 'show_all': False, 'folder': folder, 'stamp': 0}
                 runner.submit('run', job)
-                # The same comparison as a linear model of the dataset's own variables, its samples paired by subject
+                # The same comparison as a linear model of the dataset's own variables, with the random intercept per subject that paired samples get
                 metadata = content['metadata'].assign(group = pd.Categorical([contrasts[s] for s in content['metadata'].index], categories = [g for g, _ in groups]))
-                runner.submit('run', {**job, 'paired': False, 'stamp': 1, 'formula': '~ subject + group', 'metadata': metadata})
+                runner.submit('run', {**job, 'paired': False, 'stamp': 1, 'formula': '~ group + (1 | subject)', 'metadata': metadata})
             elif kind == 'result':
                 outcome[kind] = content
                 try:
@@ -2093,7 +2109,7 @@ def main():
                   'volcano and MA plot saved': len(result.get('figures', {})) == 2 and all(os.path.getsize(path) > 0 for path, _ in result['figures'].values()),
                   'volcano and MA plot opened again and saved as SVG and PDF': len(saved) == 4 and all(os.path.getsize(path) > 0 for path in saved),
                   'volcano and MA plot composed as one figure': 'composed' in outcome and os.path.getsize(outcome['composed']) > 0,
-                  'the paired comparison again as the model ~ subject + group': paired is not None and fitted is not None and len(fitted) == len(paired) and
+                  'the paired comparison again as the model ~ group + (1 | subject)': paired is not None and fitted is not None and len(fitted) == len(paired) and
                   (fitted.set_index('Glycan')['p-val'] - paired.set_index('Glycan')['p-val']).abs().max() < 1e-9}
         shutil.rmtree(folder, ignore_errors = True)
         with open('glycowork_self_test.log', 'w', encoding = 'utf-8') as file:

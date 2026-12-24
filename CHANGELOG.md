@@ -44,6 +44,8 @@
 - `get_biodiversity` takes `formula`, `test`, and `metadata` (`formula = '~ treatment + batch'`), for alpha and beta diversity (bb74240)
 - `get_cosinor` takes `formula`, `test`, and `metadata` (`formula = '~ rhythm * diet'` tests rhythms that differ between groups) (53cfe2f)
 - Formulas take a random intercept for repeated samples (`formula = '~ group * day + (1 | subject)'`) (5b12a07)
+- `get_SparCC` takes `formula` and `metadata` (`formula = '~ group'` correlates within groups) ()
+- Formulas of `get_time_series` read `subject` and `sample` from sample names (`T1_h5_r1`) ()
 
 ##### Changed 🔄
 - `get_differential_expression` and `get_glycanova` are faster on glycoproteomics data (5be93a1)
@@ -57,6 +59,7 @@
 - `paired = True` fits a random intercept per pair in `get_differential_expression`, `get_glycoshift_per_site`, and `get_biodiversity` (5b12a07)
 - `get_glycoshift_per_site` moderates variances (5b12a07)
 - `get_biodiversity` moderates variances across glycosites (5b12a07)
+- `get_time_series` counts technical replicates as one sample and compares each sampleID with itself ()
 
 ##### Fixed 🐛
 - `get_differential_expression(paired = True)` sets the equivalence margin from the SD of the paired differences (f806ac8)
@@ -91,6 +94,7 @@
 - `moderated_variance` leaves zero variances, such as a glycosite's reference glycoform, out of the prior (1bf6a0e)
 - `impute_biosynthetic` no longer depends on the order of samples or glycans (ca0bfa6)
 - `cosinor_fit` fits every sample instead of the timepoint means (53cfe2f)
+- `partial_corr` no longer gives a perfect correlation of a few samples p = 0 ()
 
 ### network
 #### biosynthesis
