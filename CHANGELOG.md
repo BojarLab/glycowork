@@ -30,6 +30,9 @@
 - `map_to_basic`, `glycan_to_composition` and `composition_to_mass` know the 6-deoxy-HexNAc class `dHexNAc` (`QuiNAc`, `FucNAc`, `RhaNAc`, `6dTalNAc`, `6dAltNAc`, `FucfNAc`), so their glycans no longer get an empty composition; `get_possible_monosaccharides` and `de_wildcard_glycoletter` take it as a wildcard (dcc94e8)
 
 #### annotate
+##### Added ✨
+- `annotate_dataset(n_jobs = 4)` counts known and custom motifs in several processes, for datasets of thousands of glycans; `n_jobs = -1` uses every CPU core ()
+
 ##### Changed 🔄
 - `annotate_dataset(feature_set = ['graph'])` computes the graph features once per glycan topology and is over twice as fast on 2,000 glycans, with identical results (727fe92)
 

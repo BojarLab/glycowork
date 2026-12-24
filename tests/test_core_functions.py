@@ -5699,6 +5699,50 @@ def test_annotate_dataset_accepts_a_single_feature_name():
                'Gal(b1-4)GlcNAc'].iloc[0] == 1
 
 
+def test_annotate_dataset_n_jobs(monkeypatch):
+    main = sys.modules['__main__']
+    monkeypatch.setattr('glycowork.motif.annotate._CHUNK_SIZE', 3)
+    glycans = ["Neu5Ac(a2-3)Gal(b1-3)GalNAc", "Gal(b1-4)GlcNAc-ol", "Gal(b1-4)GlcNAc", "{Neu5Ac(a2-?)}Gal(b1-3)GalNAc", "Gal(b1-4)GlcNAc", "Fuc(a1-2)Gal(b1-3)GalNAc",
+               "Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc", "Rib5P-ol", "Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-3)Gal"]
+    options = {'feature_set': ['size_branch', 'graph', 'custom', 'known'], 'custom_motifs': ['LacNAc_type2', 'r[Hex-HexNAc]{2,}']}
+    # The last glycan has to be rescued, which rewrites the names of all of them
+    for data in (glycans, [*glycans, "Ma3(Ma6)Mb4GNb4GN;"]):
+        pd.testing.assert_frame_equal(annotate_dataset(data, n_jobs = 2, **options), annotate_dataset(data, **options), check_exact = True)
+    pd.testing.assert_frame_equal(annotate_dataset(glycans, n_jobs = -1, condense = True), annotate_dataset(glycans, condense = True), check_exact = True)
+    assert sys.modules['__main__'] is main
+    for bad in (0, -2):
+        with pytest.raises(ValueError, match = 'n_jobs'):
+            annotate_dataset(glycans, n_jobs = bad)
+
+
+def test_annotate_chunk():
+    from glycowork.motif.annotate import _annotate_chunk
+    # What each worker of annotate_dataset(n_jobs = ...) runs, called in this process
+    glycans, options = ["Gal(b1-4)GlcNAc", "Fuc(a1-2)Gal(b1-3)GalNAc"], {'feature_set': ['custom'], 'custom_motifs': ['rFoo-Hex', 'LacNAc_type2']}
+    with pytest.warns(UserWarning, match = 'not known glycoletters'):
+        expected = annotate_dataset(glycans, **options)
+    # The calling process has already warned about the regex
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        pd.testing.assert_frame_equal(_annotate_chunk(glycans, **options), expected, check_exact = True)
+    # A malformed glycan has to reach the calling process as an error, since only that one can rescue the whole dataset
+    malformed = ["Ma3(Ma6)Mb4GNb4GN;"]
+    assert len(annotate_dataset(malformed)) == 1
+    with pytest.raises(Exception):  # annotate_dataset refuses it with a bare Exception
+        _annotate_chunk(malformed)
+
+
+def test_annotate_dataset_n_jobs_does_not_rerun_the_script(tmp_path):
+    # Workers that ran the script again would load whatever it loads, and would fail without an if __name__ == '__main__' guard
+    script = tmp_path / 'script.py'
+    script.write_text("print('script runs')\n"
+                      "from glycowork.motif import annotate\n"
+                      "annotate._CHUNK_SIZE = 1\n"
+                      "print(annotate.annotate_dataset(['Gal(b1-4)GlcNAc', 'Gal(b1-3)GalNAc'], n_jobs = 2).shape[0])\n")
+    result = subprocess.run([sys.executable, str(script)], capture_output = True, text = True, timeout = 120)
+    assert result.stdout.split('\n')[:2] == ['script runs', '2'], result.stderr
+
+
 def test_annotate_dataset_regex_motifs():
     glycans = ["Man(a1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc",
                "GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc",
