@@ -26,8 +26,8 @@ _STRUCTURAL_ALDITOL = re.compile(r'(?:Thre|Ery|Rib|Gro|Ara)[A-Za-z0-9]*-ol$')
 _REGEX_LOOKAROUND = re.compile(r'\(\?<?[=!][^()]*\)')
 # Residue profile of each topology graph, keyed on the lru-cached feasible graphs so that a dataset with many floating glycans profiles each database glycan once
 _RESIDUE_CACHE = WeakKeyDictionary()
-# Glycans that a worker process of annotate_dataset(n_jobs = ...) annotates at a time; datasets up to this size are not split
-_CHUNK_SIZE = 100
+_CHUNK_SIZE = 100  # glycans that a worker process of annotate_dataset(n_jobs = ...) annotates at a time
+_MIN_PARALLEL = 4000  # glycans from which splitting a dataset makes up for starting the workers; one with a floating part takes as long as 20 others and counts as such
 _MAIN_LOCK = Lock()  # held while __main__ is replaced, as a second thread would otherwise take the replacement for the original
 
 
@@ -361,12 +361,17 @@ def _annotate_parallel(
         # A spawned worker first re-runs the script it was started from, with all of its imports and data (1.3 GB per worker if that is glycowork.ml and df_glycan, instead of 0.1 GB);
         # annotation needs none of it, so the workers, which all start while map submits the chunks, are shown an empty script
         with _MAIN_LOCK:
-            main = sys.modules['__main__']
+            main, threads = sys.modules['__main__'], os.environ.get('OPENBLAS_NUM_THREADS')
             sys.modules['__main__'] = ModuleType('__main__')
+            os.environ['OPENBLAS_NUM_THREADS'] = '1'  # inherited by the workers; on Windows, OpenBLAS otherwise reserves 0.7 GB in each of them for threads that counting motifs does not use
             try:
                 parts = pool.map(partial(_annotate_chunk, **kwargs), chunks)
             finally:
                 sys.modules['__main__'] = main
+                if threads is None:
+                    del os.environ['OPENBLAS_NUM_THREADS']
+                else:
+                    os.environ['OPENBLAS_NUM_THREADS'] = threads
         return pd.concat(parts)
 
 
@@ -378,7 +383,7 @@ def annotate_dataset(
         termini_list: list = [], # Monosaccharide positions: 'terminal', 'internal', or 'flexible'
         condense: bool = False, # Remove columns with only zeros
         custom_motifs: str | list[str] = [], # Custom motifs (sequences, r-prefixed glyco-regexes, or motif_list names) when using 'custom' feature set; columns keep these labels
-        n_jobs: int = 1 # Number of processes that count known and custom motifs, -1 for one per CPU core; worthwhile from a few thousand glycans
+        n_jobs: int = 1 # Number of processes that count known and custom motifs, -1 for one per CPU core; datasets below a few thousand glycans always use one, which is faster
 ) -> pd.DataFrame: # DataFrame mapping glycans to motif counts and other features
     "Comprehensive glycan annotation combining multiple feature types: structural motifs, graph properties, terminal sequences"
     glycans = [glycans] if isinstance(glycans, str) else glycans
@@ -419,7 +424,7 @@ def annotate_dataset(
     if names:
         # r-prefixed rows are glyco-regular expressions, pre-compiled into chunk lists that the counting step tells apart from motif graphs
         gmotifs = [compile_pattern(mo[1:]) if mo.startswith('r') else _glycan_graph(mo, termini = 'provided', termini_list = t) for mo, t in zip(seqs, specs)]
-    if names and n_jobs > 1 and len(unique) > _CHUNK_SIZE:
+    if names and n_jobs > 1 and sum(20 if '{' in g else 1 for g in unique) >= _MIN_PARALLEL:
         shopping_cart.append(_annotate_parallel(unique, n_jobs, motifs = motifs, feature_set = [f for f in ('known', 'custom') if f in feature_set],
                                                 termini_list = termini_list, custom_motifs = custom_motifs).set_axis(glycans))
     elif names:

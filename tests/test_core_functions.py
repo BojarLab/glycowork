@@ -5702,14 +5702,25 @@ def test_annotate_dataset_accepts_a_single_feature_name():
 def test_annotate_dataset_n_jobs(monkeypatch):
     main = sys.modules['__main__']
     monkeypatch.setattr('glycowork.motif.annotate._CHUNK_SIZE', 3)
+    monkeypatch.setattr('glycowork.motif.annotate._MIN_PARALLEL', 1)
+    monkeypatch.delenv('OPENBLAS_NUM_THREADS', raising = False)
     glycans = ["Neu5Ac(a2-3)Gal(b1-3)GalNAc", "Gal(b1-4)GlcNAc-ol", "Gal(b1-4)GlcNAc", "{Neu5Ac(a2-?)}Gal(b1-3)GalNAc", "Gal(b1-4)GlcNAc", "Fuc(a1-2)Gal(b1-3)GalNAc",
                "Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc", "Rib5P-ol", "Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-3)Gal"]
     options = {'feature_set': ['size_branch', 'graph', 'custom', 'known'], 'custom_motifs': ['LacNAc_type2', 'r[Hex-HexNAc]{2,}']}
     # The last glycan has to be rescued, which rewrites the names of all of them
     for data in (glycans, [*glycans, "Ma3(Ma6)Mb4GNb4GN;"]):
         pd.testing.assert_frame_equal(annotate_dataset(data, n_jobs = 2, **options), annotate_dataset(data, **options), check_exact = True)
+    assert 'OPENBLAS_NUM_THREADS' not in os.environ
+    monkeypatch.setenv('OPENBLAS_NUM_THREADS', '7')
     pd.testing.assert_frame_equal(annotate_dataset(glycans, n_jobs = -1, condense = True), annotate_dataset(glycans, condense = True), check_exact = True)
-    assert sys.modules['__main__'] is main
+    assert sys.modules['__main__'] is main and os.environ['OPENBLAS_NUM_THREADS'] == '7'
+    # Seven distinct glycans and a floating one, which counts as 20, stay in one process below the threshold
+    monkeypatch.setattr('glycowork.motif.annotate._MIN_PARALLEL', 28)
+    monkeypatch.setattr('glycowork.motif.annotate._annotate_parallel', None)
+    assert len(annotate_dataset(glycans, n_jobs = 2)) == len(glycans)
+    monkeypatch.setattr('glycowork.motif.annotate._MIN_PARALLEL', 27)
+    with pytest.raises(TypeError):
+        annotate_dataset(glycans, n_jobs = 2)
     for bad in (0, -2):
         with pytest.raises(ValueError, match = 'n_jobs'):
             annotate_dataset(glycans, n_jobs = bad)
@@ -5737,7 +5748,7 @@ def test_annotate_dataset_n_jobs_does_not_rerun_the_script(tmp_path):
     script = tmp_path / 'script.py'
     script.write_text("print('script runs')\n"
                       "from glycowork.motif import annotate\n"
-                      "annotate._CHUNK_SIZE = 1\n"
+                      "annotate._CHUNK_SIZE = annotate._MIN_PARALLEL = 1\n"
                       "print(annotate.annotate_dataset(['Gal(b1-4)GlcNAc', 'Gal(b1-3)GalNAc'], n_jobs = 2).shape[0])\n")
     result = subprocess.run([sys.executable, str(script)], capture_output = True, text = True, timeout = 120)
     assert result.stdout.split('\n')[:2] == ['script runs', '2'], result.stderr
