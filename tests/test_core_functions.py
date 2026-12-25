@@ -8394,11 +8394,12 @@ def test_logistic_fit_and_held_out_auc():
     s, Z = 2 * y - 1, np.column_stack([X, np.ones(30)])
     objective = lambda w, b: np.abs(w).sum() + abs(b) + np.logaddexp(0, -s * (X @ w + b)).sum()
     coef, intercept = _logistic_fit(X, y, l1 = True)
-    ref = LogisticRegression(l1_ratio = 1, solver = 'liblinear', tol = 1e-8, max_iter = 100000).fit(X, y)
-    assert objective(coef, intercept) <= objective(ref.coef_[0], ref.intercept_[0]) + 1e-5
+    # the penalty includes the intercept, so sklearn gets it as the column of ones in Z
+    ref = LogisticRegression(l1_ratio = 1, solver = 'saga', fit_intercept = False, tol = 1e-8, max_iter = 100000, random_state = 0).fit(Z, y)
+    assert abs(objective(coef, intercept) - objective(ref.coef_[0, :-1], ref.coef_[0, -1])) <= 1e-5
     coef, intercept = _logistic_fit(X[:, :3], y)
-    ref = LogisticRegression(l1_ratio = 0, solver = 'liblinear', tol = 1e-10, max_iter = 100000).fit(X[:, :3], y)
-    assert np.allclose(coef, ref.coef_[0], atol = 1e-4)
+    ref = LogisticRegression(l1_ratio = 0, solver = 'lbfgs', fit_intercept = False, tol = 1e-10, max_iter = 100000).fit(Z[:, [0, 1, 2, -1]], y)
+    assert np.allclose(np.r_[coef, intercept], ref.coef_[0], atol = 1e-4)
     model = LogisticModel(coef, intercept)
     assert model.predict_proba(X[:, :3]).shape == (30, 2) and set(model.predict(X[:, :3])) <= {0, 1}
     # noise has no held-out signal, whatever the training fit can do; a real difference keeps it
