@@ -96,6 +96,7 @@ SKELETONS = {  # monosaccharide: (template, alpha tag, {position: heteroatom})
     'Per': ('O[C@{a}H]{r}O[C@H](C)[C@@H]({p4})[C@H]({p3})[C@@H]{r}{p2}', '', {2: 'O', 3: 'O', 4: 'N'}),
     'Pse': ('O[C@{a}]{r}(C(=O)O)C[C@H]({p4})[C@H]({p5})[C@H]([C@@H]({p7})[C@@H]({p8})C)O{r}', '@', {4: 'O', 5: 'N', 7: 'N', 8: 'O'}),
     'Psi': ('O[C@{a}]{r}(C{p1})OC[C@@H]({p5})[C@@H]({p4})[C@H]{r}{p3}', '@', {1: 'O', 3: 'O', 4: 'O', 5: 'O'}),
+    'Psif': ('O[C@{a}]{r}(C{p1})O[C@H](C{p6})[C@@H]({p4})[C@H]{r}{p3}', '@', {1: 'O', 3: 'O', 4: 'O', 6: 'O'}),
     'Qui': ('O[C@{a}H]{r}O[C@H](C)[C@@H]({p4})[C@H]({p3})[C@H]{r}{p2}', '', {2: 'O', 3: 'O', 4: 'O'}),
     'Quif': ('O[C@{a}H]{r}O[C@H]([C@H]({p5})C)[C@H]({p3})[C@H]{r}{p2}', '', {2: 'O', 3: 'O', 5: 'O'}),
     'Rha': ('O[C@{a}H]{r}O[C@@H](C)[C@H]({p4})[C@@H]({p3})[C@H]{r}{p2}', '@', {2: 'O', 3: 'O', 4: 'O'}),
@@ -106,7 +107,9 @@ SKELETONS = {  # monosaccharide: (template, alpha tag, {position: heteroatom})
     'Sed': ('O[C@{a}]{r}(C{p1})O[C@H](C{p7})[C@@H]({p5})[C@@H]({p4})[C@@H]{r}{p3}', '@', {1: 'O', 3: 'O', 4: 'O', 5: 'O', 7: 'O'}),
     'Sedf': ('O[C@{a}]{r}(C{p1})O[C@H]([C@H]({p6})C{p7})[C@@H]({p4})[C@@H]{r}{p3}', '@', {1: 'O', 3: 'O', 4: 'O', 6: 'O', 7: 'O'}),
     'Sor': ('O[C@{a}]{r}(C{p1})OC[C@H]({p5})[C@@H]({p4})[C@@H]{r}{p3}', '', {1: 'O', 3: 'O', 4: 'O', 5: 'O'}),
+    'Sorf': ('O[C@{a}]{r}(C{p1})O[C@@H](C{p6})[C@@H]({p4})[C@@H]{r}{p3}', '', {1: 'O', 3: 'O', 4: 'O', 6: 'O'}),
     'Tag': ('O[C@{a}]{r}(C{p1})OC[C@@H]({p5})[C@H]({p4})[C@@H]{r}{p3}', '@', {1: 'O', 3: 'O', 4: 'O', 5: 'O'}),
+    'Tagf': ('O[C@{a}]{r}(C{p1})O[C@H](C{p6})[C@H]({p4})[C@@H]{r}{p3}', '@', {1: 'O', 3: 'O', 4: 'O', 6: 'O'}),
     'Tal': ('O[C@{a}H]{r}O[C@H](C{p6})[C@H]({p4})[C@H]({p3})[C@@H]{r}{p2}', '', {2: 'O', 3: 'O', 4: 'O', 6: 'O'}),
     'Talf': ('O[C@{a}H]{r}O[C@@H]([C@H]({p5})C{p6})[C@H]({p3})[C@@H]{r}{p2}', '', {2: 'O', 3: 'O', 5: 'O', 6: 'O'}),
     'Thref': ('O[C@{a}H]{r}OC[C@@H]({p3})[C@@H]{r}{p2}', '', {2: 'O', 3: 'O'}),
@@ -154,8 +157,8 @@ ENANTIOMER = {'4eLeg': 'D', '6dAlt': 'L', '6dAltf':
               'L', 'Fus': 'L', 'Gal': 'D', 'GalHep': 'D', 'Galf': 'D', 'Glc': 'D', 'GlcHep': 'D', 'Glcf': 'D', 'Gul': 'D', 'Gulf': 'D', 'Ido': 'L',
               'IdoHep': 'L', 'Idof': 'L', 'Kdn': 'D', 'Kdo': 'D', 'Kdof': 'D', 'Ko': 'D', 'LDAltHep': 'D', 'LDGlcHep': 'D', 'LDManHep': 'D',
               'LLGlcHep': 'L', 'Leg': 'D', 'Lyx': 'D', 'Lyxf': 'D', 'Man': 'D', 'ManHep': 'D', 'Manf': 'D', 'Mur': 'D', 'Neu': 'D', 'Oli': 'D',
-              'Par': 'D', 'Pau': 'L', 'Per': 'D', 'Pse': 'L', 'Psi': 'D', 'Qui': 'D', 'Quif': 'D', 'Rha': 'L', 'Rhaf': 'L', 'Rib': 'D', 'Ribf': 'D',
-              'Rulf': 'D', 'Sed': 'D', 'Sedf': 'D', 'Sor': 'L', 'Tag': 'D', 'Tal': 'D', 'Talf': 'D', 'Thref': 'D', 'Tyv': 'D', 'Vio': 'D', 'Xluf':
+              'Par': 'D', 'Pau': 'L', 'Per': 'D', 'Pse': 'L', 'Psi': 'D', 'Psif': 'D', 'Qui': 'D', 'Quif': 'D', 'Rha': 'L', 'Rhaf': 'L', 'Rib': 'D', 'Ribf': 'D',
+              'Rulf': 'D', 'Sed': 'D', 'Sedf': 'D', 'Sor': 'L', 'Sorf': 'L', 'Tag': 'D', 'Tagf': 'D', 'Tal': 'D', 'Talf': 'D', 'Thref': 'D', 'Tyv': 'D', 'Vio': 'D', 'Xluf':
               'D', 'Xyl': 'D', 'Xylf': 'D', 'Yer': 'L'}
 
 SUBSTITUENTS = {  # modification: (form replacing a hydroxyl, form replacing an amine)
@@ -194,6 +197,7 @@ URONIC = 'C(=O){A}'  # what 'A' does to the primary alcohol: oxidize it to a car
 ULOSONIC = '{r}(C(=O)O)'  # C1 of an ulosonic acid, which is its carboxyl rather than its anomeric center
 WILDCARDS = {'Sia', 'dNon', 'ddNon', 'ddHex', 'Monosaccharide', 'Unknown', 'Assigned', 'Sug'}  # 'Hex', 'dHex' and 'Pen' are stereochemistry-free skeletons instead
 READ_ALIASES = {'Api', 'Per', 'Vio', 'Bac'}  # skeletons the reader leaves to their usual spelling in glycowork: D-Apif, D-Rha4N, Qui4N, QuiNAc4NAc
+READ_DEOXY = ('D-2dEryPen', 'D-2dEryPenf', 'D-2dLyxHex', '5dRibf', '5dFru', '6dTagf', '6dPsif', 'D-3dEryHex-ulosonic')  # deoxy sugars the reader names although no glycan in lib carries them: deoxyribose, 2-deoxygalactose, 5-deoxyribose, 5-deoxyfructose, fuculose (L-6dTagf), 6-deoxypsicose, KDG
 NUMBERED_N = {'P', 'Me', 'Suc', 'Dco', 'Lau', 'Myr', 'Pam', 'Mar', 'Ste', 'Ole'}  # groups glycowork writes on a numbered amine (GlcN2Me, the GlcN2Myr of lipid A), whereas N-acyls and heparin's N-sulfate sit on an unnumbered one (GlcNAc, GlcNS)
 SUFFIXES = {'-ulosonic': ('-ulosonic', False), '-ulosaric': ('-ulosonic', True), '-uronic': ('', True), '-onic': ('-onic', False), '-aric': ('-onic', True),
             '-ol': ('-ol', False)}  # residue-name ending: (form of the skeleton, whether the last carbon is a carboxyl as well)
@@ -869,7 +873,7 @@ def _signature_table() -> dict: # {signature: {chirality: (skeleton, anomer)}}
         return _SIGNATURES
     from glycowork.glycan_data.loader import lib  # loaded lazily, as loader sits above this module
     best, names, derived = {}, [name for name in SKELETONS if name not in READ_ALIASES], set()
-    for token in lib:  # systematic, deoxy and epimer skeletons glycowork knows, such as 6dAltHep or D-6dAraHex
+    for token in [*lib, *READ_DEOXY]:  # systematic, deoxy and epimer skeletons glycowork knows, such as 6dAltHep or D-6dAraHex
         try:
             skeleton, mods, enantiomer, form, anhydro = _split_token(token)
             if form in ('', '-ulosonic') and not anhydro and (form or skeleton not in SKELETONS) and _skeleton(skeleton, form):
@@ -1105,6 +1109,22 @@ def _residue_graph(residues: list, # Perceived residues
     return graph
 
 
+def _seniority(token: str, # Monosaccharide
+               anomer: str, # 'a', 'b', or anything else if it is not stated
+               branches: list, # Positions its other children are linked to
+               mods: list = (), # Modifications the token does not carry, [(position or None, modification)]
+               form: str = '' # Form the token does not carry, '-ulosonic' or ''
+               ) -> tuple: # Sorts the residue to write as the reducing end first
+    "Rank a residue joined to another one through both anomeric carbons, as in sucrose, so that every reader writes the same one last"
+    skeleton, own, enantiomer, suffix, _ = _split_token(token)
+    template, core = _skeleton(skeleton, form or suffix)[0], skeleton.lstrip('0123456789,d')[:3]
+    names = [(position, name) for position, name in [*own, *mods] if name]
+    locants = sorted({position or 2 for position, name in names if name != 'A'} | set(branches))
+    # first the one without a stated anomer, which its name could not carry, then the one that keeps the chain linear (Gal(a1-6)Glc(a1-2)Fruf), then IUPAC's parent (2-Carb-2.1, Fruf(b2-1)Glc): an acid, an aldose, the longer chain, the alphabetically first, D, alpha, the most substituents, the lowest locants, and a pyranose before a furanose
+    return (anomer in ('a', 'b'), len(branches), not (ULOSONIC in template or any(name == 'A' for _, name in names)), '[C@{a}]' in template, -re.sub(r'\{.*?\}', '', template).count('C'), core,
+            (enantiomer or ENANTIOMER.get(core)) == 'L', anomer, -len(locants), locants, skeleton, sorted(map(str, names)))
+
+
 def smiles_to_iupac(smiles: str, # SMILES string of a glycan
                     strict: bool = False # Raise on a substituent that cannot be named instead of dropping it
                     ) -> str: # Glycan in IUPAC-condensed format
@@ -1113,6 +1133,27 @@ def smiles_to_iupac(smiles: str, # SMILES string of a glycan
     adjacency, orders, elements = _adjacency(atoms, bonds), {}, [element for element, charge, chirality in atoms]
     for first, second, order in bonds:
         orders[(first, second)] = orders[(second, first)] = order
+    cyclic = {atom for ring in rings for bond in ring for atom in bonds[bond][:2]}
+    oxo = {carbon: oxygen for (carbon, oxygen), order in orders.items() if order == 2 and elements[carbon] == 'C' and elements[oxygen] == 'O' and carbon not in cyclic and all(elements[other] == 'C' for other in adjacency[carbon] - {oxygen})}
+    for carbon in sorted(oxo, key = lambda carbon: len(adjacency[carbon])):  # a reducing sugar drawn as its open aldehyde or ketone (glucose as O=C[C@H](O)...) is closed into the ring it is named after, aldehydes first
+        path, onward = [carbon], [other for other in adjacency[carbon] if elements[other] == 'C' and (len(adjacency[carbon]) == 2 or sum(elements[after] == 'C' for after in adjacency[other]) > 1)]  # a ketose carries its C1 on the other side
+        while len(onward) == 1:
+            path.append(onward[0])
+            onward = [other for other in adjacency[path[-1]] if elements[other] == 'C' and other not in path]
+        closing = next(((size, oxygen) for size in (5, 4) if len(path) >= size and not cyclic & set(path[:size]) and all(orders[(path[size - 1], other)] == 1 for other in adjacency[path[size - 1]])
+                        for oxygen in adjacency[path[size - 1]] if elements[oxygen] == 'O' and len(adjacency[oxygen]) == 1), None)  # the pyranose, or the furanose where that hydroxyl is taken, as in fructose 6-phosphate
+        if not closing or (path[-1] in oxo and len(adjacency[carbon]) == 2):  # a dialdose closes from either end
+            continue
+        size, oxygen = closing
+        bonds = [(first, second, 1 if {first, second} == {carbon, oxo[carbon]} else order) for first, second, order in bonds] + [(oxygen, carbon, 1)]
+        ring = path[:size] + [oxygen]
+        rings.append(tuple(next(index for index, (first, second, order) in enumerate(bonds) if {first, second} == {atom, after}) for atom, after in zip(ring, ring[1:] + ring[:1])))
+        neighbors[carbon].append(oxygen)
+        neighbors[oxygen].append(carbon)
+        adjacency[carbon].add(oxygen)
+        adjacency[oxygen].add(carbon)
+        orders.update({(carbon, oxo[carbon]): 1, (oxo[carbon], carbon): 1, (carbon, oxygen): 1, (oxygen, carbon): 1})
+        cyclic |= set(ring)
     residues, of_root = [], {}
     for cycle in _rings_of_atoms(bonds, rings):  # first find every sugar ring and how its carbons are numbered
         try:
@@ -1156,6 +1197,8 @@ def smiles_to_iupac(smiles: str, # SMILES string of a glycan
             continue
         if not 4 <= len(chain) <= 9 or any(len(adjacency[atom] & chain) > 2 for atom in chain) or sum(len(adjacency[atom] & chain) == 1 for atom in chain) != 2:
             continue
+        if len(chain) == 4 and any(adjacency[atom] <= chain for atom in chain) and any(orders[(atom, other)] == 2 for atom in chain for other in adjacency[atom]) and any(elements[other] == 'N' for atom in chain if len(adjacency[atom] & chain) == 2 for other in adjacency[atom]):
+            continue  # threonine, the aglycone of an O-glycopeptide, is no 4-deoxythreonic acid
         for end in sorted(atom for atom in chain if len(adjacency[atom] & chain) == 1):  # both ends could be C1; the name decides
             order = [end]
             while len(order) < len(chain):
@@ -1170,8 +1213,9 @@ def smiles_to_iupac(smiles: str, # SMILES string of a glycan
                 oxo.update({position: double[0]} if double else {})
             else:
                 anhydro = sorted((p, q) for p in hetero for q in hetero if p < q and hetero[p] == hetero[q])
-                key = (len(order), tuple(_chirality(atom, atoms, elements, neighbors, number, None) for atom in order))
-                for rank, (name, slots) in enumerate(_chain_table().get(key, [])):
+                tags, middle = tuple(_chirality(atom, atoms, elements, neighbors, number, None) for atom in order), len(order) // 2
+                symmetric = len(order) % 2 and not tags[middle] and tags == tuple(_chirality(atom, atoms, elements, neighbors, {other: -spot for other, spot in number.items()}, None) for atom in order[::-1]) and all(len(adjacency[h]) == 1 for h in hetero.values())  # the middle carbon of arabinitol is no stereocenter, so other programs leave it untagged, and either tag names the same molecule
+                for rank, (name, slots) in enumerate(entry for tag in (('@', '@@') if symmetric else ('',)) for entry in _chain_table().get((len(order), tags[:middle] + (tag or tags[middle],) + tags[middle + 1:]), [])):
                     present = set(hetero) | set(oxo)
                     deoxy = sorted(slots - present)
                     if present - slots or any(p not in (1, len(order)) for p in deoxy) or (1 in oxo and 1 not in hetero and not anhydro) or (len(order) in oxo and len(order) not in hetero):
@@ -1224,16 +1268,18 @@ def smiles_to_iupac(smiles: str, # SMILES string of a glycan
                     residue['holders'].pop(position)
         if residue['root'] is not None:
             _link_through_root(residues, index, of_root, atoms, elements, adjacency, orders)
-    size = lambda index: 1 + sum(size(child) for child in residues[index]['children'])
-    for index, residue in enumerate(residues):  # of two residues sharing one anomeric diester, the one with a stated anomer, else the one with less hanging off it, is the branch
+    describe = lambda index: (residues[index]['skeleton'], residues[index]['anomer'], sorted(map(str, residues[index]['mods'])), sorted((residues[child]['parent'][1], describe(child)) for child in residues[index]['children']))
+    seniority = lambda index: (_seniority(residues[index]['skeleton'], residues[index]['anomer'], [residues[child]['parent'][1] for child in residues[index]['children']], mods = residues[index]['mods'], form = residues[index]['form']), describe(index))
+    for index, residue in enumerate(residues):  # two residues sharing one anomeric diester
         if 'mutual' in residue and 'parent' not in residue and 'parent' not in residues[residue['mutual'][0]]:
-            child, host = sorted((index, residue['mutual'][0]), key = lambda side: (residues[side]['anomer'] == '?', size(side), residues[side]['skeleton']))  # a reducing end has no stated anomer
+            host, child = sorted((index, residue['mutual'][0]), key = seniority)
             residues[child]['parent'] = (host, residues[host]['anomeric'])
             residues[child]['mods'].append((residues[child]['anomeric'], residues[child]['mutual'][1]))
             residues[host]['children'].append(child)
-    for index, residue in enumerate(residues):  # two residues sharing one anomeric oxygen are linked to each other, as in trehalose
+    for index in sorted([index for index, residue in enumerate(residues) if 'parent' not in residue], key = seniority, reverse = True):  # two residues sharing one anomeric oxygen, as in trehalose
+        residue = residues[index]
         twin = next((other for other, host in enumerate(residues) if other != index and host['root'] == residue['root'] and residue['root'] is not None), None)
-        if twin is not None and 'parent' not in residue and 'parent' not in residues[twin] and residue['chirality'] != '':
+        if twin is not None and 'parent' not in residues[twin] and residue['ring_size']:
             residue['parent'] = (twin, residues[twin]['anomeric'])
             residues[twin]['children'].append(index)
     roots = [index for index, residue in enumerate(residues) if 'parent' not in residue]
@@ -1256,16 +1302,16 @@ def _check_coverage(residues: list, # Perceived residues
         named = any(name for position, name in residue['mods'] if position == residue['anomeric'])
         for holder in list(residue['holders'].values()) + ([residue['root']] if named else []):
             _fragment_key(holder, None, atoms, adjacency, orders, covered)
-    elements, left = [element for element, charge, chirality in atoms], set(range(len(atoms))) - covered
-    while left:  # each leftover piece on its own, so that several small unnamed groups never add up to a residue
+    elements = [element for element, charge, chirality in atoms]
+    left = {atom for atom in range(len(atoms)) if elements[atom] == 'C'} - covered
+    while left:  # each leftover carbon chain on its own, so that several small unnamed groups, the units of a PEG linker or the amino acids of a peptide never add up to a residue
         piece, stack = set(), [left.pop()]
         while stack:
             atom = stack.pop()
             piece.add(atom)
             stack += adjacency[atom] & left
             left -= adjacency[atom]
-        if sum(elements[atom] == 'C' and any(elements[other] == 'O' for other in adjacency[atom]) for atom in
-               piece) >= 3:
+        if sum(any(elements[other] == 'O' for other in adjacency[atom]) for atom in piece) >= 3:
             raise GlycanSMILESError(
                 'part of this molecule looks like a residue but could not be named; an open-chain sugar perhaps')
 
@@ -1340,10 +1386,10 @@ def looks_like_smiles(text: str # String to classify
         return True
     if '-' in text.replace('[O-]', '').replace('[N+]', ''):
         return False
-    if not any(character.isdigit() for character in text) or 'O' not in text:
+    if 'O' not in text:
         return False
     try:
         atoms, bonds, rings, neighbors = parse_smiles(text)
     except GlycanSMILESError:
         return False
-    return len(atoms) > 4 and bool(rings)
+    return len(atoms) > 4 and (bool(rings) or '(' in text)  # an open chain without stereocenters, such as OCC(O)C(O)CO, has neither ring nor '@'

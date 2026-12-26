@@ -41,6 +41,7 @@ SPEC = {  # skeleton: (source table and key, edits applied to it)
     'Erwiniose': ('P:ERWINIOSE', {}), 'Per': ('P:PER', {}), 'Vio': ('P:VIO', {}), 'Sed': ('P:SED', {}),
     'Glcf': ('F:GLC', {}), 'Galf': ('F:GAL', {}), 'Manf': ('F:MAN', {}), 'Fucf': ('F:FUC', {}), 'Araf': ('F:ARA', {}),
     'Ribf': ('F:RIB', {}), 'Xylf': ('F:XYL', {}), 'Lyxf': ('F:LYX', {}), 'Fruf': ('F:FRU', {}), 'Apif': ('F:API', {}),
+    'Sorf': ('F:SOR', {}), 'Tagf': ('F:TAG', {}), 'Psif': ('F:PSI', {}),
     'Kdof': ('F:KDO', {}), 'Sedf': ('F:SED', {}), 'Xluf': ('F:XLU', {}), 'Rulf': ('F:RUL', {}), 'Altf': ('F:ALT', {}),
     'Idof': ('F:IDO', {}), 'Gulf': ('F:GUL', {}), 'Talf': ('F:TAL', {}), 'Quif': ('F:QUI', {}), 'Rhaf': ('F:RHA', {}),
     'Eryf': ('F:ERY', {}), 'Thref': ('F:THRE', {}), 'Acef': ('F:ACE', {}), 'Abef': ('F:ABE', {'swapped': True}),  # GlyLES lists the Abe furanose anomers the other way round from every other D-hexofuranose

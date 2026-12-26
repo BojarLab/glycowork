@@ -2,6 +2,7 @@
 
 ## [1.13.0]
 - The desktop app adjusts comparisons for the samples' variables (`~ group + C(day)`), reads sample tables, and tests trends over time (ca0bfa6)
+- Bumped `viscose` requirement to `0.4.5` (d9df091)
 
 ### motif
 #### processing
@@ -14,9 +15,24 @@
 - `PDB_TO_IUPAC` maps `WOA` to `GalA(a` (was `GalA(b`) and adds the 17 reducing-end GLYCAM codes of GlycoShape's current downloads (`ZaD`, `5AU`, `3BC`, `8SB`, and monosaccharide codes such as `0SB` and `0CD`), so glycontact annotates their structures (1bf6a0e)
 - `max_specify_glycan` keeps `dHexNAc` instead of turning it into `FucNAc` in animals (f806ac8)
 - `glycan_to_smiles` builds alditols linked from their last carbon (`Rib5P-ol(5-1)Rib5P-ol`) (2d50c6b)
+- `smiles_to_iupac` reads reducing ends drawn as open chains, as in ChEBI and PubChem (`O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO` is `Glc`) ()
+- `smiles_to_iupac` names a non-reducing sugar the same from every atom order, sucrose as `Fruf(b2-1)Glc` ()
+- `canonicalize_iupac` gives sucrose its IUPAC order, `Fruf(b2-1)Glc` ()
+- `canonicalize_iupac` refuses SMILES of open chains that are no glycan instead of garbling them (`O=CC(O)CO`) ()
+- `smiles_to_iupac` reads sugars on PEG linkers and peptides, threonine included ()
+- `smiles_to_iupac` reads arabinitol without a tag on C3, and names deoxyribose, fuculose, and KDG ()
+- `glycan_to_smiles`, `glycan_to_mass`, and `get_formula` know `Psif`, `Sorf`, and `Tagf` ()
+- `wurcs_to_iupac` and `glycoct_to_iupac` choose the reducing end of non-reducing sugars as `smiles_to_iupac` does (1-kestose is `Fruf(b2-1)Fruf(b2-1)Glc`) ()
+- `wurcs_to_iupac` refuses sulfur, peroxide, and carbonate bridges instead of garbling them ()
+- `canonicalize_iupac` keeps rare residues at the reducing end (`Glc(a1-1)Talf`, was `Glc1Talf`) ()
+- `canonicalize_iupac` keeps branches of rare residues with an open anomer (`[3d6dHex(?1-3)]Man`, was `Man33d6dHex`) ()
+- `wurcs_to_iupac` reads phosphate bridges with open positions (`GalOP(?1-?)Rib-ol`) ()
+- `wurcs_to_iupac` refuses sugars joined by a linker instead of dropping the linker ()
+- `wurcs_to_iupac` reads sialic acids of unstated stereochemistry as `Neu5Ac` or `Neu5Gc` ()
 - `wurcs_to_iupac` refuses cyclodextrins instead of writing them as linear chains (bb74240)
 - `wurcs_to_iupac` names acetylated D-fucoses and D-FucNAc of unknown ring size `D-Fuc4Ac`, `D-FucNAc4Ac`, and `D-FucNAc` (were `6dGal4Ac`, `6dGalNAc4Ac`, and `6dGalNAc`) (ce4ae0f)
 - `glytoucan_to_glycan` names D-fucose `D-Fuc` instead of `6dGal` (`G65356JB`) (1ada38b)
+- `glytoucan_to_glycan` resolves about 20,000 more GlyTouCan IDs ()
 - `PDB_TO_IUPAC` maps the GLYCAM codes `0NB`, `0QB`, `0eB` and `0kB` to their beta anomers (`0NB` is `D-All(b`) (9044d81)
 
 ##### Deprecated ⚠️
@@ -81,6 +97,9 @@
 ##### Added ✨
 - `GlycoDataFrame.metadata` holds a dataset's per-sample variables, such as `subject` or `day` (1bf6a0e)
 
+##### Changed 🔄
+- `df_glycan` and `df_species` are now v13, with duplicate glycans merged and annotations corrected ()
+
 ##### Fixed 🐛
 - `glycan_binding` names D-fucose `D-Fuc` instead of `6dGal` in two glycans (1ada38b)
 
@@ -91,7 +110,7 @@
 - `manova_design` and `permanova_design` test designs with a random intercept (5b12a07)
 
 ##### Changed 🔄
-- The test of the logistic regression behind `multi_feature_scoring` no longer uses scikit-learn's `liblinear` solver, which scikit-learn 1.12 removes ()
+- The test of the logistic regression behind `multi_feature_scoring` no longer uses scikit-learn's `liblinear` solver, which scikit-learn 1.12 removes (28dd58f)
 
 ##### Deprecated ⚠️
 - Removed `get_glm` and `process_glm_results` (5b12a07)

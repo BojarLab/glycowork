@@ -672,6 +672,7 @@ def test_canonicalize_iupac():
     assert canonicalize_iupac("WURCS=2.0/7,19,18/[u2122h_2*NCC/3=O][a2122h-1b_1-5_2*NCC/3=O][a1122h-1b_1-5][a1122h-1a_1-5][a1221m-1a_1-5][a2112h-1b_1-5][Aad21122h-2a_2-6_5*NCCO/3=O]/1-2-3-4-2-5-6-7-2-6-2-4-2-5-6-2-5-6-7/a4-b1_b4-c1_c3-d1_c4-k1_c6-l1_d2-e1_d4-i1_e3-f1_e4-g1_i4-j1_l2-m1_l6-p1_m3-n1_m4-o1_p3-q1_p4-r1_h2-g3|g6_s2-r3|r6 ") == "Neu5Gc(a2-3/6)Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Neu5Gc(a2-3/6)Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-6)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)]Man(a1-6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
     assert canonicalize_iupac("WURCS=2.0/2,2,1/[a1122h-1x_1-5][a2122h-1a_1-5_2*NCC/3=O]/1-2/a6-b1*OPO*/3O/3=O") == "GlcNAc1P(a1-6)Man"
     assert canonicalize_iupac("WURCS=2.0/1,2,1/[a2122h-1b_1-5]/1-1/a4-b1*OSO*/3=O/3=O") == "Glc1S(b1-4)Glc"
+    assert canonicalize_iupac("WURCS=2.0/2,2,1/[u2112h][h222h]/1-2/a?-b?*OPO*/3O/3=O") == "GalOP(?1-?)Rib-ol"  # G67946JE
     assert canonicalize_iupac("WURCS=2.0/4,8,7/[a1211h-1b_1-5_2*NCC/3=O][a1122h-1b_1-5][a2211h-1a_1-5][a1122h-1a_1-5]/1-2-3-3-3-3-4-4/a4-b1_b3-c1_b6-e1_c2-d1_e3-f1_e6-g1_g2-h1") == "Man(a1-2)Man(a1-6)[L-Man(a1-3)]L-Man(a1-6)[L-Man(a1-2)L-Man(a1-3)]Man(b1-4)L-GlcNAc"
     assert canonicalize_iupac("WURCS=2.0/6,13,12/[a2122h-1x_1-5_2*NCC/3=O][a1221m-1a_1-5][a2122h-1b_1-5_2*NCC/3=O][a1122h-1b_1-5][a212h-1b_1-5][a1122h-1a_1-5]/1-2-3-4-5-6-6-6-6-6-6-6-6/a3-b1_a4-c1_c4-d1_d2-e1_d3-f1_d6-j1_f3-g1_f6-h1_h2-i1_j3-k1_j6-l1_l2-m1") == "Man(a1-2)Man(a1-6)[Man(a1-3)]Man(a1-3)[Man(a1-2)Man(a1-6)[Man(a1-3)]Man(a1-6)][Xyl(b1-2)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-3)]GlcNAc"
     assert canonicalize_iupac("WURCS=2.0/3,6,10/[u2122h_2*NSO/3=O/3=O][u21FFA][u2121A]/1-1-1-2-3-3/a?|b?|c?|d?|e?|f?}*OSO/3=O/3=O_a?|b?|c?|d?|e?|f?}*OSO/3=O/3=O_a?|b?|c?|d?|e?|f?}*OSO/3=O/3=O_a?|b?|c?|d?|e?|f?}*OSO/3=O/3=O_a?|b?|c?|d?|e?|f?}*OSO/3=O/3=O_a?|b?|c?|d?|e?|f?}-{a?|b?|c?|d?|e?|f?_a?|b?|c?|d?|e?|f?}-{a?|b?|c?|d?|e?|f?_a?|b?|c?|d?|e?|f?}-{a?|b?|c?|d?|e?|f?_a?|b?|c?|d?|e?|f?}-{a?|b?|c?|d?|e?|f?_a?|b?|c?|d?|e?|f?}-{a?|b?|c?|d?|e?|f?") == "{GlcNS(?1-?)}{GlcNS(?1-?)}{HexA(?1-?)}{IdoA(?1-?)}{IdoA(?1-?)}{OS}{OS}{OS}{OS}{OS}GlcNS"
@@ -723,7 +724,7 @@ def test_canonicalize_iupac():
     assert canonicalize_iupac(
         "WURCS=2.0/2,2,1/[a2112h-1x_1-4_2*NCC/3=O][a2112h-1x_1-5_2*NCC/3=O]/1-2/a?-b1") == "GalNAc(?1-?)GalfNAc"
     assert canonicalize_iupac("Gala") == "Gal"
-    assert canonicalize_iupac("RES\n1b:b-dara-HEX-2:5|2:keto\n2b:a-dglc-HEX-1:5\nLIN\n1:1o(2+1)2d") == "Glc(a1-2)Fruf"
+    assert canonicalize_iupac("RES\n1b:b-dara-HEX-2:5|2:keto\n2b:a-dglc-HEX-1:5\nLIN\n1:1o(2+1)2d") == "Fruf(b2-1)Glc"  # sucrose, as IUPAC writes it (2-Carb-36.2)
     assert canonicalize_iupac(
         "RES\n1b:x-dglc-HEX-1:5\n2s:n-acetyl\n3b:b-dgal-HEX-1:5\n4b:a-lxyl-HEX-1:5|4:d|6:d\nLIN\n1:1d(2+1)2n\n2:1o(4+1)3d\n3:3o(2+1)4d") == "4d6dHex(a1-2)Gal(b1-4)GlcNAc"
     assert canonicalize_iupac(
@@ -1113,7 +1114,7 @@ LIN
     assert canonicalize_iupac("G00606LX") == "Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-4)]Man(a1-3)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc"
     # Test SMILES, written by other toolkits so that atom order, ring digits and branch order differ from our own writer
     assert canonicalize_iupac(
-        "O1[C@H](CO)[C@@H](O)[C@H](O)[C@@H](O)[C@H]1O[C@@]2(O[C@@H]([C@@H](O)[C@@H]2O)CO)CO") == "Glc(a1-2)Fruf"  # sucrose
+        "O1[C@H](CO)[C@@H](O)[C@H](O)[C@@H](O)[C@H]1O[C@@]2(O[C@@H]([C@@H](O)[C@@H]2O)CO)CO") == "Fruf(b2-1)Glc"  # sucrose, as IUPAC writes it (2-Carb-36.2)
     assert canonicalize_iupac(
         "OC[C@H]1O[C@@H](O[C@H]2[C@H](O)[C@@H](O)C(O)O[C@@H]2CO)[C@H](O)[C@@H](O)[C@H]1O") == "Gal(b1-4)Glc"
     assert canonicalize_iupac(
@@ -1383,6 +1384,92 @@ def test_smiles_d_arabinitol():
         assert smiles_to_iupac(glycan_to_smiles(glycan)) == glycan
     assert smiles_to_iupac(glycan_to_smiles('Xyl(b1-3)Lyx-ol')) == 'Xyl(b1-3)D-Ara-ol'  # the same molecule
     assert smiles_to_iupac(glycan_to_smiles('Ara-ol')) == 'Ara-ol' and smiles_to_iupac(glycan_to_smiles('Gal-ol')) == 'Gal-ol'
+    assert smiles_to_iupac('OC[C@@H](O)C(O)[C@H](O)CO') == 'D-Ara-ol' and smiles_to_iupac('OC[C@H](O)C(O)[C@@H](O)CO') == 'Ara-ol'  # C3 is no stereocenter, so ChEBI and RDKit leave it untagged
+    assert smiles_to_iupac('O=C(O)[C@@H](O)C(O)[C@H](O)C(=O)O') == 'D-Ara-aric'
+    for smiles in ['OC[C@@H](O)C(O)[C@@H](O)CO', 'OC[C@@H](O)C(O)[C@H](O)COP(=O)(O)O']:  # here it is one: ribitol or xylitol, D-arabinitol or D-lyxitol 5-phosphate
+        with pytest.raises(GlycanSMILESError):
+            smiles_to_iupac(smiles)
+
+
+@pytest.mark.parametrize('smiles, expected', [
+    ('O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO', 'Glc'),  # ChEBI and PubChem draw a free reducing end as its open aldehyde or ketone
+    ('O=C[C@H](O)[C@@H](O)[C@@H](O)[C@H](O)CO', 'Gal'),
+    ('C[C@H](O)[C@@H](O)[C@@H](O)[C@H](O)C=O', 'Fuc'),
+    ('O=C(CO)[C@@H](O)[C@H](O)[C@H](O)CO', 'Fru'),
+    ('O=C(CO)[C@@H](O)[C@H](O)[C@H](O)COP(=O)(O)O', 'Fruf6P'),  # O6 is taken, so only the furanose closes
+    ('O=C(O)C(=O)C[C@@H](O)[C@@H](O)[C@H](O)[C@H](O)CO', 'Kdo'),
+    ('O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO[C@H]1OC[C@@H](O)[C@H](O)[C@H]1O', 'Xyl(a1-6)Glc'),
+    ('O=C(CO)[C@H](O)[C@H](O)[C@H](O)COP(=O)(O)O', 'Psif6P'),
+    ('O=P(O)(O)OC[C@H]1OC(O)(CO)[C@@H](O)[C@H]1O', 'Tagf6P'),
+    ('O=C(CO)[C@@H](O)[C@H](O)[C@@H](O)COP(=O)(O)O', 'Sorf6P'),
+    ('O=CC[C@H](O)[C@H](O)COP(=O)(O)O', 'D-2dEryPenf5P'),  # deoxyribose 5-phosphate
+    ('C[C@H](O)[C@@H](O)[C@@H](O)C(=O)CO', 'L-6dTagf'),  # fuculose
+    ('O=C(O)C(=O)C[C@H](O)[C@H](O)CO', 'D-3dEryHex-ulosonic'),  # KDG
+    ('OC[C@H]1OC(OC2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O)[C@H](O)[C@@H](O)[C@@H]1O', 'Glc(?1-1)Glc'),  # trehalose without its anomers
+    ('NCCOCCO[C@@H]1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O', 'Glc'),  # an array linker, dropped by default
+    ('CC(=O)N[C@H]1[C@@H](O[C@H](C)[C@H](NC(C)=O)C(=O)NC)O[C@H](CO)[C@H](O)[C@@H]1O', 'GalNAc'),  # on a peptide's threonine, which read as 4dThreNAc1NMe-onic
+    ('CC(=O)N[C@@H]1[C@@H](O)[C@H](O)[C@@H](CO)O[C@H]1NC(=O)C[C@H](NC(=O)[C@H](C)N)C(=O)N[C@@H](C)C(=O)NCC(=O)O', 'GlcNAc'),  # on a peptide's asparagine
+])
+def test_smiles_as_databases_draw_them(smiles, expected):
+    assert smiles_to_iupac(smiles) == expected and canonicalize_iupac(smiles) == expected
+
+
+def test_smiles_atom_order_does_not_rename_a_non_reducing_sugar():
+    Chem = pytest.importorskip('rdkit.Chem')
+    glc, fru = 'O[C@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O', 'OC[C@H]1O[C@@](CO)(%s)[C@@H](O)[C@@H]1O'
+    for smiles, expected in [(fru % glc, 'Fruf(b2-1)Glc'),  # sucrose and nystose as IUPAC writes them (2-Carb-36.2, 37.1), from every atom order
+                             (fru.replace('(CO)', '(CO[C@]3(CO[C@]4(CO)O[C@H](CO)[C@@H](O)[C@@H]4O)O[C@H](CO)[C@@H](O)[C@@H]3O)') % glc, 'Fruf(b2-1)Fruf(b2-1)Fruf(b2-1)Glc'),
+                             (fru % glc.replace('(CO)', '(CO[C@H]3O[C@H](CO)[C@H](O)[C@H](O)[C@H]3O)'), 'Gal(a1-6)Glc(a1-2)Fruf'),  # raffinose (2-Carb-38.4)
+                             ('OC[C@H]1O[C@H](O[C@H]2O[C@H](COP(=O)(O)O)[C@@H](O)[C@H](O)[C@H]2O)[C@H](O)[C@@H](O)[C@@H]1O', 'Glc(a1-1)Glc6P'),
+                             ('OC[C@H]1O[C@H](O[C@@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O)[C@H](O)[C@@H](O)[C@@H]1O', 'Glc(b1-1)Glc'),
+                             ('OC[C@H]1O[C@H](O[C@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2N)[C@H](O)[C@@H](O)[C@@H]1O', 'Glc(a1-1)GlcN'),
+                             ('O=P(O)(O[C@H]1O[C@H](CO)[C@@H](O)[C@H](OP(=O)(O)O)[C@H]1O)O[C@H]1O[C@H](COP(=O)(O)O)[C@@H](O)[C@H](O)[C@H]1O', 'Glc1P6P(a1-1)Glc3P'),  # a phosphodiester between both anomeric carbons
+                             ('O=P(O)(O)OCC1OC(OC2OC(CO)C(O)C(O)C2O)C(O)C(O)C1O', 'Hex(?1-1)Hex6P')]:
+        mol = Chem.MolFromSmiles(smiles)
+        for start in range(mol.GetNumAtoms()):
+            assert smiles_to_iupac(Chem.MolToSmiles(mol, rootedAtAtom = start, canonical = False)) == expected, start
+    assert smiles_to_iupac(glycan_to_smiles('Man(a1-4)' * 60 + 'Man')) == 'Man(a1-4)' * 60 + 'Man'
+
+
+def test_canonicalize_keeps_known_residues_at_the_reducing_end():
+    for residue in ['Psi', 'Talf', 'ManHep', 'Quif', 'Glc']:  # glycowork knows their structure, whether or not a glycan in lib has them
+        assert canonicalize_iupac(f'Glc(a1-1){residue}') == f'Glc(a1-1){residue}'
+    assert canonicalize_iupac('Glc(b1-1)Cer') == 'Glc1Cer'
+    for bridge in ['*S*', '*OO*', '*OCO*/3=O']:  # a thioglycoside, a peroxide, and a carbonate
+        with pytest.raises(ValueError, match = 'is not supported'):
+            wurcs_to_iupac(f'WURCS=2.0/1,2,1/[a1122h-1a_1-5]/1-1/a6-b1{bridge}')
+    with pytest.raises(ValueError, match = 'is not supported'):  # two glucoses joined by a ferulate
+        wurcs_to_iupac('WURCS=2.0/1,2,1/[a2122h-1b_1-5]/1-1/a6n1-b1n2*1OCC=^EC(CCCCCC$6/9)O*2/3=O')
+    for glycan in ['Psi(?2-6)Psif', '[Talf(?1-3)Gal(b1-4)]Glc', '[3d6dHex(?1-3)]Man', 'Neu5Ac(a2-3)[4d6dHex(?1-?)]Gal(b1-4)Glc']:  # nor is a residue with an open anomer a substituent
+        assert canonicalize_iupac(glycan) == glycan
+    assert canonicalize_iupac('[Ac(?1-3)]Fruf') == 'Fruf3Ac'
+
+
+def test_non_reducing_sugars_have_one_name_in_every_format():
+    for wurcs, expected in [('2,2,1/[ha122h-2b_2-5][a2122h-1a_1-5]/1-2/a2-b1', 'Fruf(b2-1)Glc'), ('2,2,1/[a2122h-1a_1-5][ha122h-2b_2-5]/1-2/a1-b2', 'Fruf(b2-1)Glc'),  # sucrose in both residue orders
+                            ('3,3,2/[ha122h-2b_2-5][a2122h-1a_1-5][a2112h-1a_1-5]/1-2-3/a2-b1_b6-c1', 'Gal(a1-6)Glc(a1-2)Fruf'), ('3,3,2/[a2122h-1a_1-5][ha122h-2b_2-5][a2112h-1a_1-5]/1-2-3/a1-b2_a6-c1', 'Gal(a1-6)Glc(a1-2)Fruf'),
+                            ('2,3,2/[ha122h-2b_2-5][a2122h-1a_1-5]/1-1-2/a1-b2_a2-c1', 'Fruf(b2-1)Fruf(b2-1)Glc'),  # G11260CN, 1-kestose
+                            ('2,2,1/[a2122h-1a_1-5][a2122h-1b_1-5]/1-2/a1-b1', 'Glc(b1-1)Glc'), ('2,2,1/[a2122h-1a_1-5][a2112h-1a_1-5]/1-2/a1-b1*OPO*/3O/3=O', 'Glc1P(a1-1)Gal'),
+                            ('2,2,1/[a211h-1a_1-4][a211h-1a_1-5]/1-2/a1-b1', 'Araf(a1-1)Ara'), ('2,2,1/[a211h-1a_1-5][a211h-1a_1-4]/1-2/a1-b1', 'Araf(a1-1)Ara'),
+                            ('2,2,1/[ha122h-2x_2-5][a2122h-1a_1-5]/1-2/a2-b1', 'Glc(a1-2)Fruf'),  # an unknown anomer stays at the reducing end, whose name does not state it
+                            ('2,2,1/[h222h][a2112h-1x_1-5]/1-2/a1-b1', 'Gal(?1-1)Rib-ol'), ('2,2,1/[a2122h-1b_1-5][a2112h-1b_1-5]/1-2/a4-b1', 'Gal(b1-4)Glc')]:
+        assert canonicalize_iupac('WURCS=2.0/' + wurcs) == expected
+    glc, fru = 'a-dglc-HEX-1:5', 'b-dara-HEX-2:5|2:keto'
+    assert canonicalize_iupac(f'RES\n1b:{glc}\n2b:{fru}\nLIN\n1:1o(1+2)2d') == canonicalize_iupac(f'RES\n1b:{fru}\n2b:{glc}\nLIN\n1:1o(2+1)2d') == 'Fruf(b2-1)Glc'
+    for glycan in ['Fruf(b2-1)Glc', 'Glc(a1-2)Fruf', 'Gal(a1-6)[Fruf(b2-1)]Glc', 'Glc(a1-1)Glc']:  # a name keeps its order through WURCS and GlycoCT
+        assert canonicalize_iupac(glycan_to_wurcs(glycan)) == canonicalize_iupac(glycan_to_glycoct(glycan)) == canonicalize_iupac(glycan)
+
+
+@pytest.mark.parametrize('smiles', [
+    'O=C[C@H](O)CO', 'O=C(CO)CO', 'OCC(O)C(O)C(O)C(O)C(O)CO',  # glyceraldehyde and dihydroxyacetone close no ring, a flat heptitol has no name; canonicalize_iupac returned 'O=CCOOCO' and the like
+    'O=C[C@H](O)[C@@H](O)[C@@H](O)[C@H](O)C=O',  # a dialdose closes from either end
+    'O=C[C@H](O)C(O)(CO)CO',  # open apiose has not chosen the configuration of its C3 yet
+    'OCC[C@H]1N[C@H](CO)[C@@H](O)[C@@H]1O[C@@H]1O[C@H](CO)[C@@H](O)[C@H](O)[C@@H]1O',  # an iminosugar is no linker to drop
+])
+def test_smiles_without_a_name_raise(smiles):
+    for read in (smiles_to_iupac, canonicalize_iupac):
+        with pytest.raises(GlycanSMILESError):
+            read(smiles)
 
 
 def test_smiles_alditol_linked_from_its_last_carbon():
@@ -1507,6 +1594,7 @@ def test_refuses_to_drop_a_residue_it_cannot_name():
     ('', False),
     ('OC1OCCCC1O', True),  # no stereocenter, so it has to be parsed to be recognized
     ('OC1OCCCCO', False),  # ...and an unclosed ring never parses
+    ('OCC(O)C(O)C(O)CO', True),  # an open chain without stereocenters
 ])
 def test_looks_like_smiles(text, expected):
     assert looks_like_smiles(text) is expected
@@ -13459,6 +13547,10 @@ def test_parse_floating_bit_conflicting_fragments():
     ("WURCS=2.0/1,1,0/[a2122A-1x_1-5_2*N]/1/", "GlcNA"),  # the 2-amine; GlcAN is the uronamide
     ("WURCS=2.0/1,1,0/[Aad21122m-2a_2-6_5*NCC/3=O_7*NCC/3=O]/1/", "Leg5Ac7Aca"),  # skeletons without a table entry are read off smiles.py's templates
     ("WURCS=2.0/1,1,0/[Aad112A-2x_2-6]/1/", "Dha"),
+    ("WURCS=2.0/1,1,0/[Aadxxxxxh-2a_2-6_5*NCC/3=O]/1/", "Neu5Aca"),  # a sialic acid of unstated stereochemistry
+    ("WURCS=2.0/1,1,0/[AUdxxxxxh_5*NCC/3=O]/1/", "Neu5Ac"),
+    ("WURCS=2.0/1,1,0/[Aadxxxxxh-2a_2-6_5*NCCO/3=O]/1/", "Neu5Gca"),
+    ("WURCS=2.0/1,1,0/[AUdxxxxxh_5*NCCO/3=O]/1/", "Neu5Gc"),
 ])
 def test_wurcs_to_iupac_edge_cases(wurcs, expected):
     assert wurcs_to_iupac(wurcs) == expected

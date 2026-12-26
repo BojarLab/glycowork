@@ -88,13 +88,13 @@ def __getattr__(name):
         return glycan_binding
     elif name == "df_species":
         from glycowork.glycan_data.frame import GlycoDataFrame
-        with resources.files("glycowork.glycan_data").joinpath("v12_df_species.csv").open(encoding = 'utf-8-sig') as f:
+        with resources.files("glycowork.glycan_data").joinpath("v13_df_species.csv").open(encoding = 'utf-8-sig') as f:
             df_species = GlycoDataFrame(pd.read_csv(f))
         globals()[name] = df_species  # Cache it to avoid reloading
         return df_species
     elif name == "df_glycan":
         from glycowork.glycan_data.frame import GlycoDataFrame
-        data_path = this_dir / 'v12_sugarbase.json.xz'
+        data_path = this_dir / 'v13_sugarbase.json.xz'
         df_glycan = GlycoDataFrame(serializer.deserialize(data_path))
         globals()[name] = df_glycan  # Cache it to avoid reloading
         return df_glycan

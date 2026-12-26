@@ -294,6 +294,8 @@
     "Aad21122h-2x_2-6_4*OCC/3=O_5*N": "Neu4Ac",
     "Aad21122h-2x_2-6_5*NCC/3=O": "Neu5Ac",
     "Aad21122h-2x_2-?_5*NCC/3=O": "Neu5Ac",
+    "Aadxxxxxh-2x_2-6_5*NCC/3=O": "Neu5Ac",
+    "Aadxxxxxh-2x_2-6_5*NCCO/3=O": "Neu5Gc",
     "Aad21122x_5*NCC/3=O-2x_2-6": "Neu5Ac",
     "Aad21122h-2x_2-6_5*N": "Neu",
     "Aad21122h-2x_2-6_5*NCCO/3=O": "Neu5Gc",

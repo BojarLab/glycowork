@@ -36,6 +36,7 @@ import json
 import lzma
 import warnings
 from pathlib import Path
+from itertools import islice
 from collections import Counter, defaultdict
 from multiprocessing import Pool
 import networkx as nx
@@ -146,7 +147,7 @@ def resolve(wurcs):
         try:  # a failed comparison loses the match, not the record
             comp = glycan_to_composition(sens)
             cands = BUCKETS.get((frozenset(comp.items()), sens.endswith('-ol')), ()) if comp else ()
-            hits = [g for g in cands if g == sens] or [g for g in cands if compare_glycans(sens, g, subsumes = True)]
+            hits = [g for g in cands if g == sens] or list(islice((g for g in cands if compare_glycans(sens, g, subsumes = True)), 2))  # a second match already leaves the record as it is
         except Exception:
             hits = []
         return canon, sens, hits[0] if len(hits) == 1 else sens

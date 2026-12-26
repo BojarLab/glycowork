@@ -454,7 +454,7 @@
   "cellotriose": "Glc(b1-4)Glc(b1-4)Glc",
   "laminaritriose": "Glc(b1-3)Glc(b1-3)Glc",
   "trehalose": "Glc(a1-1)Glc",
-  "sucrose": "Glc(a1-2)Fruf",
+  "sucrose": "Fruf(b2-1)Glc",
   "turanose": "Glc(a1-3)Fruf",
   "lactulose": "Gal(b1-4)Fruf",
   "raffinose": "Gal(a1-6)Glc(a1-2)Fruf",

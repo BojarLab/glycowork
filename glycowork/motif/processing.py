@@ -1082,6 +1082,27 @@ def glycoct_to_iupac_int(glycoct: str, # GlycoCT format string
             residue_dic.items()}, iupac_parts  # a nonulosonic acid without N-substituent, also with O-substituents (Kdn8Me, Kdn5Ac), is Kdn
 
 
+def _reducing_end(kids: dict, # {residue: [(linkage such as '1-4', child)]}, turned around in place where the other end is written last
+                  root: str | int, # Residue the record starts from
+                  label: Callable # Gives a residue's monosaccharide with its anomer as the last character
+                  ) -> str | int: # Residue to write as the reducing end
+    "Choose the reducing end of a non-reducing sugar such as sucrose as smiles_to_iupac does, as WURCS and GlycoCT order residues by rules of their own"
+    from glycowork.motif.smiles import _anomeric_position, _seniority, _split_token
+    for link, child in kids.get(root, []):
+        (donor, group), acceptor = re.fullmatch(r'(\d*)(.*)', link.split('-')[0]).groups(), link.split('-')[1]  # 1P-1 is a phosphodiester between both anomeric carbons
+        try:
+            if any(_split_token(label(node)[:-1])[3] in ('-ol', '-onic') or _anomeric_position(label(node)[:-1]) != int(carbon) for node, carbon in ((root, acceptor), (child, donor))):
+                continue
+            ranks = [_seniority(label(node)[:-1], label(node)[-1], [int(re.match(r'\d*', position.split('-')[1]).group() or 99) for position, other in kids.get(node, []) if other != child]) for node in (root, child)]
+        except ValueError:  # an unknown position, or a residue without a defined structure, such as Sia
+            continue
+        if ranks[1] < ranks[0]:
+            kids[root].remove((link, child))
+            kids[child].append((f'{acceptor}{group}-{donor}', root))
+            return child
+    return root
+
+
 def glycoct_build_iupac(iupac_parts: dict[int, list[tuple[str, int]]], # IUPAC format components
                         residue_dic: dict[int, str] # Residue mappings
                         ) -> str: # IUPAC-condensed format
@@ -1092,7 +1113,7 @@ def glycoct_build_iupac(iupac_parts: dict[int, list[tuple[str, int]]], # IUPAC f
                           key = lambda b: (-b.count('('), b))
         return (branches[0] if branches else '') + ''.join(f"[{b}]" for b in branches[1:]) + residue_dic[node]
 
-    root = min(residue_dic.keys())
+    root = _reducing_end(iupac_parts, min(residue_dic.keys()), residue_dic.get)
     return subtree(root, {root})
 
 
@@ -1386,6 +1407,8 @@ def wurcs_to_iupac(wurcs: str # Glycan in WURCS format
     topology, connectivity = topology.split('_'), connectivity.split('-')
     if any('~' in link or link.count('-') > 1 for link in topology):
         raise ValueError(f"'{wurcs}' has repeating units or linkages bridging more than two residues, which IUPAC-condensed cannot express.")
+    if bridge := next((link for link in topology if re.search(r'-[^*]*\*(?!\d+(?:\*\d+)*[PS]?$)', link)), None):  # a6-b1*S*, a thioglycoside, or a6n1-b1n2*1OCC...*2, a linker; b3*6 are alternative positions
+        raise ValueError(f"WURCS linkage '{bridge}' is not supported, so '{wurcs}' cannot be converted to IUPAC-condensed.")
     substituents = ''
     for pos, _, chem in (link.partition('*') for link in topology if link and '-' not in link.partition('*')[0]):  # a substituent on alternative residues (a?|b?}*OCC/3=O, c4|d4}*OSO/3=O/3=O) floats, as {OAc} or {4S}
         if chem not in _WURCS_MOD:
@@ -1421,9 +1444,11 @@ def wurcs_to_iupac(wurcs: str # Glycan in WURCS format
     root = next((n for n in connectivity if n not in attached), None)
     if root is None or len(children) > len(attached):  # a cyclodextrin closes its ring donor first (a1-g4), which leaves a residue with two parents rather than none
         raise ValueError(f"'{wurcs}' is cyclic, which IUPAC-condensed cannot express.")
+    root = _reducing_end(kids, root, lambda node: get_mono(monosaccharides[connectivity[node] - 1]))
     floating_part = ''.join('{' + f"{subtree(n, {n})}(1-{pos})" + '}' for n, pos in
                             floaty)  # a floating bit can be a whole subtree, not just its attachment residue
     iupac = re.sub(r'(-ol)?([ab?])\((\d+)([PS])-', r'\3\4\1\2(\3-', (substituents + floating_part + subtree(root, {root}))[:-1])  # a phosphodiester is written on its donor, GlcNAc1P(a1-6)Man or Rib5P-ol(5-1)Rib-ol
+    iupac = re.sub(r'(-ol)?([ab?])\(([\d?]+)-([\d?/]+)([PS])\)', lambda m: f"{m[3].replace('?', 'O')}{m[5]}{m[1] or ''}{m[2]}({m[3]}-{m[4]})", iupac)  # with open positions too, GalOP(?1-?)Rib-ol
     return re.sub(r'([ab?])\(', r'(\1', iupac).replace('-ol(?', '-ol(')  # an alditol has no anomer
 
 
@@ -1563,7 +1588,7 @@ def glycan_to_wurcs(glycan: str # Glycan in IUPAC-condensed format
             raise ValueError(f"'{labels[node]}' in '{glycan}' is not a monosaccharide that glycan_to_wurcs can write ({e}).") from None
         if form not in ('', '-ol', '-onic', '-ulosonic'):
             raise ValueError(f"'{labels[node]}' in '{glycan}' is a form that glycan_to_wurcs does not write.")
-        try:  # the backbone of the molecule smiles.py builds; wurcs_tokens.json only where that skeleton is branched or decorated (D-Apif, Mur) or unknown to smiles.py (Sorf)
+        try:  # the backbone of the molecule smiles.py builds; wurcs_tokens.json only where that skeleton is branched or decorated (D-Apif, Mur)
             code, apos, ring, amines = _wurcs_backbone(skeleton, enantiomer = enantiomer, form = form)
             branches = ()
         except ValueError:
@@ -2619,7 +2644,8 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
         return glycan
     glycan = re.sub(r'^G([01])(F?)-(?:N|GN|GlcNAc)$', lambda m: f"{'F' if m[2] else ''}A1{'G1' if m[1] == '1' else ''}", glycan, flags = re.IGNORECASE)  # IgG names: G0F-N lacks an antennary GlcNAc (FA1), whereas G0FN, which the separator-free lookup below would also give it, is bisected
     mapped_glycan = GLYCAN_MAPPINGS.get(re.sub(r'[-_]', '', glycan.lower()))
-    from glycowork.motif.smiles import smiles_to_iupac, looks_like_smiles
+    from glycowork.motif.smiles import smiles_to_iupac, looks_like_smiles, SKELETONS
+    is_residue = lambda name: name in lib or (stem := _MONO_STEM.sub('', name)) in lib or stem in SKELETONS or re.match(r'\dd', name) is not None  # Talf, Psi, and 3d6dHex are residues that lib lacks, not substituents
     if mapped_glycan and not (glycan[-1] in 'ab' and glycan[
         :-1].rstrip('-_') in lib):  # 'Gala' and 'Gal-a' are Gal with an a-anomer, not the alpha-Gal epitope 'gala'
         return mapped_glycan
@@ -2830,17 +2856,16 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
                         glycan)  # Gc(?1-5)Neu to Neu5Gc
         glycan = re.sub(r'\[([^]^-]+\(\??\d+-([\d\?]+)\))\]([A-Z][A-Za-z1-9]*)',
                         lambda m: (lambda mod: f"{m.group(3)}{m.group(2)}{mod}" if (
-                                mod not in lib and _MONO_STEM.sub('', mod) not in lib and '/' not in mod and m.group(1).count(
+                                not is_residue(mod) and '/' not in mod and m.group(1).count(
                             '(') == 1) else f"[{m.group(1)}]{m.group(3)}")(
                             re.sub(r'^[abx?][DLX?]', '', m.group(1).split('(')[0]).rstrip('?')),
                         glycan)  # [Ac(?1-3)]Fruf to Fruf3Ac
         glycan = re.sub(
             r'(?:(?<=[\)\]\}])|^)([A-Z][a-z]{0,3})(?:\(\??\d+-([\d\?]+)\)|-(\d)\))((?:[DL]-)?[A-Z][A-Za-z1-9]*)',
-            lambda m: f"{m.group(4)}{m.group(2) or m.group(3)}{m.group(1)}" if m.group(
-                1) not in lib else m.group(0),
+            lambda m: m.group(0) if is_residue(m.group(1)) else f"{m.group(4)}{m.group(2) or m.group(3)}{m.group(1)}",
             glycan)  # Ac(?1-5)Neu to Neu5Ac; S-3)GlcA to GlcA3S
     glycan = re.sub(r'\[([A-Za-z0-9]+)\(\?(\d+)-(\d+)\)([DL]-)?([A-Za-z0-9]+)',
-                    lambda m: f"[{m.group(4) or ''}{m.group(5)}{m.group(3)}{m.group(1)}" if m.group(1) not in lib and _MONO_STEM.sub('', m.group(1)) not in lib else f"[{m.group(1)}(?{m.group(2)}-{m.group(3)}){m.group(4) or ''}{m.group(5)}",
+                    lambda m: f"[{m.group(4) or ''}{m.group(5)}{m.group(3)}{m.group(1)}" if not is_residue(m.group(1)) else f"[{m.group(1)}(?{m.group(2)}-{m.group(3)}){m.group(4) or ''}{m.group(5)}",
                     glycan)  # [Ac(?1-2)D-Rha to [D-Rha2Ac
     glycan = re.sub(r'\[([SP])-(\d)\]', r'[\2\1]', glycan)  # [S-6] to [6S]
     glycan = re.sub(r'\[([1-9][SP])\]\[([1-9][SP])\]([A-Z][^\(^\[]+)',
@@ -2874,11 +2899,10 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     glycan = re.sub(r'(?<![^()\[\]{}])([^()\[\]{}]*5[AG]c)\((?:\?|a)(1)?', lambda m: m.group() if re.search(r'[A-Z][a-z]{2}f', m.group(1)) else f"{m.group(1)}(a{'2' if m.group(2) else ''}",
                     glycan)  # Neu5Ac(?1- to Neu5Ac(a2-, but a furanose's 5-O-acyl, as in Araf2Ac3Ac5Ac(a1-6), keeps its C1
     glycan = multireplace(_sia_onto_neu(glycan), _POST_PROCESS)
-    # Assume every non-lib "monosaccharide" at the reducing end is a modification and glue it to the preceding monosaccharide
+    # Assume every unknown "monosaccharide" at the reducing end is a modification and glue it to the preceding monosaccharide
     glycan = re.sub(r'\(([ab\?])([1-2])-([\d\?]+)\)([A-Z][A-Za-z]*)$',
-                    lambda m: f'{m.group(2)}{m.group(4)}' if m.group(
-                        4) not in lib and _MONO_STEM.sub('', m.group(
-                        4)) not in lib and (m.group(3) in ('1', '?') or csdb_aglycone) else f'({m.group(1)}{m.group(2)}-{m.group(3)}){m.group(4)}', glycan)  # an aglycone hangs off position 1 or an unknown one; an unknown residue on a ring carbon (Gal(b1-4)Glx) is a residue, kept for the error that names it
+                    lambda m: f'{m.group(2)}{m.group(4)}' if not is_residue(m.group(4)) and (
+                        m.group(3) in ('1', '?') or csdb_aglycone) else m.group(), glycan)  # an aglycone hangs off position 1 or an unknown one; an unknown residue on a ring carbon (Gal(b1-4)Glx) is a residue, kept for the error that names it
     if '-P-' in glycan or '-S-' in glycan:
         glycan = re.sub(r'([\w-]+?)(-ol)?\(([ab?]?)(\d+)-([PS])-(\d+)\)',
                         lambda m: f"{m.group(1)}{m.group(4)}{m.group(5)}{m.group(2) or ''}({m.group(3)}{m.group(4)}-{m.group(6)})",
