@@ -90,6 +90,9 @@
 - `permanova_design` tests any hypothesis of a linear model by PERMANOVA; `anosim` takes `pairs` (bb74240)
 - `manova_design` and `permanova_design` test designs with a random intercept (5b12a07)
 
+##### Changed 🔄
+- The test of the logistic regression behind `multi_feature_scoring` no longer uses scikit-learn's `liblinear` solver, which scikit-learn 1.12 removes ()
+
 ##### Deprecated ⚠️
 - Removed `get_glm` and `process_glm_results` (5b12a07)
 
