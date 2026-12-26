@@ -87,7 +87,7 @@ def _slim(g):  # GlycanGraph of a graph from outside, kept while the networkx gr
 
 def _to_nx(g, libr = None):  # networkx graph of a GlycanGraph, with attribute dicts of its own and, with libr, the 'labels' attribute
     h = nx.DiGraph()
-    h.add_nodes_from((n, ({'labels': libr[d['string_labels']]} if libr is not None else {}) | d | ({'anchors': dict(d['anchors'])} if 'anchors' in d else {})) for n, d in g.nodes.items())
+    h.add_nodes_from((n, ({'labels': libr.get(d['string_labels'], len(libr))} if libr is not None else {}) | d | ({'anchors': dict(d['anchors'])} if 'anchors' in d else {})) for n, d in g.nodes.items())
     h.add_edges_from((u, v) for u in g.succ for v in g.succ[u])
     return h
 

@@ -4668,6 +4668,8 @@ def test_glycan_to_nxGraph():
     assert len(graph.edges) == 2
     assert all('string_labels' in data for _, data in graph.nodes(data = True))
     assert len(glycan_to_nxGraph('')) == 0
+    # A glycoletter outside libr gets the index the models reserve for unknown tokens, instead of raising a KeyError
+    assert [d['labels'] for _, d in glycan_to_nxGraph('Gal(b1-4)GlcNAc', libr = {'Gal': 0, 'GlcNAc': 1}).nodes(data = True)] == [0, 2, 1]
 
 
 def test_compare_glycans():
@@ -8907,6 +8909,15 @@ def test_plot_embeddings_basic(mock_show):
     # Plotting never brings matplotlib or seaborn back
     code = "import sys, glycowork.motif.analysis, glycowork.network.biosynthesis; sys.exit(any(m in sys.modules for m in ('matplotlib', 'seaborn')))"
     assert subprocess.run([sys.executable, '-c', code]).returncode == 0
+    # Without embeddings, the glycans are embedded with the pretrained SweetNet, which has no stored table to outgrow: these three are not in the old one, the last one has glycoletters outside lib
+    try:
+        with patch('viscose.Figure.save'):
+            plot_embeddings(['Gal(b1-3)[Fuc(a1-4)]GlcNAc(b1-2)Man(a1-3)[Man(a1-3/6)Man(a1-6)][Xyl(b1-2)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-3)]GlcNAc',
+                             'Neu5Ac(a2-3)Gal(b1-?)GalNAc(b1-4)[Neu5Gc(a2-8)Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer',
+                             'GlcN(a1-4)GlcAN(a1-4)Kdo(?2-5)[Kdo(a2-4)]Kdo(a2-6)GlcN4P(b1-6)GlcN1P'])
+        assert mock_show.call_args[0][0].axes[0].artists[0]['x'].shape == (3,)
+    except (LocalEntryNotFoundError, HfHubHTTPError) as e:
+        pytest.skip(f"HuggingFace Hub unavailable: {e}")
 
 
 def test_plot_embeddings_with_labels():
@@ -12342,6 +12353,12 @@ def test_prep_model_trained():
         assert isinstance(model, SweetNet)
         model = prep_model("GIFFLAR", num_classes=1, trained=True)
         assert model.head[-1].out_features > 1  # the class count comes from the checkpoint, not from num_classes
+      with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)  # nothing is overridden, so nothing warns, when the class count is left to the checkpoint
+        assert prep_model("SweetNet", trained=True).lin3.out_features > 1
+        assert prep_model("GIFFLAR", trained=True).head[-1].out_features > 1
+      with pytest.raises(ValueError, match="num_classes is required"):
+        prep_model("SweetNet")
     except (LocalEntryNotFoundError, HfHubHTTPError) as e:
       pytest.skip(f"HuggingFace Hub unavailable: {e}")
 

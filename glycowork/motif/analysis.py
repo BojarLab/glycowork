@@ -2,7 +2,6 @@ from __future__ import annotations
 import inspect
 from functools import wraps
 from pathlib import Path
-import pickle
 import re
 import warnings
 import pandas as pd
@@ -14,7 +13,7 @@ from typing import Any, Callable
 from scipy.special import fdtrc, stdtr, stdtrit
 
 from glycowork.glycan_data import loader
-from glycowork.glycan_data.loader import strip_suffixes, download_model, GlycoDataFrame, nx
+from glycowork.glycan_data.loader import strip_suffixes, GlycoDataFrame, nx
 from glycowork.glycan_data.design import _parse_formula, _design_matrix, _hypothesis, _layout, _encode
 from glycowork.glycan_data.stats import (LogisticModel, _logistic_fit, _roc_curve, _roc_auc, _pca, cohen_d, _ttest_pvalue, _studentized_range_sf, _studentized_range_isf, _welch_anova, _average_ranks, _spearman_pvals, mahalanobis_distance, mahalanobis_variance,
                                          impute_and_normalize, JTKTest,
@@ -704,7 +703,7 @@ def get_distance_matrix(
 
 def plot_embeddings(
         glycans: list[str],  # List of IUPAC-condensed glycan sequences
-        emb: dict[str, np.ndarray] | pd.DataFrame | None = None,  # Glycan embeddings dict/DataFrame; defaults to SweetNet embeddings
+        emb: dict[str, np.ndarray] | pd.DataFrame | None = None,  # Glycan embeddings dict/DataFrame; None embeds the glycans with the pretrained SweetNet
         label_list: list[Any] | None = None,  # Labels for coloring points
         shape_feature: str | None = None,  # Monosaccharide/bond for point shapes
         filepath: str | Path = '',  # Path to save plot
@@ -724,12 +723,16 @@ def plot_embeddings(
     glycans = [glycans[i] for i in idx]
     if label_list is not None:
         label_list = [label_list[i] for i in idx]
-    # Get all glycan embeddings
+    # Embed with the pretrained SweetNet, which embeds any sequence it is given, rather than looking glycans up in a stored table that a dataset update outgrows
     if emb is None:
-        model_path = download_model("glycan_representations.pkl")
-        emb = pickle.load(open(model_path, 'rb'))
-    # Get the subset of embeddings corresponding to 'glycans'
-    embs = emb.iloc[idx].values if isinstance(emb, pd.DataFrame) else np.vstack([emb[g] for g in glycans])
+        try:
+            from glycowork.ml.inference import glycans_to_emb
+            from glycowork.ml.models import prep_model
+        except ImportError as e:
+            raise ImportError("plot_embeddings embeds glycans with the pretrained SweetNet: pip install glycowork[ml]") from e
+        embs = glycans_to_emb(glycans, prep_model('SweetNet', trained = True)).values
+    else:
+        embs = emb.iloc[idx].values if isinstance(emb, pd.DataFrame) else np.vstack([emb[g] for g in glycans])
     # Calculate t-SNE of embeddings
     n_samples = embs.shape[0]
     perplexity = min(30, n_samples - 1)

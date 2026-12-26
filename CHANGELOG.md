@@ -15,24 +15,24 @@
 - `PDB_TO_IUPAC` maps `WOA` to `GalA(a` (was `GalA(b`) and adds the 17 reducing-end GLYCAM codes of GlycoShape's current downloads (`ZaD`, `5AU`, `3BC`, `8SB`, and monosaccharide codes such as `0SB` and `0CD`), so glycontact annotates their structures (1bf6a0e)
 - `max_specify_glycan` keeps `dHexNAc` instead of turning it into `FucNAc` in animals (f806ac8)
 - `glycan_to_smiles` builds alditols linked from their last carbon (`Rib5P-ol(5-1)Rib5P-ol`) (2d50c6b)
-- `smiles_to_iupac` reads reducing ends drawn as open chains, as in ChEBI and PubChem (`O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO` is `Glc`) ()
-- `smiles_to_iupac` names a non-reducing sugar the same from every atom order, sucrose as `Fruf(b2-1)Glc` ()
-- `canonicalize_iupac` gives sucrose its IUPAC order, `Fruf(b2-1)Glc` ()
-- `canonicalize_iupac` refuses SMILES of open chains that are no glycan instead of garbling them (`O=CC(O)CO`) ()
-- `smiles_to_iupac` reads sugars on PEG linkers and peptides, threonine included ()
-- `smiles_to_iupac` reads arabinitol without a tag on C3, and names deoxyribose, fuculose, and KDG ()
-- `glycan_to_smiles`, `glycan_to_mass`, and `get_formula` know `Psif`, `Sorf`, and `Tagf` ()
-- `wurcs_to_iupac` and `glycoct_to_iupac` choose the reducing end of non-reducing sugars as `smiles_to_iupac` does (1-kestose is `Fruf(b2-1)Fruf(b2-1)Glc`) ()
-- `wurcs_to_iupac` refuses sulfur, peroxide, and carbonate bridges instead of garbling them ()
-- `canonicalize_iupac` keeps rare residues at the reducing end (`Glc(a1-1)Talf`, was `Glc1Talf`) ()
-- `canonicalize_iupac` keeps branches of rare residues with an open anomer (`[3d6dHex(?1-3)]Man`, was `Man33d6dHex`) ()
-- `wurcs_to_iupac` reads phosphate bridges with open positions (`GalOP(?1-?)Rib-ol`) ()
-- `wurcs_to_iupac` refuses sugars joined by a linker instead of dropping the linker ()
-- `wurcs_to_iupac` reads sialic acids of unstated stereochemistry as `Neu5Ac` or `Neu5Gc` ()
+- `smiles_to_iupac` reads reducing ends drawn as open chains, as in ChEBI and PubChem (`O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO` is `Glc`) (a266319)
+- `smiles_to_iupac` names a non-reducing sugar the same from every atom order, sucrose as `Fruf(b2-1)Glc` (a266319)
+- `canonicalize_iupac` gives sucrose its IUPAC order, `Fruf(b2-1)Glc` (a266319)
+- `canonicalize_iupac` refuses SMILES of open chains that are no glycan instead of garbling them (`O=CC(O)CO`) (a266319)
+- `smiles_to_iupac` reads sugars on PEG linkers and peptides, threonine included (a266319)
+- `smiles_to_iupac` reads arabinitol without a tag on C3, and names deoxyribose, fuculose, and KDG (a266319)
+- `glycan_to_smiles`, `glycan_to_mass`, and `get_formula` know `Psif`, `Sorf`, and `Tagf` (a266319)
+- `wurcs_to_iupac` and `glycoct_to_iupac` choose the reducing end of non-reducing sugars as `smiles_to_iupac` does (1-kestose is `Fruf(b2-1)Fruf(b2-1)Glc`) (a266319)
+- `wurcs_to_iupac` refuses sulfur, peroxide, and carbonate bridges instead of garbling them (a266319)
+- `canonicalize_iupac` keeps rare residues at the reducing end (`Glc(a1-1)Talf`, was `Glc1Talf`) (a266319)
+- `canonicalize_iupac` keeps branches of rare residues with an open anomer (`[3d6dHex(?1-3)]Man`, was `Man33d6dHex`) (a266319)
+- `wurcs_to_iupac` reads phosphate bridges with open positions (`GalOP(?1-?)Rib-ol`) (a266319)
+- `wurcs_to_iupac` refuses sugars joined by a linker instead of dropping the linker (a266319)
+- `wurcs_to_iupac` reads sialic acids of unstated stereochemistry as `Neu5Ac` or `Neu5Gc` (a266319)
 - `wurcs_to_iupac` refuses cyclodextrins instead of writing them as linear chains (bb74240)
 - `wurcs_to_iupac` names acetylated D-fucoses and D-FucNAc of unknown ring size `D-Fuc4Ac`, `D-FucNAc4Ac`, and `D-FucNAc` (were `6dGal4Ac`, `6dGalNAc4Ac`, and `6dGalNAc`) (ce4ae0f)
 - `glytoucan_to_glycan` names D-fucose `D-Fuc` instead of `6dGal` (`G65356JB`) (1ada38b)
-- `glytoucan_to_glycan` resolves about 20,000 more GlyTouCan IDs ()
+- `glytoucan_to_glycan` resolves about 20,000 more GlyTouCan IDs (a266319)
 - `PDB_TO_IUPAC` maps the GLYCAM codes `0NB`, `0QB`, `0eB` and `0kB` to their beta anomers (`0NB` is `D-All(b`) (9044d81)
 
 ##### Deprecated ⚠️
@@ -79,6 +79,7 @@
 - `get_glycoshift_per_site` moderates variances (5b12a07)
 - `get_biodiversity` moderates variances across glycosites (5b12a07)
 - `get_time_series` counts technical replicates as one sample and compares each sampleID with itself (e64f779)
+- `plot_embeddings` embeds the glycans with the pretrained SweetNet instead of reading a stored table ()
 
 ##### Fixed 🐛
 - `get_differential_expression(paired = True)` sets the equivalence margin from the SD of the paired differences (f806ac8)
@@ -92,13 +93,17 @@
 - `get_cosinor` fits every sample instead of the timepoint means and accounts for batch effects of whole timepoints (53cfe2f)
 - `get_jtk` and `get_biodiversity(circadian = True)` correct their p-values for the phases and periods tried (53cfe2f)
 
+#### graph
+##### Fixed 🐛
+- `glycan_to_nxGraph(libr = ...)` indexes a glycoletter outside `libr` as unknown instead of raising (`Kdo(?2-5)`) ()
+
 ### glycan_data
 #### loader
 ##### Added ✨
 - `GlycoDataFrame.metadata` holds a dataset's per-sample variables, such as `subject` or `day` (1bf6a0e)
 
 ##### Changed 🔄
-- `df_glycan` and `df_species` are now v13, with duplicate glycans merged and annotations corrected ()
+- `df_glycan` and `df_species` are now v13, with duplicate glycans merged and annotations corrected (a266319)
 
 ##### Fixed 🐛
 - `glycan_binding` names D-fucose `D-Fuc` instead of `6dGal` in two glycans (1ada38b)
@@ -130,3 +135,8 @@
 
 ##### Changed 🔄
 - `paired = True` fits a random intercept per pair in `get_differential_biosynthesis` and `get_biosynthetic_coherence` (5b12a07)
+
+### ml
+#### models
+##### Changed 🔄
+- `prep_model('SweetNet', trained = True)` takes the class count from the weights, so `num_classes` is optional ()

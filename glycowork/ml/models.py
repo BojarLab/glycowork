@@ -327,7 +327,7 @@ def init_weights(model: torch.nn.Module, # neural network for analyzing glycans
 
 
 def prep_model(model_type: Literal["SweetNet", "GIFFLAR", "LectinOracle", "LectinOracle_flex", "NSequonPred"], # type of model to create
-               num_classes: int, # number of unique classes for classification
+               num_classes: int | None = None, # number of unique classes for classification; None takes it from a pretrained SweetNet's or GIFFLAR's weights
                libr: dict[str, int] | None = None, # dictionary of form glycoletter:index
                trained: bool = False, # whether to use pretrained model
                hidden_dim: int = 128 # hidden dimension for the model (SweetNet only)
@@ -335,15 +335,17 @@ def prep_model(model_type: Literal["SweetNet", "GIFFLAR", "LectinOracle", "Lecti
     "wrapper to instantiate model, initialize it, and put it on the GPU"
     if libr is None:
         libr = lib
+    if num_classes is None and not (trained and model_type in ('SweetNet', 'GIFFLAR')):
+        raise ValueError(f"num_classes is required for {model_type}; only a pretrained SweetNet or GIFFLAR carries its own class count.")
     if model_type == 'SweetNet':
         if trained:
             if hidden_dim != 128:
                 raise ValueError("Hidden dimension must be 128 for pretrained model")
             # Every SweetNet architecture has its own weights file, so that older glycowork installs keep downloading the one that fits them
             state = torch.load(download_model("glycowork_sweetnet_species_v2.pt"), map_location = device, weights_only = True)
-            if num_classes != state["lin3.weight"].shape[0]:
+            if num_classes not in (None, state["lin3.weight"].shape[0]):
                 warnings.warn(f"Trained SweetNet model uses {state['lin3.weight'].shape[0]} classes (multilabel setting). Overriding num_classes={num_classes} with {state['lin3.weight'].shape[0]}.")
-                num_classes = state["lin3.weight"].shape[0]
+            num_classes = state["lin3.weight"].shape[0]
         model = SweetNet(len(libr), num_classes = num_classes, hidden_dim = hidden_dim)
         model = model.apply(lambda module: init_weights(module, mode = 'sparse'))
         if trained:
@@ -353,10 +355,10 @@ def prep_model(model_type: Literal["SweetNet", "GIFFLAR", "LectinOracle", "Lecti
         if trained:
             state = torch.load(download_model("glycowork_gifflar_species.pt"), map_location = device,
                                weights_only = True)
-            if num_classes != state["head.3.weight"].shape[0]:
+            if num_classes not in (None, state["head.3.weight"].shape[0]):
                 warnings.warn(
                     f"Trained GIFFLAR model uses {state['head.3.weight'].shape[0]} classes (multilabel setting). Overriding num_classes={num_classes} with {state['head.3.weight'].shape[0]}.")
-                num_classes = state["head.3.weight"].shape[0]
+            num_classes = state["head.3.weight"].shape[0]
         model = GIFFLAR(feat_dim = 128, embed_dim = 128, output_dim = num_classes, num_layers = 4)
         if trained:
             model.load_state_dict(state)
