@@ -9,6 +9,7 @@
 ##### Added ✨
 
 ##### Changed 🔄
+- `canonicalize_iupac` gives identical arms with the same open positions one each (`Man(a1-3/6)[Man(a1-3/6)]Man` is `Man(a1-3)[Man(a1-6)]Man`) ()
 
 ##### Fixed 🐛
 - `PDB_TO_IUPAC` maps furanose residue codes to furanoses and D-arabinose codes to `D-Ara` (`0AD` is `D-Araf(a`) (c4e0d93)
@@ -34,7 +35,7 @@
 - `glytoucan_to_glycan` names D-fucose `D-Fuc` instead of `6dGal` (`G65356JB`) (1ada38b)
 - `glytoucan_to_glycan` resolves about 20,000 more GlyTouCan IDs (a266319)
 - `PDB_TO_IUPAC` maps the GLYCAM codes `0NB`, `0QB`, `0eB` and `0kB` to their beta anomers (`0NB` is `D-All(b`) (9044d81)
-- `canonicalize_iupac` no longer reads single residues such as `GlcN3Lac` (raised an `IndexError`) and `GlcOS6S` (became a sialylated N-glycan) as Oxford names ()
+- `canonicalize_iupac` no longer reads single residues such as `GlcN3Lac` (raised an `IndexError`) and `GlcOS6S` (became a sialylated N-glycan) as Oxford names (8c0a477)
 
 ##### Deprecated ⚠️
 
@@ -80,7 +81,7 @@
 - `get_glycoshift_per_site` moderates variances (5b12a07)
 - `get_biodiversity` moderates variances across glycosites (5b12a07)
 - `get_time_series` counts technical replicates as one sample and compares each sampleID with itself (e64f779)
-- `plot_embeddings` embeds the glycans with the pretrained SweetNet instead of reading a stored table ()
+- `plot_embeddings` embeds the glycans with the pretrained SweetNet instead of reading a stored table (5283502)
 
 ##### Fixed 🐛
 - `get_differential_expression(paired = True)` sets the equivalence margin from the SD of the paired differences (f806ac8)
@@ -96,7 +97,7 @@
 
 #### graph
 ##### Fixed 🐛
-- `glycan_to_nxGraph(libr = ...)` indexes a glycoletter outside `libr` as unknown instead of raising (`Kdo(?2-5)`) ()
+- `glycan_to_nxGraph(libr = ...)` indexes a glycoletter outside `libr` as unknown instead of raising (`Kdo(?2-5)`) (5283502)
 
 ### glycan_data
 #### loader
@@ -140,4 +141,4 @@
 ### ml
 #### models
 ##### Changed 🔄
-- `prep_model('SweetNet', trained = True)` takes the class count from the weights, so `num_classes` is optional ()
+- `prep_model('SweetNet', trained = True)` takes the class count from the weights, so `num_classes` is optional (5283502)

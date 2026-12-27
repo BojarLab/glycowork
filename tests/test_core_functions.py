@@ -496,6 +496,12 @@ def test_canonicalize_iupac():
     assert canonicalize_iupac("Neu5Ac(a2-6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc") == "Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Neu5Ac(a2-6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
     assert canonicalize_iupac("{Fuc(a1-2/3/4)}{Neu5Ac(a2-3/6/8)}Neu5Ac(a2-3)[GalNAc(b1-4)]Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[GlcNAc(b1-6)]GalNAc") == "{Fuc(a1-2/3/4)}{Neu5Ac(a2-3/6/8)}Neu5Ac(a2-3)[GalNAc(b1-4)]Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[GlcNAc(b1-6)]GalNAc"
     assert canonicalize_iupac("GlcNAc(b1-2)Man(a1-3/6)[GlcNAc(b1-4)][Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc") == "GlcNAc(b1-2)Man(a1-3/6)[GlcNAc(b1-4)][Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
+    # Identical arms that share as many open positions take one each
+    assert canonicalize_iupac("Man(a1-3/6)[Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc") == "Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
+    assert canonicalize_iupac("GlcNAc(b1-2/4)[GlcNAc(b1-2/4)]Man(a1-3/6)[GlcNAc(b1-2)[GlcNAc(b1-4)]Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc") == "GlcNAc(b1-2)[GlcNAc(b1-4)]Man(a1-3)[GlcNAc(b1-2)[GlcNAc(b1-4)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"  # the outer arms are only identical once the inner ones are placed
+    assert canonicalize_iupac("{Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc") == "{Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
+    assert canonicalize_iupac("Gal(b1-3/4)[Gal(b1-3/4)][Fuc(a1-3)]GlcNAc") == "Fuc(a1-3)[Gal(b1-3/4)][Gal(b1-3/4)]GlcNAc"  # position 3 is taken
+    assert canonicalize_iupac("Neu5Ac(a2-?)[Neu5Ac(a2-?)]Gal(b1-3)GalNAc") == "Neu5Ac(a2-3/6)[Neu5Ac(a2-3/6)]Gal(b1-3)GalNAc"  # a2-3/6 is only the default for an unknown position
     # Test other nomenclatures
     assert canonicalize_iupac("Ac(1-2)aLFucpN(1-3)[Ac(1-2)]bDGlcpN(1-1)Subst // Subst = 2-(4-(hydroxymethyl)-1,3-dioxolan-2-yl)propane-1,3-diol = SMILES O{1}CC(C1OCC(CO)O1)CO") == "FucNAc(a1-3)GlcNAc1Substituent"
     assert canonicalize_iupac("aDMan(1-2)bDGlcp(1-1)Me") == "Man(a1-2)Glc1Me"
@@ -13376,7 +13382,14 @@ def test_looks_like_oxford():
         assert not looks_like_oxford(residue) and canonicalize_iupac(residue) == residue
     assert canonicalize_iupac('D-GlcN3Lac') == 'GlcN3Lac'
     assert canonicalize_iupac('Glc3S6SN') == 'GlcN3S6S'  # an amine written last, as in the library's Glc2S6SN
-    assert looks_like_oxford('Man9GlcNAc2')
+    for name, canonical in {'GlcNAc6OS': 'GlcNAc6S', 'GlcNAc6SO3': 'GlcNAc6S', 'GlcNAc6SO4': 'GlcNAc6S', 'GlcNAc6OSO3H': 'GlcNAc6S', 'GlcNAc6OAc': 'GlcNAc6Ac', 'GlcNAc6OPO3': 'GlcNAc6P', 'GlcNAc3,6S': 'GlcNAc3S6S',
+                            'GlcNAc3S,6S': 'GlcNAc3S6S', 'GlcANAc3S6S': 'GlcNAcA3S6S', 'D-GlcNAc6AEP': 'GlcNAc6AEP', 'D-Glc5CF': 'Glc5CF'}.items():
+        assert not looks_like_oxford(name) and canonicalize_iupac(name) == canonical
+    for name, canonical in {'Gal(b1-4)GlcNAc6SO3H': 'Gal(b1-4)GlcNAc6S', 'Gal3OS(b1-4)GlcNAc': 'Gal3S(b1-4)GlcNAc', 'Neu5Ac9OAc(a2-3)Gal': 'Neu5Ac9Ac(a2-3)Gal', 'Gal3,6S(b1-4)GlcNAc': 'Gal3S6S(b1-4)GlcNAc',
+                            'Gal3SO4': 'Gal3S', 'Man6PO3': 'Man6P', 'Glc1OSer': 'Glc1OSer', 'Neu5Aca2,3Galb1,4GlcNAc6S': 'Neu5Ac(a2-3)Gal(b1-4)GlcNAc6S'}.items():
+        assert canonicalize_iupac(name) == canonical  # SO3H was read as a thiol (6SH), and the O of an aglycone stays
+    for name in ['Man9GlcNAc2', 'Man5GlcNAc2', 'M9Gluc1', 'M5A1G1S1', 'A2G2GalNAc1', 'FA2G2S(6)2']:
+        assert looks_like_oxford(name)
     # HN-style compositions are not Oxford either: oxford_to_iupac cannot read Hex/HexNAc counts and returned the bare core for them
     for comp in ['H9N2', 'H3N3S1', 'H5N4F1A2']:
         assert not looks_like_oxford(comp) and canonicalize_iupac(comp) == comp

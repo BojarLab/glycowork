@@ -28,7 +28,7 @@ with open(_parent / "glyconnect_to_glytoucan.json", encoding = 'utf-8') as f:
 # for canonicalize_iupac
 replace_dic = {'αα': 'a', 'alpha': 'a', 'beta': 'b', 'Nac': 'NAc', 'nac': 'NAc', 'AC': 'Ac', 'Nc': 'NAc', 'Nue': 'Neu', 'NeuAc': 'Neu5Ac', 'NeuNAc': 'Neu5Ac', 'NeuGc': 'Neu5Gc', 'b)': ')', 'a)': ')', '-man': '-Man',
                'α': 'a', 'ββ': 'b', 'β': 'b', 'N(Gc)': 'NGc', 'GL': 'Gl', 'GaN': 'GalN', '(9Ac)': '9Ac', '5,9Ac2': '5Ac9Ac', '4,5Ac2': '4Ac5Ac', '4,5Ac': '4Ac5Ac', 'Talp': 'Tal', 'manp': 'man', 'Ribp': 'Rib',
-               'KDN': 'Kdn', 'OSO3': 'S', '-O-Su-': 'S', '-O-Sulfo': 'S', '-sulfo': 'S', '-Sulfo': 'S', '-O-SO3': 'S', '-O-phospho': 'P', '-phospho': 'P', '-O-Su)': 'S)', '-H2PO3': 'P', '(S)': 'S', 'SO3-': 'S', 'SO3(-)': 'S', 'SO3': 'S', 'So3': 'S', '-O-sulfo': 'S', 'H2PO3': 'P', '(P)': 'P', 'PO4': 'P', 'L-6dGal': 'Fuc', 'L-6dGalHep': 'L-6dGalHep', 'Hepp': 'Hep', 'Arap': 'Ara', 'Lyxp': 'Lyx',
+               'KDN': 'Kdn', 'OSO3': 'S', '-O-Su-': 'S', '-O-Sulfo': 'S', '-sulfo': 'S', '-Sulfo': 'S', '-O-SO3': 'S', '-O-phospho': 'P', '-phospho': 'P', '-O-Su)': 'S)', '-H2PO3': 'P', '(S)': 'S', 'SO3-': 'S', 'SO3(-)': 'S', 'SO3': 'S', 'So3': 'S', 'SO4': 'S', '-O-sulfo': 'S', 'H2PO3': 'P', 'PO3': 'P', '(P)': 'P', 'PO4': 'P', 'L-6dGal': 'Fuc', 'L-6dGalHep': 'L-6dGalHep', 'Hepp': 'Hep', 'Arap': 'Ara', 'Lyxp': 'Lyx',
                '–': '-', ' ': '', 'ß': 'b', '.': '', '→': '-', '->': '-', '*': '', 'Ga(': 'Gal(', 'aa': 'a', 'bb': 'b', 'PCho': 'PCho', 'Pc': 'PCho', 'PC': 'PCho', 'Rhap': 'Rha', 'Quip': 'Qui', 'Sorp': 'Sor', 'Tagp': 'Tag',
                'Glcp': 'Glc', 'Galp': 'Gal', 'Manp': 'Man', 'Fucp': 'Fuc', 'Neup': 'Neu', 'a?': 'a1', 'Kdop': 'Kdo', 'Abep': 'Abe', 'Kdnp': 'Kdn', 'KDNp': 'Kdn', 'GlN': 'GlcN', 'Altp': 'Alt', 'Allp': 'All',
                '5Ac4Ac': '4Ac5Ac', '(-)': '(?1-?)', '(?-?)': '(?1-?)', '?-?)': '1-?)', '5ac': '5Ac', '-_': '-?', 'Idop': 'Ido', 'Xylp': 'Xyl', 'Gulp': 'Gul', '-Cer': '1Cer', 'bCer': '1Cer', 'βCer': '1Cer', "'Cer": 'Cer', '↔': '-', '(z': '(?', '-z)': '-?)', '-glcp': '-Glc',
@@ -91,7 +91,7 @@ CLASS_FORM = re.compile(r'(HexNAc|HexN|HexA|Hex|dHexNAc|dHex|Sia|Pen)(.*)')
 OXFORD_MANN_ONLY = re.compile(r"\A(?:M|Man)-?\d+\Z", re.IGNORECASE)
 OXFORD_HAS_NONZERO_DIGIT = re.compile(r"[1-9]")
 OXFORD_FORBIDDEN_IUPAC = re.compile(r"\([a-z]?\d-\d\)")
-OXFORD_LONE_RESIDUE = re.compile(r"(?:[DL]-)?(?:Man|Gal|Glc)(?:NAc|NS|N)?A?N?(?:[O\d](?:Lac|NAc|NS|Ac|Me|SH|PP|P|S|F|N|Cl|Br|I))+A?N?")  # Man2F6P, ManNAcA3Ac4Ac, GlcN3Lac, GlcOS6S: one residue with substituents, an O in place of an unknown position
+OXFORD_LONE_RESIDUE = re.compile(r"(?:[DL]-)?(?:(?:Gal|Glc|Man[AN])(?!.*(?:Man|Gal|Glc|M\d)).*|Man(?:(?:O|\dO?)(?:Lac|NAc|NS|Ac|Me|SH|PP|P|S|F|N|Cl|Br|I))+A?N?)")  # GlcN3Lac, GlcNAc6SO3, Man2F6P: one residue with substituents; Oxford starts with Man at most, and with a count after it (Man9GlcNAc2)
 OXFORD_FORBIDDEN_LINKAGE = re.compile(r"(?<!G)[ab]\d")  # Ga2 is Oxford's count of alpha-Gal, not a linkage
 OXFORD_REQ_TOKEN = re.compile(r"(?:A\d+|G(?:\(\d\))?\d+|Sg?(?:\([368](?:,[368])*\))?\d+|F(?:\(\d\))?|F\d+|Bi?|M\d+|H\d+|N\d+|E\d+|L\d+|Lac(?:DiNAc)?\d+|GalNAc\d+|GlcNAc\d+|GlcN\d+|Gluc\d+|Sulf)")
 OXFORD_BODY = re.compile(r"\A(?:[A-Za-z0-9-]+|\((?:[3468](?:,[3468]){0,5}|2,[36]|Ac1?|s)\)|\[(?:[368](?:,[368]){0,3}|SO4-2)\]|,)+\Z", re.VERBOSE)
@@ -2704,8 +2704,10 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     ac_multi = r'\d+(?:,\d+)+Ac\d*|\d+Ac\d*(?:,\d+Ac\d*)+'  # Neu9,5Ac to Neu5Ac9Ac
     if ',' in glycan:
         glycan = re.sub(ac_multi, lambda m: ''.join(n+'Ac' for n in sorted(re.findall(r'\d+(?=,|Ac)', m.group()), key = int)), glycan)
+        glycan = re.sub(r'(?<![abαβ?\d])((?:\d[SP]?,)+\d)([SP])\d?(?![c-z])', lambda m: ''.join(x if x[-1] in 'SP' else x + m.group(2) for x in m.group(1).split(',')), glycan)  # GlcNAc3,6S and GlcNAc3S,6S to GlcNAc3S6S
     ac_to_nac = r'Ac\((?:\?1|1)-2\)(?P<branch>\[[^\]]*\])?(?P<prefix>[abx\?]?(?:[DL]-?)?)(?P<base>[A-Z][a-z]{2,})(?P<pflag>p)?N\b'  # Ac(1-2)bDGlcpN to bDGlcNAc
     glycan = re.sub(ac_to_nac, lambda m: f"{m.group('branch') or ''}{m.group('prefix') or ''}{m.group('base')}{m.group('pflag') or ''}NAc", glycan)
+    glycan = re.sub(r'(?<=[SP]O3)H2?(?!e)', '', glycan)  # the free acid, GlcNAc6OSO3H
     glycan = CANONICALIZE.sub(lambda mo: mo.group() if mo.group() in ('aa', 'bb', 'a?') and (
         res := re.search(r'[A-Z][A-Za-z]*$', mo.string[:mo.start() + 1])) and res.group() in lib and mo.string[
                                                            mo.end():mo.end() + 1] != mo.group()[-1] else replace_dic[
@@ -2884,7 +2886,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     glycan = re.sub(r'(~\([c-z])([1-2])-', r'\1(?\2-', glycan)
     glycan = re.sub(r'-([\?2-9])([A-Z])', r'-\1)\2', glycan)
     glycan = re.sub(r'([\?2-9])([\[\]])', r'\1)\2', glycan)
-    glycan = re.sub(r'(\d)OMe', r'\1Me', glycan)  # Glc1OMe to Glc1Me
+    glycan = re.sub(r'(\d)O(?=Me|Ac|Lac|S(?![c-z])|P(?![c-z]|[MN]P))', r'\1', glycan)  # Glc1OMe to Glc1Me, Gal3OS to Gal3S; an aglycone (Glc1OSer) keeps its O
     # Floating bits
     if '+' in glycan:
         prefix = glycan[:glycan.index('+')]
@@ -2917,7 +2919,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
         raise ValueError(f"Mismatching parentheses in formatted glycan string: {glycan}")
     # Canonicalize branch ordering
     if '[' in glycan and not glycan.startswith('[') and ']' in glycan and not repeat:
-        from glycowork.motif.graph import _glycan_graph, graph_to_string
+        from glycowork.motif.graph import _descendants, _glycan_graph, graph_to_string
         if '^' not in glycan:
             g, clash = _glycan_graph.__wrapped__(glycan), {}
             for n in g:  # one acceptor position takes one child; sanitize_iupac only sees a branch next to its main chain, so sibling branches that only meet after reordering are caught here, else a second pass would make them uncertain
@@ -2925,7 +2927,17 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
                 for c, (donor, _, acc) in pos:
                     if acc.isdigit() and sum(a == acc for _, (_, _, a) in pos) > 1:
                         clash[c] = f"{donor}-?"
-            glycan = graph_to_string(g) if not clash else graph_to_string(_glycan_graph.__wrapped__(multireplace(_sia_onto_neu(graph_to_string(g.with_attr('string_labels', clash))), _POST_PROCESS)))  # a sialic acid made uncertain here takes the a2-3/6 (a2-8 on Neu) default a second pass would give it, and may then sort elsewhere
+            if clash:
+                g = _glycan_graph.__wrapped__(multireplace(_sia_onto_neu(graph_to_string(g.with_attr('string_labels', clash))), _POST_PROCESS))  # a sialic acid made uncertain here takes the a2-3/6 (a2-8 on Neu) default a second pass would give it, and may then sort elsewhere
+            for n in sorted(g) if '/' in glycan else ():  # identical arms that share as many open positions take one each: Man(a1-3/6)[Man(a1-3/6)]Man is Man(a1-3)[Man(a1-6)]Man; inner residues first, as their arms can make outer ones identical
+                arms = {}
+                for c in g.succ[n]:
+                    arms.setdefault(g.nodes[c]['string_labels'], []).append(c)
+                for link, cs in arms.items():
+                    donor, _, acc = link.rpartition('-')
+                    if 1 < len(cs) == len(free := acc.split('/')) and link != 'a2-3/6' and not any(a.rpartition('-')[2] in free for a in arms) and len({graph_to_string(g.subgraph(_descendants(g, c))) for c in cs}) == 1:  # a2-3/6 is the default for a sialic acid of unknown position, no evidence for one on each
+                        g = g.with_attr('string_labels', {c: f"{donor}-{p}" for c, p in zip(cs, free)})
+            glycan = graph_to_string(g)
         elif (cut := glycan.rfind('}') + 1) and '[' in glycan[cut:]:
             glycan = glycan[:cut] + graph_to_string(_glycan_graph.__wrapped__(glycan[cut:]))
     if '{' in glycan:
