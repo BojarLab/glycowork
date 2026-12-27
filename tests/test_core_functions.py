@@ -13371,6 +13371,12 @@ def test_looks_like_oxford():
     for gsl in ['Neu5Ac-Fuc-nLc10Cer', 'Neu5Ac-nLc6Cer', 'GalNAc-Gb4Cer', 'nLc4Cer', 'Gb3Cer', 'iGb3Cer']:
         assert not looks_like_oxford(gsl)
     assert not looks_like_oxford('Fuc1Gal2')
+    # A lone residue is not Oxford, whatever its substituents: 'Lac' and 'S6' are Oxford tokens, so GlcN3Lac raised an IndexError and GlcOS6S came back as a sialylated N-glycan
+    for residue in ['GlcN3Lac', 'GalN3Lac', 'GlcNAc3Lac6Ac', 'GlcOS6S', 'GlcNAcOS6S', 'GlcA2NAc4S', 'GalN1PP4S', 'L-GalNAc4NAc']:
+        assert not looks_like_oxford(residue) and canonicalize_iupac(residue) == residue
+    assert canonicalize_iupac('D-GlcN3Lac') == 'GlcN3Lac'
+    assert canonicalize_iupac('Glc3S6SN') == 'GlcN3S6S'  # an amine written last, as in the library's Glc2S6SN
+    assert looks_like_oxford('Man9GlcNAc2')
     # HN-style compositions are not Oxford either: oxford_to_iupac cannot read Hex/HexNAc counts and returned the bare core for them
     for comp in ['H9N2', 'H3N3S1', 'H5N4F1A2']:
         assert not looks_like_oxford(comp) and canonicalize_iupac(comp) == comp
