@@ -9,7 +9,7 @@
 ##### Added ✨
 
 ##### Changed 🔄
-- `canonicalize_iupac` gives identical arms with the same open positions one each (`Man(a1-3/6)[Man(a1-3/6)]Man` is `Man(a1-3)[Man(a1-6)]Man`) ()
+- `canonicalize_iupac` gives identical arms with the same open positions one each (`Man(a1-3/6)[Man(a1-3/6)]Man` is `Man(a1-3)[Man(a1-6)]Man`) (72f2430)
 
 ##### Fixed 🐛
 - `PDB_TO_IUPAC` maps furanose residue codes to furanoses and D-arabinose codes to `D-Ara` (`0AD` is `D-Araf(a`) (c4e0d93)
@@ -36,11 +36,14 @@
 - `glytoucan_to_glycan` resolves about 20,000 more GlyTouCan IDs (a266319)
 - `PDB_TO_IUPAC` maps the GLYCAM codes `0NB`, `0QB`, `0eB` and `0kB` to their beta anomers (`0NB` is `D-All(b`) (9044d81)
 - `canonicalize_iupac` no longer reads single residues such as `GlcN3Lac` (raised an `IndexError`) and `GlcOS6S` (became a sialylated N-glycan) as Oxford names (8c0a477)
+- `get_class` and `enforce_class` call a chitobiose core N when its distal GlcNAc carries a branch (`Man(b1-4)[Fuc(a1-3)]GlcNAc(b1-4)[Gal(b1-4)Fuc(a1-6)]GlcNAc`) ()
+- `canonicalize_iupac` keeps a methylphosphate on its position (`Man6PMe`, was `ManMe6P`) ()
 
 ##### Deprecated ⚠️
 
 #### tokenization
 ##### Added ✨
+- `get_ion_mzs` and `mz_to_composition` take the adducts `Ca2+` and `Mg2+` (`[M+Ca]2+`) ()
 - `PEPTIDE_MODIFICATIONS` knows `Carboxymethyl` (050a9d8)
 
 ##### Fixed 🐛
@@ -103,6 +106,7 @@
 #### loader
 ##### Added ✨
 - `GlycoDataFrame.metadata` holds a dataset's per-sample variables, such as `subject` or `day` (1bf6a0e)
+- `df_glycan` and its sub-datasets (`df_species` etc) have been curated and expanded to their v13 versions ()
 
 ##### Changed 🔄
 - `df_glycan` and `df_species` are now v13, with duplicate glycans merged and annotations corrected (a266319)

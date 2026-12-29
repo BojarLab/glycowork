@@ -1451,6 +1451,14 @@ def test_canonicalize_keeps_known_residues_at_the_reducing_end():
     assert canonicalize_iupac('[Ac(?1-3)]Fruf') == 'Fruf3Ac'
 
 
+def test_canonicalize_keeps_a_methylphosphate_on_one_position():
+    for residue in ['Man6PMe', 'Man4PMe', 'Man2PMe', 'Man3PMe', 'ManOPMe', 'ManOPOMe']:  # a methylphosphodiester is one substituent, whether or not lib has that position
+        assert canonicalize_iupac(residue) == residue
+        assert glycan_to_composition(f'{residue}(a1-2)Man') == {'Hex': 2, 'Me': 1, 'P': 1}
+    for residue in ['ManHep1Me4P', 'Gal1Me3P', 'Manf1Me5P', 'GlcN2Me3Me4P', 'ManMe6P']:  # a methyl of its own, placed or not, stays separate from the phosphate
+        assert canonicalize_iupac(residue) == residue
+
+
 def test_non_reducing_sugars_have_one_name_in_every_format():
     for wurcs, expected in [('2,2,1/[ha122h-2b_2-5][a2122h-1a_1-5]/1-2/a2-b1', 'Fruf(b2-1)Glc'), ('2,2,1/[a2122h-1a_1-5][ha122h-2b_2-5]/1-2/a1-b2', 'Fruf(b2-1)Glc'),  # sucrose in both residue orders
                             ('3,3,2/[ha122h-2b_2-5][a2122h-1a_1-5][a2112h-1a_1-5]/1-2-3/a2-b1_b6-c1', 'Gal(a1-6)Glc(a1-2)Fruf'), ('3,3,2/[a2122h-1a_1-5][ha122h-2b_2-5][a2112h-1a_1-5]/1-2-3/a1-b2_a6-c1', 'Gal(a1-6)Glc(a1-2)Fruf'),
@@ -2137,6 +2145,12 @@ def test_mz_to_composition():
     na = get_ion_mzs(neutral, max_charge = -2, adducts = 'Na+')
     assert abs(na['[M+Na-2H]-'] - (neutral + mass_dict['Na+'] - 2 * PROTON_MASS)) < 1e-9 and abs(na['[M+Na-3H]2-'] - (neutral + mass_dict['Na+'] - 3 * PROTON_MASS) / 2) < 1e-9 and '[M+2Na]2-' not in na
     assert abs(get_ion_mzs(neutral, max_charge = 1, adducts = 'Cl-')['[M+Cl+2H]+'] - (neutral + mass_dict['Cl-'] + 2 * PROTON_MASS)) < 1e-9
+    # a divalent cation takes the place of two protons, beside a monovalent one listed after it
+    ca = get_ion_mzs(neutral, max_charge = 3, adducts = ['Ca2+', 'Na+'])
+    for ion, mz in (('[M+Ca-H]+', neutral + mass_dict['Ca2+'] - PROTON_MASS), ('[M+Ca]2+', (neutral + mass_dict['Ca2+']) / 2), ('[M+Ca+H]3+', (neutral + mass_dict['Ca2+'] + PROTON_MASS) / 3), ('[M+Na+H]2+', (neutral + mass_dict['Na+'] + PROTON_MASS) / 2)):
+        assert abs(ca[ion] - mz) < 1e-9
+    assert '[M+2Ca]2+' not in ca and abs(get_ion_mzs(neutral, max_charge = -1, adducts = 'Ca2+')['[M+Ca-3H]-'] - (neutral + mass_dict['Ca2+'] - 3 * PROTON_MASS)) < 1e-9
+    assert mz_to_composition((neutral + mass_dict['Ca2+']) / 2, max_charge = 2, glycan_class = 'O', mass_tolerance = 2, tolerance_unit = 'ppm', modification = 'reduced', extras = 'adduct', adduct_ions = 'Ca2+') == [comp]
     assert mz_to_composition(neutral + mass_dict['Na+'] - 2 * PROTON_MASS, max_charge = -1, glycan_class = 'O', mass_tolerance = 10, tolerance_unit = 'ppm', modification = 'reduced', extras = 'adduct', adduct_ions = 'Na+') == [comp]
     animal = df_glycan[df_glycan.Kingdom.apply(lambda x: 'Animalia' in x)]
     assert match_composition_relaxed({'Hex': 1, 'HexNAc': 1}, glycan_class = 'O', df_use = animal) == match_composition_relaxed({'Hex': 1, 'HexNAc': 1}, glycan_class = 'O')
@@ -3216,6 +3230,8 @@ def test_get_class():
     assert get_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-3/6)]GlcNAc") == "N"  # core fucose of unknown position
     assert get_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Gal(b1-4)Fuc(a1-6)]GlcNAc") == "N"  # galactosylated core fucose (invertebrates)
     assert get_class("GlcNAc(b1-4)GlcNAc(b1-4)GlcNAc(b1-4)[Fuc2Me(a1-6)]GlcNAc") == "O"  # Nod factor backbone, no N-glycan core
+    assert get_class("GlcNAc(b1-2)Man(a1-6)Man(b1-4)[Gal(a1-4)Fuc(a1-3)]GlcNAc(b1-4)[Gal(b1-4)Fuc(a1-6)]GlcNAc") == "N"  # core fucose on the distal GlcNAc as well (nematodes)
+    assert get_class("Man(a1-3)[Man(a1-6)]Man(b1-4)[Gal(a1-4)Fuc(a1-3)]GlcNAc") == "N"  # the same core after an endoglycosidase, one GlcNAc left
 
 
 def test_enforce_class():

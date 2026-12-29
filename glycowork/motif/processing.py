@@ -37,7 +37,7 @@ CANONICALIZE = re.compile('|'.join(map(re.escape, sorted(replace_dic.keys(), key
 _POST_PROCESS = {'u5Ac(b1': 'u5Ac(b2', 'u5Gc(b1': 'u5Gc(b2', 'Fuc(?': 'Fuc(a',
                  'GalS': 'GalOS', 'GlcS': 'GlcOS', 'GlcNAcS': 'GlcNAcOS', 'GalNAcS': 'GalNAcOS', 'SGal': 'GalOS', 'Kdn(?': 'Kdn(a', '5Ac(a2-?': '5Ac(a2-3/6', '5Gc(a2-?': '5Gc(a2-3/6',
                  'Kdn(a1': 'Kdn(a2', 'Kdn(b1': 'Kdn(b2', '(x': '(?', 'manHep': 'ManHep', 'amino': 'N'}
-_MOD_NAMES = 'OPPEtN|OPEtN|PPEtN|PEtN|OPCho|PCho|NAc|NGc|NAm|NFo|NMe|NS|OAc|OMe|OS|OPP|OP|PP|CMe|Lac|Pyr|SH|Ac|Gc|Me|Et|Fo|A|N|S|P'
+_MOD_NAMES = 'OPPEtN|OPEtN|PPEtN|PEtN|OPCho|PCho|NAc|NGc|NAm|NFo|NMe|NS|OAc|OMe|OS|OPOMe|OPMe|OPP|OP|PMe|PP|CMe|Lac|Pyr|SH|Ac|Gc|Me|Et|Fo|A|N|S|P'
 _MOD_UNIT = re.compile(rf'\d+(?:EtN|GroN|{_MOD_NAMES}|[A-Z][a-z]*)|{_MOD_NAMES}|[A-Z]')  # a numbered ethanolamine (Gal6EtN) or serinol amide (GalA6GroN) is one unit, not 6Et or 6Gro plus an amine
 CSDB_COMMENT = re.compile(r'\s*//.*$')
 CSDB_SUBSTITUENT = re.compile(r'\bSubst\b', flags = re.IGNORECASE)
@@ -76,7 +76,7 @@ _CLASS_POOLS = {
     'free': 'Glc|GlcOS|Glc3S|GlcNAc|GlcNAcOS|Gal|GalOS|Gal3S|Ins',
     'lipid': 'Glc|GlcOS|Glc3S|GlcNAc|GlcNAcOS|Gal|GalOS|Gal3S|Ins'
 }
-_N_CORE_BRANCHED = re.compile(r'Man\(b1-4\)GlcNAc\(b1-4\)(?:\[[^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*\])+GlcNAc$')  # a chitobiose core whose reducing-end GlcNAc carries branches: Fuc(a1-3/6), Gal(b1-4)Fuc(a1-6), two fucoses
+_N_CORE_BRANCHED = re.compile(r'Man\(b1-4\)(?:\[[^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*\])*GlcNAc(?:\(b1-4\)(?:\[[^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*\])*GlcNAc)?$')  # a chitobiose core whose GlcNAc carry branches: Fuc(a1-3/6), Gal(b1-4)Fuc(a1-6), two fucoses, a core fucose on the distal GlcNAc
 # the furanoses (Araf), ketoses (Fru, Fruf) and apiose with the formula of a class, which map_to_basic counts to it, so that its wildcard matches them; de_wildcard_glycoletter draws none of them
 OTHER_FORMS = {'Hex': {'Glcf', 'Manf', 'Altf', 'Hexf', 'Fru', 'Fruf', 'Psi', 'Psif', 'Sor', 'Sorf', 'Tag', 'Tagf'}, 'dHex': {'Fucf', 'Rhaf', '6dAltf', '6dTalf'},
                'HexNAc': {'GlcfNAc', 'GalfNAc', 'ManfNAc'}, 'dHexNAc': {'FucfNAc'}, 'Pen': {'Araf', 'Xylf', 'Ribf', 'Lyxf', 'Penf', 'Api', 'Apif', 'Xlu', 'Xluf'}}

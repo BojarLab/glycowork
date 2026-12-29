@@ -249,7 +249,7 @@ def sialic_linkage_splits(composition: dict[str, int], # Composition dictionary,
 
 def get_ion_mzs(mass: float | np.ndarray, # Neutral mass(es), including any reducing-end modification or label
                 max_charge: int = -2, # Signed charge ceiling: sign sets ion mode (negative/positive), magnitude the highest charge state z considered
-                adducts: str | list[str] | None = None, # Adduct(s) as named in mz_to_composition.csv, e.g., ['Acetate', 'Formate'] or ['Na+', 'K+', 'NH4+']; neutral ones (NEUTRAL_ADDUCTS) ride on the protonated/deprotonated ion; default: protonated ions only
+                adducts: str | list[str] | None = None, # Adduct(s) as named in mz_to_composition.csv, e.g., ['Acetate', 'Formate'] or ['Na+', 'K+', 'NH4+', 'Ca2+']; neutral ones (NEUTRAL_ADDUCTS) ride on the protonated/deprotonated ion; default: protonated ions only
                 min_mass: dict[int, float] | None = None, # Smallest neutral mass that can carry charge z, e.g., {2: 900, 3: 1500}; default: no limit
                 mass_value: str = 'monoisotopic' # Mass type of mass: monoisotopic/average; proton and adduct masses follow it
                 ) -> dict[str, float | np.ndarray]: # Ion name (e.g., '[M-H]-', '[M+Acetate-H]2-', '[M+2Na]2+', '[M+Na-2H]-') : theoretical m/z (NaN where min_mass excludes the ion); by charge, then z protons, one adduct with z-1 protons, z adducts (an adduct of the other charge: one adduct with z+1 protons the other way)
@@ -262,12 +262,16 @@ def get_ion_mzs(mass: float | np.ndarray, # Neutral mass(es), including any redu
         ok, charge, h = m > (min_mass or {}).get(z, -np.inf), f"{z if z > 1 else ''}{sign}", (f"{sign}{z - 1 if z > 2 else ''}H" if z > 1 else '')
         out[f"[M{sign}{z if z > 1 else ''}H]{charge}"] = np.where(ok, (m + z * (s * proton)) / z, np.nan)
         for adduct in adducts or []:
-            a, name = adduct_masses[adduct], adduct.rstrip('+-')
+            a, name, q = adduct_masses[adduct], adduct.removesuffix('2+').rstrip('+-'), 2 if adduct.endswith('2+') else 1
             if adduct in NEUTRAL_ADDUCTS:
                 out[f"[M+{name}{sign}{z if z > 1 else ''}H]{charge}"] = np.where(ok, (m + a + z * (s * proton)) / z, np.nan)
                 continue
-            if adduct.endswith('+') != (s > 0):  # an ion of the other charge, as the salt adducts of sialylated glycans in negative mode ([M+Na-2H]-), takes z + 1 protons the other way
-                out[f"[M+{name}{sign}{z + 1}H]{charge}"] = np.where(ok, (m + a + (z + 1) * (s * proton)) / z, np.nan)
+            if adduct.endswith('+') != (s > 0):  # an ion of the other charge, as the salt adducts of sialylated glycans in negative mode ([M+Na-2H]-, [M+Ca-3H]-), takes its charge in protons more the other way
+                out[f"[M+{name}{sign}{z + q}H]{charge}"] = np.where(ok, (m + a + (z + q) * (s * proton)) / z, np.nan)
+                continue
+            if q > 1:  # a divalent cation takes the place of two protons: [M+Ca]2+, [M+Ca+H]3+, and [M+Ca-H]+
+                protons = '' if z == q else f"{'+' if z > q else '-'}{abs(z - q) if abs(z - q) > 1 else ''}H"
+                out[f"[M+{name}{protons}]{charge}"] = np.where(ok, (m + a + (z - q) * proton) / z, np.nan)
                 continue
             out[f"[M+{name}{h}]{charge}"] = np.where(ok, (m + (z - 1) * (s * proton) + a) / z, np.nan)
             if z > 1:
