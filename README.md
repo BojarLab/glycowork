@@ -45,7 +45,7 @@ gives you the rest of the stack on top of it.
   Compositional transforms, MNAR-aware imputation, variance moderation
   along the motif containment order, effect sizes, ANOVA, time series,
   and biodiversity, each in one call.
-- **Data included.** 50,461 curated glycan sequences with
+- **Data included.** 49,028 curated glycan sequences with
   species/tissue/disease annotations, \>790,000 protein-glycan binding
   measurements, 82 analysis-ready glycomics, glycoproteomics, and
   lectin-array datasets, and five pretrained deep learning models.

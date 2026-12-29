@@ -82,13 +82,11 @@ from glycowork.motif.annotate import (
     group_glycans_core, group_glycans_sia_fuc, group_glycans_N_glycan_type,
     Lectin, load_lectin_lib, create_lectin_and_motif_mappings, get_glycan_similarity,
     lectin_motif_scoring, deduplicate_motifs, quantify_motifs, quantify_dag_steps, get_size_branching_features,
-    count_unique_subgraphs_of_size_k, annotate_glycan_topology_uncertainty, _motif_ambiguity, get_minimal_ksaccharide_ambiguity, _count_chains
+    count_unique_subgraphs_of_size_k, annotate_glycan_topology_uncertainty, _motif_ambiguity, get_minimal_ksaccharide_ambiguity, _count_motifs
 )
-from glycowork.motif.regex import (preprocess_pattern, specify_linkages,
-                  convert_pattern_component, reformat_glycan_string,
+from glycowork.motif.regex import (preprocess_pattern, compile_component,
                   motif_to_regex, get_match,
-                  get_match_batch, explain_match,
-                  filter_matches_by_location, parse_pattern, compile_pattern
+                  get_match_batch, explain_match, compile_pattern
 )
 from glycowork.motif.draw import (process_bonds, draw_hex, process_per_residue, process_per_linkage, col_dict_base,
                  add_colors_to_map, is_jupyter, draw_bracket,
@@ -3775,6 +3773,7 @@ def test_GlycoDataFrame():
     df_motif = GlycoDataFrame(
         pd.DataFrame({'glycan': ['Gal(b1-4)[Fuc(a1-3)]GlcNAc', 'Man(a1-3)Man'], 's1': [1.0, 2.0]}))
     assert list(df_motif.glyco_filter('LewisX').glycans) == ['Gal(b1-4)[Fuc(a1-3)]GlcNAc']
+    assert list(df_motif.glyco_filter('rHex-HexNAc').glycans) == list(df_motif.glyco_filter('rGalb4-[Fuc|GlcNAc]').glycans) == ['Gal(b1-4)[Fuc(a1-3)]GlcNAc']
     with pytest.raises(ValueError):  # a misspelled motif name is neither a motif nor a glycan
         df_motif.glyco_filter('LewisXX')
     # Transposed layout: samples as rows, glycans as columns
@@ -4766,7 +4765,7 @@ def test_subgraph_isomorphism():
     assert not subgraph_isomorphism(glycan_to_nxGraph("Gal3S(b1-4)GlcNAc6S(b1-3)Gal(b1-4)GlcNAcOS"), glycan_to_nxGraph("Gal6S(b1-4)GlcNAcOS"))
     assert subgraph_isomorphism("Gal3S(b1-4)GlcNAc6S(b1-3)Gal(b1-4)GlcNAcOS", "GalOS(b1-4)GlcNAcOS", count = True) == 1
     assert not get_match("Gal6S(b1-4)GlcNAcOS", "Gal3S(b1-4)GlcNAc6S(b1-3)Gal(b1-4)GlcNAcOS")
-    assert _count_chains([glycan_to_nxGraph("Gal3S(b1-4)GlcNAc6S"), glycan_to_nxGraph("Gal6S(b1-4)GlcNAc6S")], [glycan_to_nxGraph("Gal6S(b1-4)GlcNAcOS")]) == [[0, 1]]
+    assert _count_motifs([glycan_to_nxGraph("Gal3S(b1-4)GlcNAc6S"), glycan_to_nxGraph("Gal6S(b1-4)GlcNAc6S")], [glycan_to_nxGraph("Gal6S(b1-4)GlcNAcOS")]).tolist() == [[0], [1]]
     assert get_k_saccharides(["Man1P(a1-6)Man1P", "ManOP(a1-6)Man2P"], size = 2).loc[:, "ManOP(a1-6)Man2P"].tolist() == [0, 1]
 
 
@@ -5008,9 +5007,8 @@ def test_subgraph_isomorphism_with_negation():
                                     termini_list = ['terminal', 'flexible', 'flexible'])
     assert subgraph_isomorphism("Gal(b1-4)GlcNAc(b1-3)Gal", "Gal(b1-4)[!Fuc(a1-3)]GlcNAc",
                                 termini_list = ['terminal', 'flexible', 'flexible'])
-    # Glyco-regex matches are sequences, not node lists
-    with pytest.raises(ValueError):
-        subgraph_isomorphism("Gal(b1-4)GlcNAc", "rHex-HexNAc", return_matches = True)
+    # Glyco-regex matches are node lists as well
+    assert subgraph_isomorphism("Fuc(a1-2)Gal(b1-4)GlcNAc", "rHex-HexNAc", return_matches = True) == (1, [[2, 3, 4]])
     internal = glycan_to_nxGraph("Gal(b1-4)!GlcNAc(b1-2)Man")  # an internal negated residue is wildcarded in the stub, since dropping it would disconnect the motif
     assert not subgraph_isomorphism_with_negation("Gal(b1-4)GlcNAc(b1-2)Man", internal)
     assert subgraph_isomorphism_with_negation("Gal(b1-4)Man(b1-2)Man", internal)
@@ -5474,6 +5472,24 @@ def test_get_minimal_ksaccharide_ambiguity_from_glycans():
     assert isinstance(out, dict) and out
 
 
+def test_count_motifs_counts_as_subgraph_isomorphism():
+    glycans = ["GlcNAc(b1-2)[GlcNAc(b1-4)][GlcNAc(b1-6)]Man", "GlcNAc(b1-2)[GlcNAc(b1-?)]Man", "GlcNAc(b1-2)Man", "Gal(b1-4)Gal(b1-4)Gal(b1-4)Gal", "Fuc(a1-2)Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-6)[Gal(b1-3)]GalNAc",
+               "Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-6)[Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-3)]Gal(b1-4)Glc", "Gal6S(b1-4)GlcNAcOS(b1-3)Gal3S(b1-4)GlcNAc", "{Fuc(a1-3)}{Neu5Ac(a2-3)}Gal(b1-4)GlcNAc(b1-3)Gal", "Fuc"]
+    # equal and overlapping branches, wildcards, unknown PTM positions, floating parts, and negated leaves, inner residues, roots, and several residues
+    motifs = ["GlcNAc(b1-?)[GlcNAc(b1-?)]Man", "GlcNAc(b1-2)[GlcNAc(b1-?)]Man", "HexNAc(b1-?)[Monosaccharide(?1-?)][GlcNAc(b1-6)]Man", "Gal(b1-4)Gal", "Gal(b1-4)[Fuc(a1-3)]GlcNAc", "GalOS(b1-4)GlcNAc", "Gal6S(b1-4)GlcNAc6S", "{Fuc(a1-3)}Gal(b1-4)GlcNAc", "Fuc",
+              "!Fuc(a1-2)Gal(b1-4)[Fuc(a1-3)]GlcNAc", "!Gal(b1-4)Gal(b1-4)Gal", "GlcNAc(b1-2)[!GlcNAc(b1-4)]Man", "Gal(b1-4)!GlcNAc", "Fuc(a1-?)!Gal(b1-4)GlcNAc", "!Fuc(a1-2)Gal(b1-4)[!Fuc(a1-3)]GlcNAc"]
+    for position in ('flexible', 'terminal', 'internal'):  # of each motif's first residue
+        specs = [[position] + ['flexible'] * motif.count('(') for motif in motifs]
+        graphs, gmotifs = [_glycan_graph(g, termini = 'calc') for g in glycans], [_glycan_graph(m, termini = 'provided', termini_list = s) for m, s in zip(motifs, specs)]
+        expected = [[subgraph_isomorphism(g, m, termini_list = s, count = True) for m, s in zip(gmotifs, specs)] for g in graphs]
+        assert _count_motifs(graphs, gmotifs, termini_list = specs).tolist() == expected
+        assert any(map(any, expected))
+        # graphs built without positions get them, as in subgraph_isomorphism
+        assert _count_motifs(list(map(glycan_to_nxGraph, glycans)), list(map(glycan_to_nxGraph, motifs)), termini_list = specs).tolist() == expected
+    assert _count_motifs([_glycan_graph("")], gmotifs[:1], termini_list = specs[:1]).tolist() == [[0]]
+    assert _count_motifs(graphs[:2], []).shape == (2, 0)
+
+
 def test_annotate_glycan_topology_uncertainty():
     glycan = "{Neu5Ac(a2-?)}Fuc(a1-3)[Gal(b1-4)]GlcNAc"
     result = annotate_glycan_topology_uncertainty(glycan)
@@ -5482,6 +5498,11 @@ def test_annotate_glycan_topology_uncertainty():
     assert result.index[0] == glycan
     custom = pd.DataFrame({'motif_name': ['LewisX'], 'motif': ['Fuc(a1-3)[Gal(b1-4)]GlcNAc']})
     assert annotate_glycan_topology_uncertainty(glycan, motifs = custom).loc[glycan, 'LewisX'] == 1
+    # a graph without terminal/internal positions counts like its string, and annotate_dataset like both
+    glycan = "{Fuc(a1-2)}Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc"
+    result = annotate_glycan_topology_uncertainty(glycan)
+    assert (annotate_glycan_topology_uncertainty(glycan_to_nxGraph(glycan)).values == result.values).all()
+    assert (annotate_dataset([glycan, "Gal(b1-4)GlcNAc"], feature_set = ['known']).loc[glycan, result.columns].values == result.values).all()
 
 
 def test_preprocess_pattern():
@@ -5498,54 +5519,77 @@ def test_preprocess_pattern():
         preprocess_pattern("(?Hex)-Gal")
 
 
-def test_specify_linkages():
-    # Test basic linkage conversion
-    assert specify_linkages("Gala6(?1-?)Gal") == "Gal(a1-6)Gal"
-    assert specify_linkages("Manb4(?1-?)GlcNAc") == "Man(b1-4)GlcNAc"
-    # Test sialic acid special cases
-    assert specify_linkages("Neu5Ac(a1-?)Gal") == "Neu5Ac(a2-?)Gal"
-    assert specify_linkages("Sia(a1-?)Gal") == "Sia(a2-?)Gal"
-    # Test no modification needed
-    assert specify_linkages("Gal(b1-4)GlcNAc") == "Gal(b1-4)GlcNAc"
-    assert specify_linkages("Man(a1-6)Man") == "Man(a1-6)Man"
+def test_compile_component():
+    # The motifs a match holds one of, and how often the chunk occurs
+    for chunk, motifs, low, high, absent in [("Hex", ["Hex"], 1, 1, False), ("Gala6-Gal", ["Gal(a1-6)Gal"], 1, 1, False), ("Manb4", ["Man(b1-4)"], 1, 1, False),
+                                             ("Neu5Aca3-Gal", ["Neu5Ac(a2-3)Gal"], 1, 1, False), ("Neu5Ac(a1-3)Gal", ["Neu5Ac(a2-3)Gal"], 1, 1, False),
+                                             ("[Hex|Fuc]{1,2}", ["Hex", "Fuc"], 1, 2, False), ("([Hex|Fuc])*", ["Hex", "Fuc"], 0, None, False),
+                                             ("([Fuc(a1-3)|Gal(b1-4)]){2}", ["Fuc(a1-3)", "Gal(b1-4)"], 2, 2, False), ("([!Fuca3]){1}", ["Fuc(a1-3)"], 1, 1, True),
+                                             ("[Gal-([Fuca3])-GlcNAc]+", ["Gal(?1-?)[Fuc(a1-3)]GlcNAc"], 1, None, False), ("[Gal-[Fuc]?-GlcNAc]", [], 1, 1, False)]:
+        c = compile_component(chunk)
+        assert (c['motifs'], c['min'], c['max'], c['absent']) == (motifs, low, high, absent)
 
 
-def test_convert_pattern_component():
-    # Test simple component
-    result = convert_pattern_component("Hex")
-    assert isinstance(result, str)
-    # Test component with alternatives
-    result = convert_pattern_component("[Hex|Fuc]{1}")
-    assert isinstance(result, dict)
-    assert all(isinstance(k, str) for k in result.keys())
-    assert all(isinstance(v, list) for v in result.values())
-    # Test component with quantifier
-    result = convert_pattern_component("[Hex|Fuc]{1,2}")
-    assert isinstance(result, dict)
-    assert list(result.values())[0] == [1, 2]
-    result = convert_pattern_component("([Hex|Fuc])*")
-    assert isinstance(result, dict)
-    assert list(result.values())[0] == [0, 1, 2, 3, 4, 5, 6, 7]
-    result = convert_pattern_component("([Hex|Fuc])?")
-    assert isinstance(result, dict)
-    assert list(result.values())[0] == [0, 1]
-    result = convert_pattern_component("([Hex|Fuc])+")
-    assert isinstance(result, dict)
-    assert list(result.values())[0] == [1, 2, 3, 4, 5, 6, 7]
-    result = convert_pattern_component("[Hex|Fuc]?{1}")
-    assert isinstance(result, dict)
-    assert convert_pattern_component(".-.") == ".(?1-?)."
+def test_get_match_notations():
+    glycan = "Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-3)Gal(b1-4)Glc"
+    lex = ["Fuc(a1-3)[Gal(b1-4)]GlcNAc"]
+    # Every way to write a Lewis X means the same
+    for pattern in ["Galb4-([Fuca3]){1}-GlcNAc", "Galb4-([Fuca3])-GlcNAc", "Galb4-(Fuca3)-GlcNAc", "Gal(b1-4)[Fuc(a1-3)]GlcNAc", "Gal(b1-4)-([Fuc(a1-3)])-GlcNAc", "Galb1-4(Fuca1-3)GlcNAc",
+                    "Gal\u03b24 \u2013 ([Fuc\u03b13]) \u2013 GlcNAc", "r Galb4 - ([Fuca3]) - GlcNAc", "<LewisX>", "<lewisx>"]:
+        assert get_match(pattern, glycan) == lex
+    assert get_match("<LewisX>b3-Gal", glycan) == ["Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-3)Gal"]
+    assert get_match("<Terminal_LewisX>", glycan) == [] and get_match("<Internal_LewisX>", glycan) == lex  # with the positions of the motif list
+    with pytest.raises(ValueError):
+        get_match("<LewisXX>", glycan)
+    # Ketoses link from C2, whichever way their linkage is written
+    assert get_match("Kdoa4-Kdo", "Kdo(a2-4)Kdo") == get_match("Kdo(a2-4)-Kdo", "Kdo(a2-4)Kdo") == ["Kdo(a2-4)Kdo"]
+    assert get_match(".a3-Gal", glycan) == ["Neu5Ac(a2-3)Gal"]
+    # A final ? is the unknown position of a linkage or a quantifier, depending on what is a residue
+    assert get_match("Rhaa?-Rha", "Rha(a1-3)Rha") == get_match("Rha??-Rha", "Rha(a1-3)Rha") == get_match("Rha?-Rha", "Rha(a1-3)Rha") == ["Rha(a1-3)Rha"]
+    assert get_match("Rhab?-Rha", "Rha(a1-3)Rha") == [] and get_match("Fuca3?-GlcNAc", "Gal(b1-4)GlcNAc") == ["GlcNAc"]
 
 
-def test_reformat_glycan_string():
-    # Test basic reformatting
-    assert reformat_glycan_string("Gal(b1-4)GlcNAc") == "Galb4-GlcNAc"
-    # Test with branch
-    input_glycan = "Gal(b1-4)GlcNAc(b1-2)[Fuc(a1-6)]Man"
-    result = reformat_glycan_string(input_glycan)
-    assert "([" in result and "]){1}" in result
-    # Test with uncertain linkage
-    assert reformat_glycan_string("Gal(b1-?)GlcNAc") == "Galb?-GlcNAc"
+def test_get_match_groups():
+    lacnac = "Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc"
+    poly_lex = "Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-3)Gal(b1-4)Glc"
+    tetra = "GlcNAc(b1-2)[GlcNAc(b1-4)]Man(a1-3)[GlcNAc(b1-2)[GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc"
+    # Quantifiers have no upper limit of their own, and can follow a bare residue
+    polysia = "(a2-8)".join(["Neu5Ac"] * 12)
+    assert get_match("[Neu5Ac]{2,}", polysia) == get_match("Neu5Ac+", polysia) == get_match("[Neu5Ac]{12}", polysia) == [polysia]
+    assert get_match("[Neu5Ac]{13,}", polysia) == []
+    assert get_match("[Galb4-GlcNAc]{3}", lacnac) == [lacnac]
+    # Groups and branches nest
+    assert [m.count("Fuc") for m in get_match("[Galb4-([Fuca3])-GlcNAcb3]{2,}-Gal", poly_lex)] == [2]
+    assert [m.count("GlcNAc") for m in get_match("GlcNAcb2-([GlcNAcb4])-Mana3-([GlcNAcb2-([GlcNAcb6])-Mana6])-Manb4", tetra)] == [4]
+    # A pattern can start or end with branches, which come with the residue they hang off
+    assert get_match("([GlcNAc]){2}-Mana3", tetra) == ["GlcNAc(b1-2)[GlcNAc(b1-4)]Man"]
+    assert get_match("([Fuca3])-GlcNAc", "Fuc(a1-3)[Gal(b1-4)]GlcNAc") == ["Fuc(a1-3)GlcNAc"]
+    assert get_match("Galb4-([Fuca3])", "Fuc(a1-3)[Gal(b1-4)]GlcNAc") == ["Fuc(a1-3)[Gal(b1-4)]GlcNAc"]
+    assert len(get_match("([!Fuca3])-GlcNAc", "Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-4)GlcNAc")) == 1
+    # Alternatives need no quantifier, can be wildcards, share a linkage behind the bracket, and the longest one counts
+    assert get_match("[Hex|Fuc]-HexNAc", "Gal(b1-4)GlcNAc") == get_match("[Man|Gal]b4-GlcNAc", "Gal(b1-4)GlcNAc") == ["Gal(b1-4)GlcNAc"]
+    assert get_match("[Gal|Man]b3-GlcNAc", "Gal(b1-4)GlcNAc") == []
+    assert get_match("[Neu5Ac|Neu5Ac-Gal]", "Neu5Ac(a2-3)Gal(b1-4)GlcNAc") == ["Neu5Ac(a2-3)Gal"]
+    # An excluded class excludes all of its members
+    assert get_match("[^Gal|Man]-GlcNAc", "Gal(b1-4)GlcNAc") == [] and get_match("[^Gal|Man]-GlcNAc", "Fuc(a1-3)GlcNAc") == ["Fuc(a1-3)GlcNAc"]
+    # Nested unbounded quantifiers stay cheap
+    big = max((g for g in df_glycan.glycan if g.count("(") < 60), key = len)
+    for pattern in ["[[Hex]+]+", "[.]*-[.]*-[.]*", "[.-([.]){0,}]+-.$"]:
+        assert get_match(pattern, big)
+
+
+def test_get_match_lazy_quantifiers():
+    glycan = "Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)Man(b1-4)GlcNAc"
+    # A lazy quantifier takes as few as the rest of the pattern allows, a greedy one as many
+    assert get_match("Neu5Ac-[.]*?-Man", glycan) == ["Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man"]
+    assert get_match("Neu5Ac-[.]*-Man", glycan) == ["Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)Man"]
+    assert get_match("GlcNAc-([Fuc]){0,1}?-GlcNAc", "GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc") == ["GlcNAc(b1-4)GlcNAc"]
+
+
+def test_get_match_nodes():
+    glycan = "Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc"
+    assert get_match("Galb4-([Fuca3])-GlcNAc", glycan, return_matches = "nodes") == [[2, 3, 4, 5, 6]]
+    assert get_match_batch(".-GlcNAc", [glycan, "Gal"], return_matches = "nodes") == [[[2, 3, 6], [4, 5, 6]], []]
 
 
 def test_get_match():
@@ -5690,18 +5734,26 @@ def test_explain_match():
     assert list(out['position']) == ['', '', 'end']
     assert list(out['occurrences']) == ['1-1', '1-1', '1-1']
     assert explain_match("Galb3-([!GlcNAcb6]){1}-GalNAc", "Gal(b1-3)GalNAc")['hits_in_glycan'][1] == 'asserts absence'
+    # where a pattern stops matching although each of its chunks occurs
+    out = explain_match("Neu5Aca3-Gal-([Fuc])+-GlcNAcb2-Mana3", glycan = glycan)
+    assert list(out['matches_so_far']) == [1, 0, 0] and all(n > 0 for n in out['hits_in_glycan'])
+    # a pattern can be explained without a glycan
+    out = explain_match("Hex-([Fuc])+-[HexNAc|Hex]")
+    assert list(out['occurrences']) == ['1-1', '1+', '1-1'] and 'hits_in_glycan' not in out.columns
 
 
 def test_get_match_malformed_patterns():
     glycan = "Gal(b1-4)GlcNAc(b1-2)Man"
-    # A quantifier only ever attaches to a bracketed group; without brackets the chunk used to be iterated character by character
     for pattern in ["Hex-[HexNAc", "Hex-HexNAc]", "[]", "Hex-[HexNAc]{2,1}", "Hex-[Hex|]-HexNAc", "Hex-HexNAc(?=)",
-                    "Hex{a}",
-                    "Hex{1,2}-HexNAc", "Hex+-HexNAc", "Hex*-HexNAc"]:
+                    "Hex{a}", "Hex|HexNAc", "Hex-*-HexNAc", "[^Neu5Ac-Gal]-GlcNAc", "Hex-HexNAc-^", "?"]:
         with pytest.raises(ValueError):
             get_match(pattern, glycan)
+    # a quantifier can follow a bare residue
+    assert get_match("Hex{1,2}-HexNAc", glycan) == get_match("Hex+-HexNAc", glycan) == get_match("Hex*-HexNAc", glycan) == ["Gal(b1-4)GlcNAc"]
     # an unknown glycoletter is suspicious but not fatal
-    with pytest.warns(UserWarning):
+    with pytest.warns(UserWarning, match = "<LewisX> instead of LewisX"):
+        get_match("LewisX", glycan)
+    with pytest.warns(UserWarning, match = "HexNAc instead of HexNac"):
         assert get_match("Hex-HexNac", glycan) == []
 
 
@@ -5787,9 +5839,9 @@ def test_motif_to_regex_hard_cases():
                   "Neu5Ac(a2-3)Gal(b1-4)Glc-ol", "Rha(a1-3)Man(b1-2)Ery-ol", "3,6-Anhydro-Glc(?1-?)Glc(?1-?)Glc", "DDManHep(a1-3)Fuc(a1-3)2,5-Anhydro-Man",  # dashes inside a residue name
                   "Fuc(a1-11)Neu5Gc(a2-4)Neu5Ac"]:  # a two-digit acceptor position
         assert get_match(motif_to_regex(motif), motif, return_matches = False) is True
-    # A branch that itself branches cannot be expressed and has to say so
-    with pytest.raises(ValueError):
-        motif_to_regex("GlcNAc(b1-2)[GlcNAc(b1-4)]Man(a1-3)[GlcNAc(b1-2)[GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc")
+    # A branch that itself branches, and residues whose shorthand would stand for another anomeric carbon
+    for motif in ["GlcNAc(b1-2)[GlcNAc(b1-4)]Man(a1-3)[GlcNAc(b1-2)[GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc", "Fruf(a1-2)Fruf(b2-1)Fruf", "Rha(?1-?)Gal"]:
+        assert get_match(motif_to_regex(motif), motif) == [canonicalize_iupac(motif)]
 
 
 def test_get_match_agrees_with_subgraph_isomorphism():
@@ -5907,57 +5959,11 @@ def test_annotate_fixes():
     assert list(group_glycans_sia_fuc(['Kdn(a2-3)Gal(b1-4)Glc', 'Fuc(a1-2)Gal'], [0.1, 0.2])[0]) == ['Sia', 'Fuc']
 
 
-def test_filter_matches_by_location():
-    # Create a simple test graph
-    ggraph = glycan_to_nxGraph("Fuc(a1-2)Gal(b1-4)Glc")
-    # Test start location
-    matches = [[0, 1], [1, 2]]
-    result = filter_matches_by_location(matches, ggraph, "start")
-    assert len(result) == 1
-    assert result[0] == [0, 1]
-    assert filter_matches_by_location([[[0, 1]], [[1, 2]]], ggraph, "start") == [[0, 1]]  # nested match lists are flattened first
-    # Test end location
-    result = filter_matches_by_location(matches, ggraph, "end")
-    assert len(result) == 0  # None of the matches end at the last node
-    # Test internal location
-    matches = [[1, 2]]
-    result = filter_matches_by_location(matches, ggraph, "internal")
-    assert len(result) == 1
-    assert result[0] == [1, 2]
-    result = filter_matches_by_location(matches, ggraph, "nonsense")
-    assert len(result) == 1
+def test_get_match_floating_parts():
     # A floating bit is numbered above the main chain, so the reducing end is not simply the highest node id
     assert get_match("GlcNAc$", "{Fuc(a1-3)}Gal(b1-4)GlcNAc") == get_match("GlcNAc$", "Gal(b1-4)GlcNAc")
     assert get_match("%Gal", "{Fuc(a1-3)}Gal(b1-4)GlcNAc(b1-3)Gal") == []
     assert get_match("%GlcNAc", "{Fuc(a1-3)}Gal(b1-4)GlcNAc(b1-3)Gal") == ['GlcNAc']
-
-
-def test_parse_pattern():
-    # Test exact occurrence
-    pattern = "Hex{2}"
-    min_occur, max_occur = parse_pattern(pattern)
-    assert min_occur == 2
-    assert max_occur == 2
-    # Test range occurrence
-    pattern = "Hex{1,3}"
-    min_occur, max_occur = parse_pattern(pattern)
-    assert min_occur == 1
-    assert max_occur == 3
-    # Test wildcard
-    pattern = "Hex*"
-    min_occur, max_occur = parse_pattern(pattern)
-    assert min_occur == 0
-    assert max_occur == 8
-    # Test plus
-    pattern = "Hex+"
-    min_occur, max_occur = parse_pattern(pattern)
-    assert min_occur == 1
-    assert max_occur == 8
-    # Test question mark
-    pattern = "Hex?"
-    min_occur, max_occur = parse_pattern(pattern)
-    assert min_occur == 0
-    assert max_occur == 1
 
 
 def test_get_matching_indices():
@@ -6874,6 +6880,10 @@ def test_get_highlight_attribute():
     assert attrs[2] == 'show'  # 1st GlcNAc should be highlighted
     assert attrs[6] == 'show'  # 2nd GlcNAc should be highlighted
     assert attrs[8] == 'show'  # Man should be highlighted
+    # A glyco-regex marks all of its matches where they are, so only the Neu5Ac-Gal in front of GalNAc and both kinds of Gal
+    glycan = glycan_to_nxGraph('Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)[Neu5Ac(a2-3)Gal(b1-3)]GalNAc')
+    shown = lambda motif: [n for n, d in get_highlight_attribute(glycan, motif).nodes(data = True) if d['highlight_labels'] == 'show']
+    assert shown('rSia-Gal(?=-GalNAc)') == [6, 7, 8] and shown('rGal-[HexNAc]') == [2, 3, 4, 8, 9, 10]
 
 
 def test_get_coordinates_and_labels():
@@ -13308,14 +13318,6 @@ def test_graph_edge_cases():
     assert try_string_conversion('Gal(b1-4)Glc') == 'Gal(b1-4)Glc'
     assert try_string_conversion(nx.DiGraph()) is None
     assert largest_subgraph('Gal', 'Fuc') == ''
-
-
-def test_regex_edge_cases():
-    assert filter_matches_by_location([[1, 2]], None, None) == [[1, 2]]
-    alt = convert_pattern_component('Gal-[Fuc(a1-3)|Gal(b1-4)]-GlcNAc')  # alternatives that carry linkages stay a list
-    assert len(alt) == 2 and all(v == [1, 1] for v in alt.values())
-    assert convert_pattern_component('Gal[b|a]GlcNAc') == 'Gal(?1-?)b/a(?1-?)GlcNAc'
-    assert convert_pattern_component('Man=')  # neither the bracket nor the occurrence branch fires
 
 
 def test_tokenization_edge_cases():

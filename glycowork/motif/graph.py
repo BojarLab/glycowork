@@ -616,6 +616,18 @@ def expand_termini_list(motif: str | GlycanGraph | nx.DiGraph, # Glycan motif se
     return tuple(result)
 
 
+def _with_termini(g: GlycanGraph, # Glycan or motif graph
+                  termini_list: str | list[str] | tuple[str] = () # Positions of a motif's residues; without them, positions are calculated as for a glycan
+                  ) -> GlycanGraph: # The graph with a position for every node, itself if it has them
+    "Adds terminal/internal positions to a graph built without them, which would match any position"
+    if any('termini' in d for d in g.nodes.values()):
+        return g
+    if termini_list:
+        return g.with_attr('termini', dict(zip(g, expand_termini_list(g, termini_list) if len(termini_list) < len(g) else termini_list)))
+    roots = {max(c) for c in _components(g)}  # per part, as _glycan_graph(termini = 'calc') does
+    return g.with_attr('termini', {k: 'terminal' if len(g.succ[k]) + len(g.pred[k]) == 1 or k in roots else 'internal' for k in g})
+
+
 def handle_negation(original_func: Callable # Function to wrap
                     ) -> Callable: # Wrapped function handling negation
     "Decorator for handling negation patterns in glycan matching functions"
@@ -625,11 +637,8 @@ def handle_negation(original_func: Callable # Function to wrap
         if isinstance(motif, str) and motif.startswith('r'):
             from glycowork.motif.regex import get_match  # lazy, since regex.py is built on this module
             opts = dict(zip(('termini_list', 'count', 'return_matches'), args)) | kwargs
-            if opts.get('return_matches'):
-                raise ValueError(
-                    f"Matches of the glyco-regular expression '{motif}' are sequences rather than node lists; use get_match for those")
-            hits = get_match(motif, glycan)
-            return len(hits) if opts.get('count') else bool(hits)
+            hits = get_match(motif, glycan, return_matches = 'nodes')
+            return (len(hits), hits) if opts.get('return_matches') else len(hits) if opts.get('count') else bool(hits)
         if isinstance(motif, str) and '!' in motif:
             return subgraph_isomorphism_with_negation(glycan, motif, *args, **kwargs)
         elif _is_graph(motif):
@@ -674,11 +683,8 @@ def subgraph_isomorphism(glycan: str | GlycanGraph | nx.DiGraph, # Glycan sequen
         motif = _glycan_graph(motif, termini = 'provided' if termini_list else 'ignore', termini_list = termini_list) if isinstance(motif, str) else _slim(motif)
         if len(glycan) < len(motif):
             return (0, []) if return_matches else 0 if count else False
-        if termini_list and all('termini' not in d for d in motif.nodes.values()):
-            motif = motif.with_attr('termini', dict(zip(motif, expand_termini_list(motif, termini_list) if len(termini_list) < len(motif) else termini_list)))
-        if termini_list and all('termini' not in d for d in glycan.nodes.values()):  # a glycan graph built without termini would match any position, so they are calculated as _glycan_graph(termini = 'calc') does, per part
-            roots = {max(c) for c in _components(glycan)}
-            glycan = glycan.with_attr('termini', {k: 'terminal' if len(glycan.succ[k]) + len(glycan.pred[k]) == 1 or k in roots else 'internal' for k in glycan})
+        if termini_list:
+            glycan, motif = _with_termini(glycan), _with_termini(motif, termini_list = termini_list)
         if ptm := (_has_o(motif) or _has_o(glycan)):
             g1, g2 = _ptm_wildcarded(glycan), _ptm_wildcarded(motif)
         else:
@@ -722,6 +728,31 @@ def subgraph_isomorphism(glycan: str | GlycanGraph | nx.DiGraph, # Glycan sequen
         return bool(valid_mappings)
 
 
+def _negation_parts(motif: GlycanGraph | nx.DiGraph, # Glycan motif graph with a negated residue
+                    termini_list: list | tuple = () # Monosaccharide positions of the full motif
+                    ) -> tuple[GlycanGraph, GlycanGraph, tuple, GlycanGraph]: # (motif without the negated part, negated part, termini of the former, motif with the residue it negates)
+    "Dissects a negated motif graph, once per motif and spec, so a motif reused over many glycans keeps its parts"
+    motif, key = _slim(motif), tuple(termini_list)
+    if (hit := (motif.stubs or {}).get(key)) is not None:
+        return hit
+    negated_nodes, labels = {n for n, data in motif.nodes.items() if '!' in data.get('string_labels', '')}, {}
+    for n in sorted(negated_nodes):  # only a leaf can be dropped; removing an internal or root residue would disconnect the stub, so wildcard it instead, exactly as the string path does
+        if motif.succ[n]:
+            labels[n] = 'Monosaccharide'
+            if n + 1 in motif:
+                labels[n + 1] = '?1-?'
+            negated_nodes.discard(n)
+    negated_nodes.update({node + 1 for node in negated_nodes if node + 1 in motif})
+    motif_stub = motif.with_attr('string_labels', labels).subgraph(set(motif) - negated_nodes)
+    positive = motif.with_attr('string_labels', {n: d['string_labels'].replace('!', '') for n, d in motif.nodes.items()})
+    if termini_list:
+        # The spec describes the full motif, so expand it there and keep only what the stub retained; the stub's node ids are non-contiguous, so a positional zip lands on the wrong nodes or fails to fit at all
+        expanded = expand_termini_list(motif, termini_list) if len(termini_list) < len(motif) else termini_list
+        termini_list = [expanded[n] for n in motif_stub]
+    motif.stubs = (motif.stubs or {}) | {key: (motif_stub, positive.subgraph(negated_nodes), tuple(termini_list), positive)}
+    return motif.stubs[key]
+
+
 def subgraph_isomorphism_with_negation(glycan: str | GlycanGraph | nx.DiGraph, # Glycan sequence or graph
                                        motif: str | GlycanGraph | nx.DiGraph, # Glycan motif sequence or graph
                                        termini_list: list = [], # List of monosaccharide positions
@@ -747,25 +778,8 @@ def subgraph_isomorphism_with_negation(glycan: str | GlycanGraph | nx.DiGraph, #
             # The spec describes the full motif, so drop the entry of the residue the stub no longer has
             monos = [t for t in min_process_glycans([motif])[0] if not IS_LINKAGE(t)]
             termini_list = [t for i, t in enumerate(termini_list) if not monos[i].startswith('!')]
-    elif (hit := ((motif := _slim(motif)).stubs or {}).get(key := tuple(termini_list))) is not None:  # the stub only depends on the motif and its spec, so a motif reused over many glycans is dissected once
-        motif_stub, negated_part_clean, termini_list, positive = hit
     else:
-        negated_nodes, labels = {n for n, data in motif.nodes.items() if '!' in data.get('string_labels', '')}, {}
-        for n in sorted(negated_nodes):  # only a leaf can be dropped; removing an internal or root residue would disconnect the stub, so wildcard it instead, exactly as the string path does
-            if motif.succ[n]:
-                labels[n] = 'Monosaccharide'
-                if n + 1 in motif:
-                    labels[n + 1] = '?1-?'
-                negated_nodes.discard(n)
-        negated_nodes.update({node + 1 for node in negated_nodes if node + 1 in motif})
-        motif_stub = motif.with_attr('string_labels', labels).subgraph(set(motif) - negated_nodes)
-        positive = motif.with_attr('string_labels', {n: d['string_labels'].replace('!', '') for n, d in motif.nodes.items()})
-        negated_part_clean = positive.subgraph(negated_nodes)
-        if termini_list:
-            # The spec describes the full motif, so expand it there and keep only what the stub retained; the stub's node ids are non-contiguous, so a positional zip lands on the wrong nodes or fails to fit at all
-            expanded = expand_termini_list(motif, termini_list) if len(termini_list) < len(motif) else termini_list
-            termini_list = [expanded[n] for n in motif_stub]
-        motif.stubs = (motif.stubs or {}) | {key: (motif_stub, negated_part_clean, termini_list, positive)}
+        motif_stub, negated_part_clean, termini_list, positive = _negation_parts(motif, termini_list = termini_list)
     res = subgraph_isomorphism.__wrapped__(glycan, motif_stub, termini_list = termini_list, count = count,
                                            return_matches = return_matches or _ANY_ORDER)
     if not res[0]:

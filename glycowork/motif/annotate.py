@@ -15,7 +15,7 @@ from weakref import WeakKeyDictionary
 
 from glycowork.glycan_data import loader
 from glycowork.glycan_data.loader import lib, linkages, motif_list, unwrap, Sia, resolve_motif_name, nx
-from glycowork.motif.graph import subgraph_isomorphism, graph_to_string, compare_glycans, graph_to_string_int, expand_termini_list, build_wildcard_cache, _sl, _has_o, categorical_node_match_wildcard, PTM_REGEX, LINKAGE_LABEL, GlycanGraph, _glycan_graph, _as_graph, _glycan_features, _slim, _topologies, _ANY_ORDER
+from glycowork.motif.graph import subgraph_isomorphism, graph_to_string, compare_glycans, graph_to_string_int, expand_termini_list, build_wildcard_cache, _sl, _has_o, categorical_node_match_wildcard, PTM_REGEX, LINKAGE_LABEL, GlycanGraph, _glycan_graph, _as_graph, _glycan_features, _slim, _topologies, _roots, _negation_parts, _with_termini, _ANY_ORDER
 from glycowork.motif.processing import get_possible_monosaccharides, IUPAC_to_SMILES, get_lib, rescue_glycans, is_composition, canonicalize_composition, split_glycoform_id, GLYCOFORM_ID
 from glycowork.motif.regex import get_match, compile_pattern, compile_component
 
@@ -56,49 +56,81 @@ def _motif_ambiguity(
 def _is_chain(
         g: GlycanGraph  # Motif graph
 ) -> bool:  # Whether the motif is a rootward chain, i.e., node i + 1 is the only parent of node i
-    "Tells the motifs that _count_chains can count"
+    "Tells chain motifs, which get_k_saccharides compares residue by residue"
     return all(k in g.succ.get(k + 1, ()) for k in range(len(g) - 1)) and sum(map(len, g.succ.values())) == len(g) - 1
 
 
-def _count_chains(
+def _count_motifs(
         ggraphs: list[GlycanGraph | nx.DiGraph],  # Glycan graphs, with termini wherever the motifs carry them
-        motifs: list[GlycanGraph | nx.DiGraph]  # Motif graphs that are rootward chains, i.e., node i + 1 is the parent of node i
-) -> list[list[int]]:  # Occurrences of each motif in each glycan
-    "Counts chain motifs as subgraph isomorphism would: every node has at most one parent, so an occurrence is fixed by where the motif's first node lands and a walk up from each node finds them all, done once per distinct chain the glycans share"
-    wl = {}  # every label is PTM-wildcarded once, not once per chain it sits in
-    wild = lambda c: tuple((wl[l] if l in wl else wl.setdefault(l, l if LINKAGE_LABEL.match(l) else PTM_REGEX.sub('O', l)), t) for l, t in c)
-    ggraphs, motifs = [_slim(g) for g in ggraphs], [_slim(m) for m in motifs]
-    max_len = max(map(len, motifs), default = 0)
-    # Chains keyed by their first node, as written for glycans without PTM notation and PTM-wildcarded otherwise, plus PTM-wildcarded for all glycans, since both sides are wildcarded as soon as the motif carries one; wildcarded chains keep the chain as written next to them, whose stated PTM positions still have to agree
-    raw, ptm_o, ptm_all = (defaultdict(lambda: defaultdict(list)) for _ in range(3))
-    for gi, g in enumerate(ggraphs):
-        for v in g:
-            p = [v]
-            while len(p) < max_len and (up := g.pred[p[-1]]):
-                p.append(up[0])
-            c = tuple((g.nodes[u]['string_labels'], g.nodes[u].get('termini', 'flexible')) for u in p)
-            cp = wild(c)
-            (ptm_o[cp[0]][cp, c] if _has_o(g) else raw[c[0]][c, c]).append(gi)
-            ptm_all[cp[0]][cp, c].append(gi)
-    mcs = [tuple((m.nodes[n]['string_labels'], m.nodes[n].get('termini', 'flexible')) for n in sorted(m.nodes)) for m in motifs]
-    nm = categorical_node_match_wildcard('string_labels', 'unknown', build_wildcard_cache(
-        {l for idx in (raw, ptm_all) for cs in idx.values() for c, _ in cs for l, _ in c} | {l for c in mcs for l, _ in
-                                                                                             c + wild(c)}), 'termini',
-                                         'flexible')
-    node = lambda l, o, t: {'string_labels': l, 'termini': t, 'ptm': o} if o != l else {'string_labels': l, 'termini': t}
-    out = []
-    for m, mc in zip(motifs, mcs):
-        out.append(col := [0] * len(ggraphs))
-        for idx, mm in ([(ptm_all, wild(mc))] if _has_o(m) else [(raw, mc), (ptm_o, wild(mc))]):
-            mm = [node(l, o, t) for (l, t), (o, _) in zip(mm, mc)]
-            for (l0, t0), cs in idx.items():
-                if not nm({'string_labels': l0, 'termini': t0}, mm[0]):
-                    continue
-                for (c, co), gis in cs.items():
-                    if len(c) >= len(mm) and all(nm(node(l, o, t), mm[i]) for i, ((l, t), (o, _)) in
-                                                 enumerate(zip(c[:len(mm)], co))):
-                        for gi in gis:
-                            col[gi] += 1
+        gmotifs: list[GlycanGraph | nx.DiGraph | list],  # Motif graphs, with their termini, and compiled glyco-regexes
+        termini_list: list = []  # Termini spec of each motif
+) -> np.ndarray:  # Occurrences, one row per glycan and one column per motif
+    "Counts motifs as subgraph_isomorphism and get_match would, in all glycans at once: a motif's subtree sits on a glycan node as often as the product, over its branches, of how often each sits on a child of that node, computed only for nodes whose label fits and once for a subtree that several motifs share"
+    ggraphs, labels, lab, parent, gid = [_with_termini(_slim(g)) if termini_list else _slim(g) for g in ggraphs], {}, [], [], []
+    for i, g in enumerate(ggraphs):
+        o, at = _has_o(g), dict(zip(g, range(len(lab), len(lab) + len(g))))
+        for n, d in g.nodes.items():
+            lab.append(labels.setdefault((d['string_labels'], d.get('termini', 'flexible'), o), len(labels)))
+            parent.append(at[g.pred[n][0]] if g.pred[n] else -2)  # -2 for a root, as subtree's padding is -1
+            gid.append(i)
+    lab, parent, gid = (np.array(x, dtype = int) for x in (lab, parent, gid))
+    # A negated motif is counted without its negated part; a glycan that also holds the motif with the residue it negates is left to subgraph_isomorphism
+    gmotifs = [m if isinstance(m, list) else _with_termini(_slim(m), termini_list = termini_list[j]) if termini_list and termini_list[j] else _slim(m) for j, m in enumerate(gmotifs)]
+    parts = [None if isinstance(m, list) else _negation_parts(m, termini_list = termini_list[j] if termini_list else ())[::3] if any('!' in l for l in _sl(m)) else (m, None) for j, m in enumerate(gmotifs)]
+    # A glyco-regex needs the residues of every chunk it must match in a single form
+    chunks = [{l for c in map(compile_component, m) if c['min'] and not c['absent'] and len(c['motifs']) == 1 and '!' not in c['motifs'][0]
+               for l in _sl(_glycan_graph(c['motifs'][0]))} if isinstance(m, list) else set() for m in gmotifs]
+    ptm = {l: l if LINKAGE_LABEL.match(l) else PTM_REGEX.sub('O', l) for l in {l for l, _, _ in labels}.union(*chunks, *(_sl(p) for pair in parts if pair for p in pair if p is not None))}
+    nm = categorical_node_match_wildcard('string_labels', 'unknown', build_wildcard_cache(set(ptm) | set(ptm.values())), 'termini', 'flexible')
+    # Both sides are PTM-wildcarded as soon as either graph has a PTM of unknown position, and then keep the label as written, whose stated positions still have to agree
+    node = lambda l, t, o: {'string_labels': ptm[l], 'termini': t, 'ptm': l} if o and ptm[l] != l else {'string_labels': l, 'termini': t}
+    nodes, where, index, found = [(o, node(l, t, o), node(l, t, True)) for l, t, o in labels], {}, {}, []
+
+    def fitting(l, t, o):  # glycan nodes that motif label l at position t fits, o telling whether its motif has a PTM of unknown position
+        if (l, t, o) not in where:
+            plain, wild = node(l, t, o), node(l, t, True)
+            where[l, t, o] = np.flatnonzero(np.array([nm(w if o else p, wild if go else plain) for go, p, w in nodes], dtype = bool)[lab])
+        return where[l, t, o]
+
+    def subtree(m, n):  # index in found of motif m's subtree below n: the glycan nodes it sits on, how often, and those where a child fits two of its branches, so that the product counts too much
+        kids = sorted(subtree(m, c) for c in m.succ[n])
+        key = (m.nodes[n]['string_labels'], m.nodes[n].get('termini', 'flexible'), _has_o(m), *kids)
+        if key not in index:
+            at, shared = fitting(*key[:3]) if all(len(found[c][0]) for c in kids) else lab[:0], []
+            times = np.ones(len(at))
+            for k, (below, copies, tied) in enumerate(found[c] for c in kids):
+                if not len(at):
+                    break
+                slot = np.searchsorted(at, parent[below])
+                hit = np.append(at, -1)[slot] == parent[below]
+                total = np.bincount(slot[hit], copies[hit], len(at))
+                shared += [tied, *(np.intersect1d(below, found[c][0], assume_unique = True) for c in kids[:k])]
+                at, times = at[total > 0], (times * total)[total > 0]
+            index[key] = len(found)
+            found.append((at, times, np.intersect1d(parent[np.concatenate(shared)], at) if len(at) and any(map(len, shared)) else at[:0]))
+        return index[key]
+
+    out = np.zeros((len(ggraphs), len(gmotifs)), dtype = int)
+    for j, (m, pair, chunk) in enumerate(zip(gmotifs, parts, chunks)):
+        # the glycan nodes for each residue and linkage a match has to hold, without which there is nothing to count
+        need = [fitting(d['string_labels'], d.get('termini', 'flexible'), _has_o(pair[0])) for d in pair[0].nodes.values()] if pair else [np.append(fitting(l, 'flexible', False), fitting(l, 'flexible', True)) for l in chunk]
+        if not all(map(len, need)):
+            continue
+        if pair and all(p is None or len(_roots(p) or ()) == 1 for p in pair):
+            at, times, tied = found[subtree(pair[0], _roots(pair[0])[0])]
+            if not len(at):
+                continue
+            out[:, j] = np.bincount(gid[at], times, len(ggraphs))
+            check = set(gid[tied].tolist())
+            if pair[1] is not None:
+                # wherever the residue may be, as subgraph_isomorphism does not always hold the negated part to its position
+                anywhere = pair[1].with_attr('termini', dict.fromkeys(pair[1], 'flexible'))
+                check |= set(gid[found[subtree(anywhere, _roots(anywhere)[0])][0]].tolist())
+            check = [i for i in sorted(check) if out[i, j]]
+        else:
+            check = sorted(set(range(len(ggraphs))).intersection(*(gid[x].tolist() for x in need)))
+        for i in check:
+            out[i, j] = len(get_match(m, ggraphs[i])) if isinstance(m, list) else subgraph_isomorphism(ggraphs[i], m, termini_list = termini_list[j] if termini_list else [], count = True)
     return out
 
 
@@ -135,6 +167,50 @@ def annotate_glycan(
     return out if not condense else out.loc[:, (out != 0).any(axis = 0)]
 
 
+def _by_size(
+        feasibles: set[str] | None = None # Set of potential full topology glycans; defaults to mammalian glycans
+) -> dict[int, set[str]]: # Number of nodes : glycans
+    "Sorts feasible glycans by size; a reducing-end alditol is its sugar, as in annotate_glycan and annotate_dataset, since 1126 of the mammalian glycans are written as alditols"
+    if feasibles is None:
+        feasibles = loader.df_species[loader.df_species.Class == "Mammalia"].glycan.values.tolist()
+    sizes = defaultdict(set)
+    for k in feasibles:
+        sizes[2 * k.count('(') + 1].add(k[:-3] if k.endswith('-ol') and not _STRUCTURAL_ALDITOL.search(k) else k)
+    return sizes
+
+
+def _possible_structures(
+        ggraph: GlycanGraph, # Glycan with a floating part
+        feasibles: dict[int, set[str]], # Potential full topology glycans by size, from _by_size
+        termini: str = 'calc' # Whether to calculate terminal/internal positions; options: calc, ignore
+) -> list[GlycanGraph]: # Full structures the glycan can be
+    "Finds the physiological structures that a glycan with a floating part can be"
+    # round-trip through strings so termini are recalculated with the floating bit attached
+    tgraphs = [_glycan_graph(graph_to_string(t), termini = termini) for t in _topologies(ggraph, exhaustive = True)]
+    if any('anchors' in d for d in ggraph.nodes.values()):
+        # anchored bits already enumerate the complete, exact topology set; the feasibles database can only lose information here
+        return tgraphs
+    # Residues map one to one onto compatible residues, and concrete ones (PTM-wildcarded, as compare_glycans does once either graph has a PTM) only onto equal ones,
+    # so a pair in which the concrete residues of one graph do not fit into the residues of the other, if those are all concrete, is ruled out before compare_glycans
+
+    def residues(g):
+        if (hit := _RESIDUE_CACHE.get(g, False)) is not False:
+            return hit
+        if any('anchors' in d for d in g.nodes.values()):
+            _RESIDUE_CACHE[g] = None
+            return None
+        r = [l if LINKAGE_LABEL.match(l) else PTM_REGEX.sub('O', l) for l in _sl(g) if
+             not LINKAGE_NODE_PATTERN.match(l)]
+        w = build_wildcard_cache(set(r))
+        _RESIDUE_CACHE[g] = hit = (Counter(l for l in r if l not in w), any(l in w for l in r))
+        return hit
+
+    tres = [residues(t) for t in tgraphs]
+    return [g for g in (_glycan_graph(k, termini = 'calc') for size in {len(t) for t in tgraphs} for k in feasibles.get(size, ())) for gr in [residues(g)] if
+            any(compare_glycans(t, g) for t, tr in zip(tgraphs, tres) if tr is None or gr is None or
+                ((gr[1] or tr[0] <= gr[0]) and (tr[1] or gr[0] <= tr[0])))]
+
+
 def annotate_glycan_topology_uncertainty(
         glycan: str | nx.DiGraph, # IUPAC-condensed glycan sequence or NetworkX graph
         feasibles: set[str] | None = None, # Set of potential full topology glycans; defaults to mammalian glycans
@@ -146,11 +222,6 @@ def annotate_glycan_topology_uncertainty(
     if motifs is None:
         motifs = motif_list
     motifs = [motifs] if isinstance(motifs, str) else motifs
-    if feasibles is None:
-        feasibles = set(loader.df_species[loader.df_species.Class == "Mammalia"].glycan.values.tolist())
-    # A reducing-end alditol is its sugar, as in annotate_glycan and annotate_dataset, which hands over glycans already stripped; the database has to meet them that way too, since 1126 of its mammalian glycans are written as alditols
-    strip = lambda g: g[:-3] if g.endswith('-ol') and not _STRUCTURAL_ALDITOL.search(g) else g
-    feasibles = {strip(k) for k in feasibles}
     # Check whether termini are specified
     if not termini_list and isinstance(motifs, pd.DataFrame):
         termini_list = list(map(ast.literal_eval, motifs.termini_spec)) if 'termini_spec' in motifs.columns else [
@@ -161,53 +232,11 @@ def annotate_glycan_topology_uncertainty(
         # r-prefixed rows are glyco-regular expressions, pre-compiled into chunk lists that the counting step tells apart from motif graphs
         gmotifs = [compile_pattern(mo[1:]) if mo.startswith('r') else partial_glycan_graph(mo, termini_list = termini_list[i] if termini_list else None)
                    for i, mo in enumerate(motifs.motif if isinstance(motifs, pd.DataFrame) else motifs)]
-    # Count the number of times each motif occurs in a glycan
+    # Count the number of times each motif occurs in a glycan and, where it does not, on average in its possible structures
     termini = 'calc' if termini_list else 'ignore'
-    ggraph = _as_graph(strip(glycan) if isinstance(glycan, str) else glycan, termini = termini)
-    # round-trip through strings so termini are recalculated with the floating bit attached
-    tgraphs = [_glycan_graph(graph_to_string(t), termini = termini) for t in _topologies(ggraph, exhaustive = True)]
-    if any('anchors' in d for d in ggraph.nodes.values()):
-        # anchored bits already enumerate the complete, exact topology set; the feasibles database can only lose information here
-        possibles = tgraphs
-    else:
-        sizes = {len(t) for t in tgraphs}
-        # Residues map one to one onto compatible residues, and concrete ones (PTM-wildcarded, as compare_glycans does once either graph has a PTM) only onto equal ones,
-        # so a pair in which the concrete residues of one graph do not fit into the residues of the other, if those are all concrete, is ruled out before compare_glycans
-
-        def residues(g):
-            if (hit := _RESIDUE_CACHE.get(g, False)) is not False:
-                return hit
-            if any('anchors' in d for d in g.nodes.values()):
-                _RESIDUE_CACHE[g] = None
-                return None
-            r = [l if LINKAGE_LABEL.match(l) else PTM_REGEX.sub('O', l) for l in _sl(g) if
-                 not LINKAGE_NODE_PATTERN.match(l)]
-            w = build_wildcard_cache(set(r))
-            _RESIDUE_CACHE[g] = hit = (Counter(l for l in r if l not in w), any(l in w for l in r))
-            return hit
-
-        tres = [residues(t) for t in tgraphs]
-        possibles = [g for g in
-                     (_glycan_graph(k, termini = 'calc') for k in feasibles if 2 * k.count('(') + 1 in sizes) for gr
-                     in [residues(g)] if
-                     any(compare_glycans(t, g) for t, tr in zip(tgraphs, tres) if tr is None or gr is None or
-                         ((gr[1] or tr[0] <= gr[0]) and (tr[1] or gr[0] <= tr[0])))]
-    # Rootward chains are counted by walking up the glycan and its possible topologies instead
-    gmotifs = [g if isinstance(g, list) else _slim(g) for g in gmotifs]
-    chains = [i for i, g in enumerate(gmotifs) if not isinstance(g, list) and not any('!' in l for l in _sl(g)) and _is_chain(g)]
-    walked = dict(zip(chains, _count_chains([ggraph, *possibles], [gmotifs[i] for i in chains])))
-    res = []
-    for i, g in enumerate(gmotifs):
-        spec = termini_list[i] if termini_list else termini_list
-        count_in = (lambda gr: len(get_match(g, gr))) if isinstance(g, list) else (
-            lambda gr: subgraph_isomorphism(gr, g, termini_list = spec, count = True))
-        temp_res = walked[i][0] if i in walked else count_in(ggraph)
-        if temp_res:
-            res.append(float(temp_res))
-            continue
-        hits = walked[i][1:] if i in walked else [count_in(p) for p in possibles]
-        res.append(float(np.mean(hits)) if hits else 0.0)
-    return pd.DataFrame([res], columns = motifs.motif_name if isinstance(motifs, pd.DataFrame) else motifs,
+    ggraph = _as_graph(glycan[:-3] if isinstance(glycan, str) and glycan.endswith('-ol') and not _STRUCTURAL_ALDITOL.search(glycan) else glycan, termini = termini)
+    counts = _count_motifs([ggraph, *_possible_structures(ggraph, _by_size(feasibles = feasibles), termini = termini)], gmotifs, termini_list = termini_list)
+    return pd.DataFrame([np.where(counts[0], counts[0], counts[1:].mean(axis = 0) if len(counts) > 1 else 0)], columns = motifs.motif_name if isinstance(motifs, pd.DataFrame) else motifs,
                        index = [glycan] if isinstance(glycan, str) else [graph_to_string(glycan)], dtype = 'float')
 
 
@@ -428,36 +457,19 @@ def annotate_dataset(
         shopping_cart.append(_annotate_parallel(unique, n_jobs, motifs = motifs, feature_set = [f for f in ('known', 'custom') if f in feature_set],
                                                 termini_list = termini_list, custom_motifs = custom_motifs).set_axis(glycans))
     elif names:
-        if '{' in ''.join(glycans):
-            feasibles = set(loader.df_species[loader.df_species.Class == "Mammalia"].glycan.values.tolist())
-            partial_annotate_topology_uncertainty = partial(annotate_glycan_topology_uncertainty, feasibles = feasibles, motifs = names, termini_list = specs, gmotifs = gmotifs)
-        # Every motif residue needs a glycan residue of compatible label and position, as written or PTM-wildcarded, so indexing which glycans carry which rules out most pairs before subgraph isomorphism;
-        # a negated residue and its linkage may be missing from a match and are not required, and a glyco-regex requires the residues of every chunk it must match in a single form
-        ggraphs = [None if g.count('{') == 1 else _glycan_graph(g, termini = 'calc') for g in glycans]
-        by_node, comp, cand = defaultdict(set), {}, []
-        for gi, gg in enumerate(ggraphs):
-            for d in (gg.nodes.values() if gg is not None else ()):
-                by_node[d['string_labels'], d.get('termini', 'flexible')].add(gi)
-        reqs = [({(l, 'flexible') for c in map(compile_component, m) if c['min'] and not c['absent'] and len(c['motifs']) == 1 and '!' not in c['motifs'][0]
-                  for l in _sl(_glycan_graph(c['motifs'][0]))} if isinstance(m, list) else
-                 {(d['string_labels'], d.get('termini', 'flexible')) for n, d in m.nodes.items() if '!' not in d['string_labels'] + (m.nodes[n - 1]['string_labels'] if n - 1 in m else '')}) or None
-                for m in gmotifs]
-        ptm = {l: l if LINKAGE_LABEL.match(l) else PTM_REGEX.sub('O', l) for l, _ in {*by_node, *(r for req in reqs if req for r in req)}}
-        nm = categorical_node_match_wildcard('string_labels', 'unknown', build_wildcard_cache(set(ptm) | set(ptm.values())), 'termini', 'flexible')
-        for req in reqs:
-            for l2, t2 in (req or set()) - comp.keys():
-                comp[l2, t2] = set().union(*(gis for (l, t), gis in by_node.items() if nm({'string_labels': l, 'termini': t}, {'string_labels': l2, 'termini': t2}) or
-                                             nm({'string_labels': ptm[l], 'termini': t}, {'string_labels': ptm[l2], 'termini': t2})))
-            cand.append(set.intersection(*(comp[r] for r in req)) if req else None)
-        # Rootward chains, about half of the known motifs, are counted by walking up the glycans instead
-        chains = [i for i, m in enumerate(gmotifs) if not isinstance(m, list) and not any('!' in l for l in _sl(m)) and _is_chain(m)]
-        walked = dict(zip(chains, _count_chains([_glycan_graph('') if gg is None else gg for gg in ggraphs], [gmotifs[i] for i in chains])))
-        rows = [partial_annotate_topology_uncertainty(g).iloc[0].tolist() if gg is None else
-                [walked[i][gi] if i in walked else 0 if c is not None and gi not in c else len(get_match(m, gg)) if isinstance(m, list) else
-                 subgraph_isomorphism(gg, m, termini_list = specs[i], count = True) for i, (m, c) in enumerate(zip(gmotifs, cand))]
-                for gi, (g, gg) in enumerate(zip(glycans, ggraphs))]
-        # Averages over possible topologies make every column of a dataset with floating glycans fractional
-        shopping_cart.append(pd.DataFrame(np.array(rows, dtype = float if any(gg is None for gg in ggraphs) else int), columns = pd.Index(names, name = 'motif_name'), index = glycans))
+        # A glycan with a floating part takes the average over its possible structures for every motif it does not hold as it is; these are counted along, each once
+        ggraphs = [_glycan_graph(g, termini = 'calc') for g in glycans]
+        sizes = _by_size() if any(g.count('{') == 1 for g in glycans) else {}
+        possibles = {i: _possible_structures(ggraphs[i], sizes) for i, g in enumerate(glycans) if g.count('{') == 1}
+        at = {}
+        for g in unwrap(possibles.values()):
+            at.setdefault(g, len(glycans) + len(at))
+        counts = _count_motifs([*ggraphs, *at], gmotifs, termini_list = specs)
+        rows = counts[:len(glycans)].astype(float if possibles else int)
+        for i, structures in possibles.items():
+            if structures:
+                rows[i] = np.where(rows[i], rows[i], counts[[at[g] for g in structures]].mean(axis = 0))
+        shopping_cart.append(pd.DataFrame(rows, columns = pd.Index(names, name = 'motif_name'), index = glycans))
     if 'graph' in feature_set:
         # Calculates graph features of each glycan
         shopping_cart.append(pd.DataFrame(list(map(_glycan_features, glycans)), index = glycans))
@@ -485,8 +497,7 @@ def annotate_dataset(
         specs = {m: ['terminal'] + ['flexible'] * (m.count('(') - (1 if m.endswith(')') else 0)) for m in new_additions}
         gmotifs_terminal = [_glycan_graph(m, termini = 'provided', termini_list = specs[m]) for m in new_additions]
         ggraphs = [_glycan_graph(g, termini = 'calc') for g in glycans]
-        # Terminal structures are rootward chains, so they are counted by walking up the glycans rather than by a VF2 search per motif and glycan
-        counts_dict = dict(zip(new_additions, _count_chains(ggraphs, gmotifs_terminal)))
+        counts_dict = dict(zip(new_additions, _count_motifs(ggraphs, gmotifs_terminal, termini_list = [specs[m] for m in new_additions]).T.tolist()))
         sia_motifs = {k for k in counts_dict if 'Sia' in k and 'Neu5Ac' not in k and 'Neu5Gc' not in k}
         specific_vals = {tuple(v) for k, v in counts_dict.items() if k not in sia_motifs}
         counts_dict = {k: v for k, v in counts_dict.items() if k not in sia_motifs or tuple(v) not in specific_vals}

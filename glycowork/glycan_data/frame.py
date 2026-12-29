@@ -159,7 +159,7 @@ class GlycoDataFrame(pd.DataFrame):
         from glycowork.motif.graph import subgraph_isomorphism  # Lazy import to avoid circular dependencies
         if isinstance(motif, str) and (hit := resolve_motif_name(motif)) is not None:
             motif, termini_list = hit[0], termini_list or hit[1]
-        elif isinstance(motif, str) and '(' not in motif and motif not in lib:
+        elif isinstance(motif, str) and '(' not in motif and motif not in lib and not motif.startswith('r'):
             raise ValueError(f"'{motif}' is neither a motif name from motif_list nor a glycan sequence.")
         glycans = list(self.glycans)
         indices = [i for i, g in enumerate(glycans) if

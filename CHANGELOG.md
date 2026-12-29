@@ -36,14 +36,14 @@
 - `glytoucan_to_glycan` resolves about 20,000 more GlyTouCan IDs (a266319)
 - `PDB_TO_IUPAC` maps the GLYCAM codes `0NB`, `0QB`, `0eB` and `0kB` to their beta anomers (`0NB` is `D-All(b`) (9044d81)
 - `canonicalize_iupac` no longer reads single residues such as `GlcN3Lac` (raised an `IndexError`) and `GlcOS6S` (became a sialylated N-glycan) as Oxford names (8c0a477)
-- `get_class` and `enforce_class` call a chitobiose core N when its distal GlcNAc carries a branch (`Man(b1-4)[Fuc(a1-3)]GlcNAc(b1-4)[Gal(b1-4)Fuc(a1-6)]GlcNAc`) ()
-- `canonicalize_iupac` keeps a methylphosphate on its position (`Man6PMe`, was `ManMe6P`) ()
+- `get_class` and `enforce_class` call a chitobiose core N when its distal GlcNAc carries a branch (`Man(b1-4)[Fuc(a1-3)]GlcNAc(b1-4)[Gal(b1-4)Fuc(a1-6)]GlcNAc`) (51c7758)
+- `canonicalize_iupac` keeps a methylphosphate on its position (`Man6PMe`, was `ManMe6P`) (51c7758)
 
 ##### Deprecated ⚠️
 
 #### tokenization
 ##### Added ✨
-- `get_ion_mzs` and `mz_to_composition` take the adducts `Ca2+` and `Mg2+` (`[M+Ca]2+`) ()
+- `get_ion_mzs` and `mz_to_composition` take the adducts `Ca2+` and `Mg2+` (`[M+Ca]2+`) (51c7758)
 - `PEPTIDE_MODIFICATIONS` knows `Carboxymethyl` (050a9d8)
 
 ##### Fixed 🐛
@@ -56,9 +56,11 @@
 
 ##### Changed 🔄
 - `annotate_dataset(feature_set = ['graph'])` computes the graph features once per glycan topology and is over twice as fast on 2,000 glycans, with identical results (727fe92)
+- `annotate_dataset` counts motifs in all glycans at once and is 2-5 times as fast ()
 
 ##### Fixed 🐛
 - `annotate_dataset` counts furanoses and ketoses (`Araf`, `Fru`) in the class columns (`Pen`, `Hex`) of datasets mixing structures and compositions (c4e0d93)
+- `annotate_glycan_topology_uncertainty` holds chain motifs to their terminal/internal positions in glycan graphs, as in strings ()
 
 #### analysis
 ##### Added ✨
@@ -99,20 +101,55 @@
 - `get_jtk` and `get_biodiversity(circadian = True)` correct their p-values for the phases and periods tried (53cfe2f)
 
 #### graph
+##### Added ✨
+- `subgraph_isomorphism(return_matches = True)` returns the matches of glyco-regexes (`rHex-HexNAc`) ()
+
 ##### Fixed 🐛
 - `glycan_to_nxGraph(libr = ...)` indexes a glycoletter outside `libr` as unknown instead of raising (`Kdo(?2-5)`) (5283502)
+
+#### draw
+##### Fixed 🐛
+- `GlycoDraw(highlight_motif = 'r...')` highlights every match of a glyco-regex, and only where its lookarounds hold ()
+
+#### regex
+##### Added ✨
+- Glyco-regexes nest groups and branches (`[Galb4-([Fuca3])-GlcNAcb3]{2,}`) ()
+- Glyco-regexes take motif names (`<Internal_LewisX>-Gal`) ()
+- Glyco-regexes can be written in IUPAC-condensed (`Gal(b1-4)[Fuc(a1-3)]GlcNAc`) ()
+- Glyco-regexes take a linkage behind alternatives (`[Gal|Man]b4-GlcNAc`) ()
+- `get_match(return_matches = 'nodes')` returns the nodes of each match ()
+- `explain_match` counts the matches up to each chunk (`matches_so_far`) and explains a pattern without a glycan ()
+
+##### Changed 🔄
+- `get_match` is faster ()
+- `*`, `+`, and `{n,}` have no upper limit and can follow a bare residue (`Neu5Ac+`) ()
+- Lazy quantifiers take as few residues as the rest of the pattern allows (`Neu5Ac-[.]*?-Man`) ()
+- `[^Gal]` at the start of a pattern matches a residue, as it does elsewhere; `!Gal` still asserts absence there ()
+
+##### Fixed 🐛
+- `[^Gal|Man]` excludes every listed residue ()
+- Alternatives can be classes without a quantifier (`[Hex|Fuc]-HexNAc`) ()
+- Branches at the start or end of a pattern count (`([GlcNAc]){2}-Man`) ()
+- Lookarounds inside a pattern apply to the residue they are written at (`Gal-(?<!Fuc-)GlcNAc`) ()
+- A match with an optional branch is no longer reported as two fragments ()
+- The linkage shorthand covers all ketoses (`Kdoa4-Kdo`) ()
+- `motif_to_regex` converts motifs with nested branches ()
+
+##### Deprecated ⚠️
+- Removed `specify_linkages`, `replace_patterns`, `convert_pattern_component`, `filter_matches_by_location`, `parse_pattern`, and `reformat_glycan_string` ()
 
 ### glycan_data
 #### loader
 ##### Added ✨
 - `GlycoDataFrame.metadata` holds a dataset's per-sample variables, such as `subject` or `day` (1bf6a0e)
-- `df_glycan` and its sub-datasets (`df_species` etc) have been curated and expanded to their v13 versions ()
+- `df_glycan` and its sub-datasets (`df_species` etc) have been curated and expanded to their v13 versions (51c7758)
 
 ##### Changed 🔄
 - `df_glycan` and `df_species` are now v13, with duplicate glycans merged and annotations corrected (a266319)
 
 ##### Fixed 🐛
 - `glycan_binding` names D-fucose `D-Fuc` instead of `6dGal` in two glycans (1ada38b)
+- `GlycoDataFrame.glyco_filter` takes glyco-regexes without a parenthesis (`rHex-HexNAc`) ()
 
 #### stats
 ##### Added ✨

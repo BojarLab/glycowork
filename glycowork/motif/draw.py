@@ -686,13 +686,13 @@ def process_bonds(
 
 def get_highlight_attribute(
         glycan_graph: GlycanGraph | nx.DiGraph, # Glycan graph; a networkx graph gets the attribute in place
-        motif_string: str, # Motif to highlight
+        motif_string: str, # Motif or r-prefixed glyco-regular expression to highlight
         termini_list: list = [], # Terminal position specifications
         reverse_highlight: bool = False # Whether to highlight everything EXCEPT highlight_motif
 ) -> GlycanGraph | nx.DiGraph: # Graph with highlight attributes
     "Labels nodes in glycan graph based on presence in specified motif"
     if motif_string:
-        motif = _glycan_graph(motif_string, termini = 'provided' if termini_list else None, termini_list = termini_list)
+        motif = motif_string if motif_string.startswith('r') else _glycan_graph(motif_string, termini = 'provided' if termini_list else None, termini_list = termini_list)
         _, mappings = subgraph_isomorphism(glycan_graph, motif, termini_list = termini_list, return_matches = _ANY_ORDER)
         matched = set(unwrap(mappings))
         if not matched:
@@ -1919,13 +1919,12 @@ def GlycoDraw(
             if not highlight_motif.startswith('r') and not highlight_termini_list:
                 highlight_termini_list = highlight_hit[1]
         if highlight_motif and highlight_motif.startswith('r'):
-            temp = get_match(highlight_motif[1:], draw_this)
-            if not temp:
+            if not get_match(highlight_motif[1:], draw_this, return_matches = False):
                 from glycowork.motif.regex import explain_match
                 ex = explain_match(highlight_motif[1:], draw_this)
                 warnings.warn(
                     f"'{highlight_motif[1:]}' does not match {draw_this}; chunks without a hit: {ex.loc[ex.hits_in_glycan == 0, 'chunk'].tolist()}")
-            highlight_motif, highlight_termini_list = (temp[0], []) if temp else (None, highlight_termini_list)
+                highlight_motif = None
     # toggle SNFG vs 2D/3D chem
     if draw_method:
         if draw_method == 'chem2d':
