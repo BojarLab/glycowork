@@ -38,7 +38,7 @@
 - `canonicalize_iupac` no longer reads single residues such as `GlcN3Lac` (raised an `IndexError`) and `GlcOS6S` (became a sialylated N-glycan) as Oxford names (8c0a477)
 - `get_class` and `enforce_class` call a chitobiose core N when its distal GlcNAc carries a branch (`Man(b1-4)[Fuc(a1-3)]GlcNAc(b1-4)[Gal(b1-4)Fuc(a1-6)]GlcNAc`) (51c7758)
 - `canonicalize_iupac` keeps a methylphosphate on its position (`Man6PMe`, was `ManMe6P`) (51c7758)
-- `get_class` no longer calls a glycan that ends in an anhydro sugar (`IdoA2S(a1-4)2,5-Anhydro-Man`) an O-glycan ()
+- `get_class` no longer calls a glycan that ends in an anhydro sugar (`IdoA2S(a1-4)2,5-Anhydro-Man`) an O-glycan (0d1298d)
 
 ##### Deprecated ⚠️
 
@@ -46,13 +46,13 @@
 ##### Added ✨
 - `get_ion_mzs` and `mz_to_composition` take the adducts `Ca2+` and `Mg2+` (`[M+Ca]2+`) (51c7758)
 - `PEPTIDE_MODIFICATIONS` knows `Carboxymethyl` (050a9d8)
-- `composition_to_mass`, `glycan_to_mass`, and `get_formula` take `sample_prep = 'deuteroperacetylated'` (CD3CO acetyls) ()
+- `composition_to_mass`, `glycan_to_mass`, and `get_formula` take `sample_prep = 'deuteroperacetylated'` (CD3CO acetyls) (0d1298d)
 
 ##### Fixed 🐛
 - `map_to_basic`, and with it `glycan_to_composition` and `structure_to_basic`, maps furanoses (`Araf`, `Fruf6P`), ketoses (`Fru`) and apiose to their mass class, so their glycans no longer get an empty composition (9af7ba4)
 - `map_to_basic`, `glycan_to_composition` and `composition_to_mass` know the 6-deoxy-HexNAc class `dHexNAc` (`QuiNAc`, `FucNAc`, `RhaNAc`, `6dTalNAc`, `6dAltNAc`, `FucfNAc`), so their glycans no longer get an empty composition; `get_possible_monosaccharides` and `de_wildcard_glycoletter` take it as a wildcard (dcc94e8)
-- Peracetylated masses and formulas acetylate the nitrogen of an N-sulfated hexosamine (`GlcNS`) ()
-- `get_formula({}, sample_prep = 'deuteropermethylated')` gives the reducing end's formula (raised an `AttributeError`) ()
+- Peracetylated masses and formulas acetylate the nitrogen of an N-sulfated hexosamine (`GlcNS`) (0d1298d)
+- `get_formula({}, sample_prep = 'deuteropermethylated')` gives the reducing end's formula (raised an `AttributeError`) (0d1298d)
 
 #### annotate
 ##### Added ✨
@@ -94,6 +94,7 @@
 - `plot_embeddings` embeds the glycans with the pretrained SweetNet instead of reading a stored table (5283502)
 
 ##### Fixed 🐛
+- `get_pvals_motifs(zscores = False)` z-scores only the label column, so a text column no longer raises a `TypeError` ()
 - `get_differential_expression(paired = True)` sets the equivalence margin from the SD of the paired differences (f806ac8)
 - `get_time_series` reads timepoints with the unit after the number (`DMSO_8h_1`) (ca0bfa6)
 - Which glycan comes first no longer decides between ALR and CLR; most glycans have to be N-glycans for ALR (ca0bfa6)
@@ -157,6 +158,7 @@
 
 ##### Fixed 🐛
 - `glycan_binding` names D-fucose `D-Fuc` instead of `6dGal` in two glycans (1ada38b)
+- `glycan_binding` merges three columns that split one glycan's measurements under a garbled name (`Gal(b1-3)[Fuc(a1-4)]GlcNAc.1`) ()
 - `GlycoDataFrame.glyco_filter` takes glyco-regexes without a parenthesis (`rHex-HexNAc`) (3b2a91f)
 
 #### stats

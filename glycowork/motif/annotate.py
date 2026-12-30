@@ -17,7 +17,7 @@ from glycowork.glycan_data import loader
 from glycowork.glycan_data.loader import lib, linkages, motif_list, unwrap, Sia, resolve_motif_name, nx
 from glycowork.motif.graph import subgraph_isomorphism, graph_to_string, compare_glycans, graph_to_string_int, expand_termini_list, build_wildcard_cache, _sl, _has_o, categorical_node_match_wildcard, PTM_REGEX, LINKAGE_LABEL, GlycanGraph, _glycan_graph, _as_graph, _glycan_features, _slim, _topologies, _roots, _negation_parts, _with_termini, _ANY_ORDER
 from glycowork.motif.processing import get_possible_monosaccharides, IUPAC_to_SMILES, get_lib, rescue_glycans, is_composition, canonicalize_composition, split_glycoform_id, GLYCOFORM_ID
-from glycowork.motif.regex import get_match, compile_pattern, compile_component, _residues
+from glycowork.motif.regex import get_match, compile_pattern, compile_component, _residues, _stands_for
 
 
 LINKAGE_NODE_PATTERN = re.compile(r'^[ab?]?[0-9?/]+-[0-9?/]+$')
@@ -1277,32 +1277,32 @@ class _SearchSpace:
     "The glycans of a motif search: their graphs, which residues they hold, and the parent-child pairs the search grows patterns from"
 
     def __init__(self, glycans):
-        self.glycans = glycans
         self.graphs = [_as_graph(g) for g in glycans]
-        self.labels = [set(_sl(h)) for h in self.graphs]
-        # a glycan written with a wildcard or a PTM of unknown position can match a residue its label set does not hold, so it is never prefiltered away
-        self.fuzzy = np.array([any(l in _WILDCARDS or l == 'Monosaccharide' or 'O' in l for l in ls) for ls in self.labels])
-        self.index, self.pairs, self.kids = defaultdict(lambda: np.zeros(len(glycans), bool)), Counter(), defaultdict(Counter)
-        classes = _class_of()
+        self.holds, self.index, self.pairs, self.kids = defaultdict(lambda: np.zeros(len(glycans), bool)), {}, Counter(), defaultdict(Counter)
         for i, h in enumerate(self.graphs):
-            for l in self.labels[i]:
-                self.index[l][i] = True
-                if (c := classes.get(l)):
-                    self.index[c][i] = True
             _, up, _, labels, _, _, _ = _residues(h)
+            for l, _ in labels:
+                self.holds[l][i] = True
             for k, u in enumerate(up):
                 if u >= 0:
                     self.pairs[(labels[k][0], labels[k][1], labels[u][0])] += 1
                     self.kids[labels[u][0]][(labels[k][0], labels[k][1])] += 1
 
-    def hits(self, pattern):  # which glycans the pattern matches
-        candidates = np.ones(len(self.glycans), bool)
-        for residue in {r for r, _, _ in pattern[0]} | {b[1] for _, _, brs in pattern[0] for b in brs if not b[0]}:
-            candidates &= (self.index[residue] | self.fuzzy)
-        out, compiled = np.zeros(len(self.glycans), bool), compile_pattern(_render(pattern))
+    def matches(self, regex, candidates):  # which of the candidate glycans a glyco-regex matches
+        out, compiled = np.zeros(len(self.graphs), bool), compile_pattern(regex)
         for i in np.flatnonzero(candidates):
             out[i] = bool(get_match(compiled, self.graphs[i], return_matches = False))
         return out
+
+    def hits(self, pattern):  # which glycans the pattern matches: only those that hold each of its residues, as the matcher itself reads wildcards and PTMs of unknown position, are searched
+        candidates = np.ones(len(self.graphs), bool)
+        for residue in {r for r, _, _ in pattern[0]} | {b[1] for _, _, brs in pattern[0] for b in brs if not b[0]}:
+            if residue not in self.index:
+                step = compile_component(compile_pattern(residue)[0])['steps'][0]
+                held = [h for l, h in self.holds.items() if _stands_for(step, l, None)]
+                self.index[residue] = np.logical_or.reduce(held) if held else np.zeros(len(self.graphs), bool)
+            candidates &= self.index[residue]
+        return self.matches(_render(pattern), candidates)
 
 
 def _grow(pattern: tuple,  # Pattern to vary
@@ -1343,11 +1343,13 @@ def _learn_motifs(glycans: list[str],  # Glycans in IUPAC-condensed nomenclature
                   rounds: int = 4,  # How often each pattern is grown
                   penalty: float = 0.01,  # Score a pattern loses per residue, branch, and anchor, which keeps it from fitting noise
                   min_frac: float = 0.02  # Fraction of the glycans a pattern has to match to be scored, at least five of them
-                  ) -> tuple[list[str], np.ndarray]:  # The patterns as glyco-regexes, best first, and the glycans they were not searched on
+                  ) -> tuple[list[str], np.ndarray]:  # The patterns as glyco-regexes, best first, and the rows of the glycans they were not searched on
     "Search glyco-regular expression space for the patterns whose presence tracks the values, one per determinant: half the glycans are searched, the other half decides which patterns hold up, each having to track what the ones before it leave unexplained, and is what a caller may then test them on"
-    keep = np.array([i for i, (g, v) in enumerate(zip(glycans, values)) if np.isfinite(v) and not is_composition(g)])
-    y = np.asarray(values, dtype = float)[keep]
-    glycans, all_glycans = [glycans[i] for i in keep], glycans
+    rows = defaultdict(list)  # a glycan measured in several rows is one observation, and all its rows go to the same half
+    for i, (g, v) in enumerate(zip(glycans, values)):
+        if np.isfinite(v) and not is_composition(g):
+            rows[g].append(i)
+    glycans, y = list(rows), np.array([np.mean([values[i] for i in idx]) for idx in rows.values()])
     n = len(glycans)
     if n < 40:
         raise ValueError(f"Learning motifs needs at least 40 glycans with a value, to search half of them and hold the other half back, got {n}.")
@@ -1420,7 +1422,7 @@ def _learn_motifs(glycans: list[str],  # Glycans in IUPAC-condensed nomenclature
     z = (y_held - y_held.mean()) / (y_held.std() or 1)
     bar, chosen = 3 / np.sqrt(len(held)), np.ones((len(held), 1))
     for name, trained in candidates:
-        hit = np.array([bool(get_match(name[1:], g, return_matches = False)) for g in space.graphs], dtype = float)
+        hit = space.matches(name[1:], np.ones(len(held), bool)).astype(float)
         if not 1 < hit.sum() < len(held) - 1:
             continue
         # a pattern sharing most of its glycans with one already taken is that determinant written more or less fully, not a second one
@@ -1436,4 +1438,4 @@ def _learn_motifs(glycans: list[str],  # Glycans in IUPAC-condensed nomenclature
             chosen = np.column_stack([chosen, hit])
         if len(out) >= top:
             break
-    return out, keep[rest]
+    return out, np.array(sorted(i for g in held for i in rows[g]))

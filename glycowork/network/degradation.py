@@ -5,14 +5,14 @@ from importlib import resources
 from glycowork.glycan_data.loader import pd
 from glycowork.motif.graph import graph_to_string, GlycanGraph, _as_graph, _slim
 from glycowork.motif.processing import rescue_glycans
-from glycowork.motif.regex import compile_component, compile_pattern, trace_matches, _compiled, _residues, _stands_for
+from glycowork.motif.regex import compile_component, compile_pattern, trace_matches, _compiled, _known, _residues, _stands_for
 
 GREEK = str.maketrans({'α': 'alpha', 'β': 'beta'})
 
 
 def _key(name: str  # enzyme name, abbreviation, or alias
          ) -> str:  # comparison key
-    "Normalize an enzyme name, so that 'Sialidase A', 'sialidase_A', and 'α2-3,6,8 Neuraminidase' all find their row"
+    "Normalize an enzyme name, so that 'Sialidase A', 'sialidase_A', and 'α2-3,6,8,9 Neuraminidase' all find their row"
     return re.sub(r'[^a-z0-9]', '', name.translate(GREEK).lower())
 
 
@@ -43,6 +43,8 @@ def _enzyme(name: str  # enzyme name, abbreviation, or a glyco-regular expressio
         raise ValueError(f"'{name}' is neither a known exoglycosidase (see get_exoglycosidases()) nor a valid glyco-regular expression: {e}") from e
     if not (steps := compile_component(chunks[0])['steps']) or not steps[0].names:
         raise ValueError(f"The pattern of '{name}' has to start with the residue the enzyme releases, as in 'Galb4(?=-([!Fuca3])-GlcNAc)', not with a branch or a group.")
+    if not any(_known(residue) for residue, _ in steps[0].names):
+        raise ValueError(f"'{name}' is neither a known exoglycosidase (see get_exoglycosidases()) nor a glyco-regular expression that starts with a known monosaccharide.")
     return (hit['enzyme'] if hit else name, hit['released'] if hit else '', chunks)
 
 

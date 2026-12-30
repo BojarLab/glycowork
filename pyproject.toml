@@ -31,7 +31,7 @@ dependencies = [
     "scipy>=1.16",
     "pandas>=2.2.2",
     "openpyxl",
-    "glycorender~=0.7.1",
+    "glycorender~=0.7.2",
     "viscose~=0.4.5"
 ]
 

@@ -412,7 +412,7 @@ def get_pvals_motifs(
             f"No column '{label_col_name}' in the input; set label_col_name to the name of your label column (available: {', '.join(map(str, df.columns))}), or set multiple_samples = True if every column after the glycans is a sample.")
     # Reformat to allow for proper annotation in all samples
     df = df.copy()
-    value_cols = [c for c in df.columns if c != glycan_col_name]
+    value_cols = [c for c in df.columns if c != glycan_col_name] if multiple_samples else [label_col_name]
     if not zscores:
         df[value_cols] = (df[value_cols] - df[value_cols].mean()) / (df[value_cols].std() + 1e-6)
     if learn:

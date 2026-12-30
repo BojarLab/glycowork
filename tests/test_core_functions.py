@@ -3624,6 +3624,9 @@ def test_dataframe_serializer():
 
 def test_glycan_binding():
     assert len(glycan_binding) > 0
+    # a repeated header would be read as 'glycan.1' and split that glycan's measurements across two columns
+    cols = [c for c in glycan_binding.columns if c not in ('target', 'protein')]
+    assert len(set(cols)) == len(cols) and not [c for c in cols if re.search(r'\.\d+$', str(c))]
 
 
 def test_remote_dataset(tmp_path, monkeypatch):
@@ -5888,10 +5891,12 @@ def test_get_pvals_motifs_learn():
     assert out[learned]['effect_size'].max() > out[~learned]['effect_size'].max()
     with pytest.raises(ValueError):
         get_pvals_motifs(pd.DataFrame({'glycan': glycans[:20], 'binding': binding[:20]}), 'binding', learn = 2)
+    # with one label column, a column that is no sample is no value: it is neither learned from nor z-scored
+    assert get_pvals_motifs(pd.DataFrame({'glycan': glycans, 'binding': binding, 'note': 'x'}), 'binding', learn = 2, feature_set = ['known']).equals(out)
 
 
 def test_learn_motifs_determinants():
-    from glycowork.motif.annotate import _learn_motifs
+    from glycowork.motif.annotate import _learn_motifs, _SearchSpace
     pool = [str(g) for g in glycan_binding.columns if str(g) not in ('target', 'protein')]
     sias = [g for g in pool if subgraph_isomorphism(g, 'Neu5Ac(a2-6)Gal')][:50]
     lexs = [g for g in pool if subgraph_isomorphism(g, 'Gal(b1-4)[Fuc(a1-3)]GlcNAc') and g not in sias][:50]
@@ -5909,6 +5914,16 @@ def test_learn_motifs_determinants():
     # values that say nothing give none
     none, _ = _learn_motifs(glycans, noise, top = 4)
     assert not none
+    # a glycan measured in several rows is one observation, so the half held back shares no glycan with the searched one
+    rows = glycans * 3
+    _, rest = _learn_motifs(rows, np.tile(3 * sia + noise, 3), top = 4)
+    assert {rows[i] for i in rest}.isdisjoint({g for i, g in enumerate(rows) if i not in set(rest.tolist())})
+    with pytest.raises(ValueError):
+        _learn_motifs(['H5N4F1'] * 60, np.ones(60))  # compositions hold no motif to search
+    # the prefilter reads a wildcard or an unplaced modification as the matcher does
+    space = _SearchSpace(['Gal6S(b1-4)GlcNAc', 'GalOS(b1-4)GlcNAc', 'Gal(b1-4)GlcNAc', 'Man(a1-3)Man'])
+    assert list(space.hits(((('GalOS', None, ()),), False, False))) == [True, True, False, False]
+    assert space.hits(((('Monosaccharide', None, ()),), False, False)).all()
 
 
 def test_motif_to_regex_hard_cases():
@@ -5950,6 +5965,8 @@ def test_digest_glycan():
     blocked = digest_glycan(N, ['Sialidase A', 'beta1-4 Galactosidase S'])
     assert 'Fuc(a1-3)[Gal(b1-4)]GlcNAc' in blocked and digest_glycan(blocked, ['alpha1-3,4 Fucosidase', 'beta1-4 Galactosidase S']).count('Gal') == 0
     assert digest_glycan("Gal(b1-4)GlcNAc", 'r^Gal(b1-4)') == 'GlcNAc'  # any glyco-regex is an enzyme
+    with pytest.raises(ValueError):
+        digest_glycan("Gal(b1-4)GlcNAc", 'Sialidase B')  # an enzyme that is in no table and spells no residue is not silently ignored
     assert digest_glycan("Gal(b1-4)Glc-ol", 'alpha1-2 Fucosidase') == "Gal(b1-4)Glc-ol"  # nothing to cut leaves the glycan alone
     assert len(get_exoglycosidases()) > 15 and 'pattern' in get_exoglycosidases().columns
 
