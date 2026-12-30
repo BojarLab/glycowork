@@ -16,6 +16,7 @@ from glycowork.motif.graph import GlycanGraph, compare_glycans, graph_to_string,
 from glycowork.motif.processing import get_lib, rescue_glycans, in_lib, get_class, canonicalize_iupac, canonicalize_composition, is_composition
 from glycowork.motif.tokenization import get_stem_lib, get_core, glycan_to_composition, map_to_basic
 from glycowork.motif.annotate import get_k_saccharides
+from glycowork.motif.regex import get_match
 from glycowork.motif.draw import subplots, vc
 
 
@@ -474,7 +475,7 @@ def _load_constraints() -> tuple: # Rule records from the shipped constraint tab
 
 
 def apply_constraints(network: nx.DiGraph, # Biosynthetic network with 'diffs' edge labels
-                      constraints: list[dict] | pd.DataFrame | None = None, # Rules of product/context/kind/glycan_class; default: the shipped table
+                      constraints: list[dict] | pd.DataFrame | None = None, # Rules of product/context/kind/glycan_class, each motif an IUPAC sequence or an r-prefixed glyco-regex; default: the shipped table
                       prune: bool = True # Whether to remove violating edges instead of only labeling them
                       ) -> nx.DiGraph: # Network with a 'constraint' edge attribute on violating edges
     "Flag or remove reactions that established biochemistry forbids in their precursor context"
@@ -490,7 +491,8 @@ def apply_constraints(network: nx.DiGraph, # Biosynthetic network with 'diffs' e
 
     def hit(n, m):
         if (n, m) not in has:
-            has[(n, m)] = subgraph_isomorphism(cores[n], m)
+            # an r-prefixed rule is a glyco-regular expression, which can also say what must be absent (([!GlcNAc(b1-4)])) and where the context sits (^ for a non-reducing end)
+            has[(n, m)] = bool(get_match(m[1:], cores[n])) if m.startswith('r') else subgraph_isomorphism(cores[n], m)
         return has[(n, m)]
 
     violations = {}
@@ -830,7 +832,7 @@ def export_network(network: nx.DiGraph, # Biosynthetic network
 
 
 def monolink_to_glycoenzyme(edge_label: str, # Monolink edge label
-                            df: pd.DataFrame, # Glycoenzyme mapping data
+                            df: pd.DataFrame, # Glycoenzyme mapping data, whose acceptor column takes IUPAC sequences or r-prefixed glyco-regexes
                             enzyme_column: str = 'glycoenzyme', # Enzyme column name
                             monolink_column: str = 'monolink', # Monolink column name
                             mode: str = 'condensed',  # Output mode: condensed/full
@@ -843,7 +845,7 @@ def monolink_to_glycoenzyme(edge_label: str, # Monolink edge label
     hits = df[df[monolink_column] == edge_label]
     if product is not None and 'acceptor' in df.columns and not hits.empty: # isozymes of one family differ by acceptor, not by linkage
         keep = hits['acceptor'].apply(
-            lambda a: not isinstance(a, str) or any(subgraph_isomorphism(product, m) for m in a.split('|')))
+            lambda a: not isinstance(a, str) or any(bool(get_match(m[1:], product)) if m.startswith('r') else subgraph_isomorphism(product, m) for m in a.split('|')))
         hits = hits[keep] if keep.any() else hits
     if glycan_class is not None and not hits.empty:
         net_cls = set(glycan_class.split('/'))

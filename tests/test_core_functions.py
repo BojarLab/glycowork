@@ -88,6 +88,7 @@ from glycowork.motif.regex import (preprocess_pattern, compile_component,
                   motif_to_regex, get_match,
                   get_match_batch, explain_match, compile_pattern
 )
+from glycowork.network.degradation import (digest_glycan, get_exoglycosidases)
 from glycowork.motif.draw import (process_bonds, draw_hex, process_per_residue, process_per_linkage, col_dict_base,
                  add_colors_to_map, is_jupyter, draw_bracket,
                  display_svg_with_matplotlib, get_coordinates_and_labels, get_highlight_attribute, add_sugar, add_bond, draw_shape,
@@ -5800,7 +5801,14 @@ def test_get_match_negation():
     # [^X] is negation, not a start anchor
     assert get_match("Fuc-([^Gal])+-GlcNAc", "Fuc(a1-3)[GlcNAc(b1-4)]GlcNAc") == ['Fuc(a1-3)[GlcNAc(b1-4)]GlcNAc']
     assert get_match("Fuc-([^Gal])+-GlcNAc", "Fuc(a1-3)[Gal(b1-4)]GlcNAc") == []
-    assert get_match("Fuc-([!Gal])+-GlcNAc", "Fuc(a1-3)[GlcNAc(b1-4)]GlcNAc") == ['Fuc(a1-3)[GlcNAc(b1-4)]GlcNAc']
+    # ! asserts absence whether or not a linkage is spelled out, so the branch it bans is no part of the match
+    assert get_match("Fuc-([!Gal])+-GlcNAc", "Fuc(a1-3)[GlcNAc(b1-4)]GlcNAc") == ['Fuc(a1-3)GlcNAc']
+    assert get_match("Fuc-([!Gal])+-GlcNAc", "Fuc(a1-3)[Gal(b1-4)]GlcNAc") == []
+    assert get_match("Galb4-([!Fuc])-GlcNAc", "Gal(b1-4)GlcNAc", return_matches = False) is True
+    assert get_match("Galb4-([!.])-GlcNAc", "Gal(b1-4)[Man(a1-2)]GlcNAc", return_matches = False) is False
+    # [^X] takes a residue that is none of its names, also when a linkage is spelled out
+    assert get_match("Galb4-([^Fuc(a1-3)])-GlcNAc", "Gal(b1-4)GlcNAc", return_matches = False) is False
+    assert get_match("Galb4-([^Fuc(a1-3)])-GlcNAc", "Gal(b1-4)[Man(a1-2)]GlcNAc", return_matches = False) is True
     # A negated chunk that spells out its linkage asserts absence instead of consuming a residue
     core1 = motif_to_regex("Gal(b1-3)[!GlcNAc(b1-6)]GalNAc")
     assert get_match(core1, "Gal(b1-3)GalNAc", return_matches = False) is True
@@ -5830,6 +5838,70 @@ def test_get_match_semantics():
     assert all(subgraph_isomorphism(glycan, hit) for hit in get_match(".-.-([Hex|Fuc]){1,2}-.", glycan))
 
 
+def test_apply_constraints_regex_context():
+    bisected = ['GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc',
+                'GlcNAc(b1-2)Man(a1-3)[GlcNAc(b1-2)Man(a1-6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)GlcNAc',
+                'GlcNAc(b1-2)Man(a1-3)[GlcNAc(b1-2)Man(a1-6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc']
+    plain = construct_network(bisected, constraints = False)
+    rule = {'product': 'GlcNAc(b1-2)Man(a1-6)', 'context': 'rGlcNAc(b1-2)-Man(a1-3)-([!GlcNAc(b1-4)])-Man(b1-4)', 'kind': 'requires',
+            'glycan_class': 'N', 'enzyme': 'MGAT2', 'rationale': 'MGAT2 acts on the unbisected MGAT1 product', 'reference': 'test'}
+    flagged = nx.get_edge_attributes(apply_constraints(plain.copy(), constraints = [rule], prune = False), 'constraint')
+    # one glyco-regex says what the shipped table needs two rules for: no bisecting GlcNAc, and the MGAT1 product present
+    pair = [set(nx.get_edge_attributes(apply_constraints(plain.copy(), constraints = [{**rule, **other}], prune = False), 'constraint'))
+            for other in ({'context': 'GlcNAc(b1-4)Man(b1-4)GlcNAc', 'kind': 'forbids'}, {'context': 'GlcNAc(b1-2)Man(a1-3)'})]
+    assert flagged and set(flagged) == pair[0] | pair[1] and pair[0] and pair[1]
+    # an anchored context is something the IUPAC column cannot say at all
+    anchored = nx.get_edge_attributes(apply_constraints(plain.copy(), prune = False, constraints = [
+        {**rule, 'product': 'Fuc(a1-6)GlcNAc', 'context': 'r^GlcNAc(b1-2)-Man(a1-3)', 'enzyme': 'FUT8'}]), 'constraint')
+    assert anchored and all('FUT8' in c for c in anchored.values())
+    df = pd.DataFrame({'monolink': ['Gal(b1-4)', 'Gal(b1-4)'], 'glycoenzyme': ['B4GALT-terminal', 'B4GALT-bisecting'],
+                       'glycoclass': ['B4GALT', 'B4GALT'], 'acceptor': ['r^GlcNAc(b1-2)-Man(a1-3)', 'GlcNAc(b1-4)Man(b1-4)']})
+    assert monolink_to_glycoenzyme('Gal(b1-4)', df, mode = 'full', product = 'GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc') == 'B4GALT-terminal'
+
+
+def test_get_pvals_motifs_learn():
+    cores = ["Gal(b1-4)Glc", "Gal(b1-4)GlcNAc", "Gal(b1-3)GlcNAc", "Gal(b1-3)GalNAc", "Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)Glc",
+             "Gal(b1-4)GlcNAc(b1-6)GalNAc", "Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc", "Gal(b1-4)GlcNAc(b1-4)GlcNAc",
+             "Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc", "Gal(b1-3)GlcNAc(b1-3)Gal(b1-4)Glc",
+             "Gal(b1-4)GlcNAc(b1-6)Gal(b1-4)Glc", "Gal(b1-3)GalNAc(b1-4)Gal(b1-4)Glc",
+             "Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc", "GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc",
+             "Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc",
+             "Fuc(a1-2)Gal(b1-3)GlcNAc(b1-3)Gal(b1-4)Glc", "GalNAc(b1-4)GlcNAc", "GalNAc(b1-4)GlcNAc(b1-3)Gal(b1-4)Glc",
+             "Gal(a1-3)Gal(b1-4)GlcNAc", "Gal(a1-3)[Fuc(a1-2)]Gal(b1-4)Glc", "Glc(b1-4)Glc", "Glc(b1-3)Glc(b1-3)Glc",
+             "Man(a1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc", "GlcNAc(b1-4)GlcNAc"]
+    glycans = ["Neu5Ac(a2-6)" + c for c in cores] + ["Fuc(a1-2)" + c for c in cores]
+    rng = np.random.default_rng(0)
+    binding = np.array([3.0] * len(cores) + [0.0] * len(cores)) + rng.normal(0, 0.4, 2 * len(cores))
+    out = get_pvals_motifs(pd.DataFrame({'glycan': glycans, 'binding': binding}), 'binding', learn = 2, feature_set = ['known'])
+    learned = out['motif'].astype(str).str.startswith('r')
+    # the planted signal comes back as a motif nobody listed, tested on the glycans the search never saw
+    assert learned.any() and 'Neu5Ac' in out[learned]['motif'].iloc[0]
+    assert out[learned]['effect_size'].max() > out[~learned]['effect_size'].max()
+    with pytest.raises(ValueError):
+        get_pvals_motifs(pd.DataFrame({'glycan': glycans[:20], 'binding': binding[:20]}), 'binding', learn = 2)
+
+
+def test_learn_motifs_determinants():
+    from glycowork.motif.annotate import _learn_motifs
+    pool = [str(g) for g in glycan_binding.columns if str(g) not in ('target', 'protein')]
+    sias = [g for g in pool if subgraph_isomorphism(g, 'Neu5Ac(a2-6)Gal')][:50]
+    lexs = [g for g in pool if subgraph_isomorphism(g, 'Gal(b1-4)[Fuc(a1-3)]GlcNAc') and g not in sias][:50]
+    plain = [g for g in pool if g not in sias and g not in lexs][:150]
+    glycans = sias + lexs + plain
+    sia = np.array([g in sias for g in glycans], dtype = float)
+    lex = np.array([g in lexs for g in glycans], dtype = float)
+    noise = np.random.default_rng(0).normal(0, 0.5, len(glycans))
+    # one determinant gives one pattern, however many are asked for: the same thing written more or less fully is not a second one
+    one, _ = _learn_motifs(glycans, 3 * sia + noise, top = 4)
+    assert len(one) == 1 and 'Neu5Ac' in one[0]
+    # two determinants give two
+    two, _ = _learn_motifs(glycans, 3 * sia + 3 * lex + noise, top = 4)
+    assert len(two) == 2 and any('Neu5Ac' in p for p in two) and any('Fuc' in p for p in two)
+    # values that say nothing give none
+    none, _ = _learn_motifs(glycans, noise, top = 4)
+    assert not none
+
+
 def test_motif_to_regex_hard_cases():
     # Branched motifs, several branches, non-anomeric linkages, slash linkages, stereo-prefixed residues, negated branches
     for motif in ["Gal(b1-4)[Fuc(a1-3)]GlcNAc", "Xyl(b1-2)[Man(a1-3)][Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc",
@@ -5854,6 +5926,23 @@ def test_get_match_agrees_with_subgraph_isomorphism():
         pattern = compile_pattern(motif_to_regex(motif))
         assert [bool(x) for x in get_match_batch(pattern, glycans, return_matches = False)] == [
             bool(subgraph_isomorphism(g, motif)) for g in glycans]
+
+
+def test_digest_glycan():
+    N = "Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc"
+    assert digest_glycan(N, 'Sialidase A') == "Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc"
+    assert digest_glycan(N, 'ABS') == digest_glycan(N, ['Sialidase A'])  # abbreviations and names are the same enzyme
+    # the whole panel, mannosidases included, walks a sialylated, core-fucosylated biantennary down to the core Man
+    assert digest_glycan(N) == "Man(b1-4)GlcNAc(b1-4)GlcNAc"
+    assert digest_glycan(N, ['Sialidase A', 'beta1-4 Galactosidase S', 'beta-N-Acetylglucosaminidase S', 'alpha1-3,4 Fucosidase']) == "Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc"
+    trace = digest_glycan(N, trace = True)
+    assert list(trace.columns) == ['step', 'enzyme', 'released', 'product'] and trace['released'].iloc[0] == 'Neu5Ac'
+    # the alpha1-3-fucosylated arm resists the galactosidase until the fucosidase has acted
+    blocked = digest_glycan(N, ['Sialidase A', 'beta1-4 Galactosidase S'])
+    assert 'Fuc(a1-3)[Gal(b1-4)]GlcNAc' in blocked and digest_glycan(blocked, ['alpha1-3,4 Fucosidase', 'beta1-4 Galactosidase S']).count('Gal') == 0
+    assert digest_glycan("Gal(b1-4)GlcNAc", 'r^Gal(b1-4)') == 'GlcNAc'  # any glyco-regex is an enzyme
+    assert digest_glycan("Gal(b1-4)Glc-ol", 'alpha1-2 Fucosidase') == "Gal(b1-4)Glc-ol"  # nothing to cut leaves the glycan alone
+    assert len(get_exoglycosidases()) > 15 and 'pattern' in get_exoglycosidases().columns
 
 
 def test_annotate_dataset_accepts_a_single_feature_name():
@@ -7082,12 +7171,11 @@ def test_get_pvals_motifs():
     n_samples = len(glycans) * 4  # Total number of rows needed
     n_high = n_samples // 2
     n_low = n_samples - n_high
-    high_scores = np.random.normal(2.5, 0.5, n_high)  # Above threshold
-    low_scores = np.random.normal(-2.5, 0.5, n_low)   # Below threshold
-    # Create multiple samples per glycan
+    # Create multiple samples per glycan, with the glycans that carry LacNAc as the high ones: a value belongs to a glycan, whose motifs are the same in every row it appears in
     df = pd.DataFrame({
         'glycan': glycans * 4,  # Replicate each glycan 4 times
-        'target': np.concatenate([high_scores, low_scores])  # Mix high and low z-scores
+        'target': np.where(np.tile(['Gal(b1-4)GlcNAc' in g for g in glycans], 4),
+                           np.random.normal(2.5, 0.5, n_samples), np.random.normal(-2.5, 0.5, n_samples))
     })
     # Test basic functionality with default parameters
     results = get_pvals_motifs(df, zscores=True)
@@ -7303,6 +7391,34 @@ def test_get_pvals_motifs_wide():
         assert tracemalloc.get_traced_memory()[1] < 3 * 120 * 1000 * len(out) * 8
     finally:
         tracemalloc.stop()
+
+
+def test_get_pvals_motifs_counts():
+    cores = ["GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc",
+             "Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc",
+             "Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc",
+             "Man(a1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc",
+             "Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc",
+             "GalNAc(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc",
+             "Gal(b1-3)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc",
+             "Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc",
+             "Gal(b1-3)GalNAc",
+             "GlcNAc(b1-6)[Gal(b1-3)]GalNAc",
+             "Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)Glc",
+             "Gal(b1-3)GlcNAc(b1-3)Gal(b1-4)Glc"]
+    decor = ["", "Fuc(a1-2)", "Neu5Ac(a2-3)", "Neu5Ac(a2-6)"]
+    glycans = [d + c for c in cores for d in decor] + [c.replace("GlcNAc(b1-4)GlcNAc", "GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc") for c in cores for _ in range(2)]
+    glycans = list(dict.fromkeys(glycans))
+    # values that say nothing about the glycans enrich no motif
+    for seed in range(2):
+        noise = np.random.default_rng(seed).normal(0, 1, len(glycans))
+        out = get_pvals_motifs(pd.DataFrame({'glycan': glycans, 'binding': noise}), 'binding', feature_set = ['known'])
+        assert out['significant'].sum() <= 2, f"{int(out['significant'].sum())} of {len(out)} motifs enriched in noise, top {out['motif'].iloc[0]}"
+    # values that follow core fucosylation enrich the motif that marks it, and the motifs every N-glycan carries stay out of it
+    vals = 3 * np.array(['Fuc(a1-6)' in g for g in glycans], dtype = float) + np.random.default_rng(0).normal(0, 0.3, len(glycans))
+    out = get_pvals_motifs(pd.DataFrame({'glycan': glycans, 'binding': vals}), 'binding', feature_set = ['known'])
+    assert out['motif'].iloc[0] == 'core_fucose' and out['significant'].iloc[0]
+    assert not out[out['motif'].isin(['Chitobiose', 'Trimannosylcore'])]['significant'].any()
 
 
 def test_get_differential_expression():

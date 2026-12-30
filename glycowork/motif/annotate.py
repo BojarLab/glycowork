@@ -17,7 +17,7 @@ from glycowork.glycan_data import loader
 from glycowork.glycan_data.loader import lib, linkages, motif_list, unwrap, Sia, resolve_motif_name, nx
 from glycowork.motif.graph import subgraph_isomorphism, graph_to_string, compare_glycans, graph_to_string_int, expand_termini_list, build_wildcard_cache, _sl, _has_o, categorical_node_match_wildcard, PTM_REGEX, LINKAGE_LABEL, GlycanGraph, _glycan_graph, _as_graph, _glycan_features, _slim, _topologies, _roots, _negation_parts, _with_termini, _ANY_ORDER
 from glycowork.motif.processing import get_possible_monosaccharides, IUPAC_to_SMILES, get_lib, rescue_glycans, is_composition, canonicalize_composition, split_glycoform_id, GLYCOFORM_ID
-from glycowork.motif.regex import get_match, compile_pattern, compile_component
+from glycowork.motif.regex import get_match, compile_pattern, compile_component, _residues
 
 
 LINKAGE_NODE_PATTERN = re.compile(r'^[ab?]?[0-9?/]+-[0-9?/]+$')
@@ -1248,3 +1248,192 @@ def get_glycan_similarity(
     fp = annotate_dataset([graph_to_string(glycan1), graph_to_string(glycan2)], motifs = motifs,
                           feature_set = feature_set)
     return 1 - cosine(fp.iloc[0].values, fp.iloc[1].values)
+
+
+_WILDCARDS = ('Hex', 'HexNAc', 'dHex', 'Sia', 'HexA', 'HexN', 'Pen', 'dHexNAc')
+
+
+@lru_cache(maxsize = 1)
+def _class_of() -> dict:  # residue -> the class it generalizes to
+    "The class a residue generalizes to, e.g. Gal to Hex: the first class that holds it, as get_possible_monosaccharides spells its members"
+    out = {}
+    for cls in _WILDCARDS:
+        for m in get_possible_monosaccharides(cls):
+            out.setdefault(m, cls)
+    return out
+
+
+def _render(pattern: tuple  # (residues, anchored at a non-reducing end, anchored at the reducing end), each residue (label, linkage or None, branches)
+            ) -> str:  # Glyco-regular expression
+    "Write a pattern of the motif search as the glyco-regular expression it is"
+    parts = []
+    for res, link, branches in pattern[0]:
+        parts += [f"([{'!' if neg else ''}{b}{f'({l})' if l else ''}])" for neg, b, l in branches]
+        parts.append(f"{res}{f'({link})' if link else ''}")
+    return ('^' if pattern[1] else '') + '-'.join(parts) + ('$' if pattern[2] else '')
+
+
+class _SearchSpace:
+    "The glycans of a motif search: their graphs, which residues they hold, and the parent-child pairs the search grows patterns from"
+
+    def __init__(self, glycans):
+        self.glycans = glycans
+        self.graphs = [_as_graph(g) for g in glycans]
+        self.labels = [set(_sl(h)) for h in self.graphs]
+        # a glycan written with a wildcard or a PTM of unknown position can match a residue its label set does not hold, so it is never prefiltered away
+        self.fuzzy = np.array([any(l in _WILDCARDS or l == 'Monosaccharide' or 'O' in l for l in ls) for ls in self.labels])
+        self.index, self.pairs, self.kids = defaultdict(lambda: np.zeros(len(glycans), bool)), Counter(), defaultdict(Counter)
+        classes = _class_of()
+        for i, h in enumerate(self.graphs):
+            for l in self.labels[i]:
+                self.index[l][i] = True
+                if (c := classes.get(l)):
+                    self.index[c][i] = True
+            _, up, _, labels, _, _, _ = _residues(h)
+            for k, u in enumerate(up):
+                if u >= 0:
+                    self.pairs[(labels[k][0], labels[k][1], labels[u][0])] += 1
+                    self.kids[labels[u][0]][(labels[k][0], labels[k][1])] += 1
+
+    def hits(self, pattern):  # which glycans the pattern matches
+        candidates = np.ones(len(self.glycans), bool)
+        for residue in {r for r, _, _ in pattern[0]} | {b[1] for _, _, brs in pattern[0] for b in brs if not b[0]}:
+            candidates &= (self.index[residue] | self.fuzzy)
+        out, compiled = np.zeros(len(self.glycans), bool), compile_pattern(_render(pattern))
+        for i in np.flatnonzero(candidates):
+            out[i] = bool(get_match(compiled, self.graphs[i], return_matches = False))
+        return out
+
+
+def _grow(pattern: tuple,  # Pattern to vary
+          data: _SearchSpace,  # Glycans of the search
+          pairs: list,  # The dataset's most common (residue, linkage, parent residue) triples
+          branches: int = 6  # How many of a residue's observed children to try as a branch
+          ) -> list[tuple]:  # Patterns one step away
+    "One step of the motif search: extend the chain at either end, generalize a residue to its class, drop a linkage, demand or forbid a branch, or anchor the pattern"
+    nodes, start, end = pattern
+    classes, out = _class_of(), []
+    if not end:  # the chain grows toward the reducing end, which fixes the linkage its last residue sits on
+        last = nodes[-1]
+        out += [(nodes[:-1] + ((last[0], l, last[2]), (parent, None, ())), start, end) for c, l, parent in pairs
+                if c == last[0] and last[1] in (None, l)]
+    if not start and not nodes[0][2]:
+        out += [(((c, l, ()),) + nodes, start, end) for c, l, parent in pairs if parent == nodes[0][0]]
+    for i, (res, link, brs) in enumerate(nodes):
+        if (c := classes.get(res)) and res != c:
+            out.append((nodes[:i] + ((c, link, brs),) + nodes[i + 1:], start, end))
+        if link:
+            out.append((nodes[:i] + ((res, None, brs),) + nodes[i + 1:], start, end))
+        # the first residue's only child would be the chain itself, so branches hang off the residues behind it
+        if i and len(brs) < 2:
+            for (c, l), _ in data.kids.get(res, Counter()).most_common(branches):
+                if not any(b[1] == c and b[2] == l for b in brs) and (nodes[i - 1][0], nodes[i - 1][1]) != (c, l):
+                    out += [(nodes[:i] + ((res, link, brs + ((neg, c, l),)),) + nodes[i + 1:], start, end) for neg in (True, False)]
+    if not start and not nodes[0][2]:
+        out.append((nodes, True, end))
+    if not end:
+        out.append((nodes, start, True))
+    return out
+
+
+def _learn_motifs(glycans: list[str],  # Glycans in IUPAC-condensed nomenclature
+                  values: np.ndarray,  # One number per glycan: binding, an effect size, a fold change
+                  top: int = 5,  # At most how many determinants to return: a pattern that shares most of its glycans with one already returned is that determinant written more or less fully, not another one
+                  beam: int = 12,  # Patterns carried from one round of the search to the next
+                  rounds: int = 4,  # How often each pattern is grown
+                  penalty: float = 0.01,  # Score a pattern loses per residue, branch, and anchor, which keeps it from fitting noise
+                  min_frac: float = 0.02  # Fraction of the glycans a pattern has to match to be scored, at least five of them
+                  ) -> tuple[list[str], np.ndarray]:  # The patterns as glyco-regexes, best first, and the glycans they were not searched on
+    "Search glyco-regular expression space for the patterns whose presence tracks the values, one per determinant: half the glycans are searched, the other half decides which patterns hold up, each having to track what the ones before it leave unexplained, and is what a caller may then test them on"
+    keep = np.array([i for i, (g, v) in enumerate(zip(glycans, values)) if np.isfinite(v) and not is_composition(g)])
+    y = np.asarray(values, dtype = float)[keep]
+    glycans, all_glycans = [glycans[i] for i in keep], glycans
+    n = len(glycans)
+    if n < 40:
+        raise ValueError(f"Learning motifs needs at least 40 glycans with a value, to search half of them and hold the other half back, got {n}.")
+    order = np.random.default_rng(0).permutation(n)
+    search, rest = np.sort(order[:n // 2]), np.sort(order[n // 2:])
+    held, y_held = [glycans[i] for i in rest], y[rest]
+    glycans, y, n = [glycans[i] for i in search], y[search], len(search)
+    data = _SearchSpace(glycans)
+    order = np.random.default_rng(0).permutation(n)
+    half_a, half_b = np.sort(order[::2]), np.sort(order[1::2])
+
+    def standardized(idx):  # the values of one half, centered and scaled there, and zero everywhere else
+        out = np.zeros(n)
+        out[idx] = (y[idx] - y[idx].mean()) / (y[idx].std() or 1)
+        return out
+
+    y_a, y_b = standardized(half_a), standardized(half_b)
+    floor = max(2, int(min_frac * len(half_a)))  # two of each class is the least a correlation can be read from, which only binds on a small dataset
+    support = max(5, int(min_frac * n))  # a pattern that holds for a handful of glycans is noise, however well it correlates on them
+    common = [k for k, _ in data.pairs.most_common(40)]
+    seeds = [(((c, l, ()), (parent, None, ())), False, False) for c, l, parent in common[:30]]
+    # the single residues, commonest first, since a set of them would seed the search in an order that depends on PYTHONHASHSEED
+    singles = Counter()
+    for (child, _, parent), k in data.pairs.items():
+        singles[child] += k
+        singles[parent] += k
+    seeds += [(((r, None, ()),), False, False) for r, _ in singles.most_common()]
+    seen = {}
+
+    def correlation(hit, values, idx):  # point-biserial correlation of a pattern's presence with the values of one half
+        k, m = int(hit[idx].sum()), len(idx)
+        if k < floor or k > m - floor:
+            return 0.0
+        return float(values[idx][hit[idx]].sum() / m / np.sqrt((k / m) * (1 - k / m)))
+
+    def score(pattern):  # a pattern's score: how well it holds on both halves of the glycans, minus what its specificity costs
+        key = _render(pattern)
+        if key not in seen:
+            hit = data.hits(pattern)
+            r_a, r_b = correlation(hit, y_a, half_a), correlation(hit, y_b, half_b)
+            stable = min(abs(r_a), abs(r_b)) if r_a * r_b > 0 and hit.sum() >= support else 0.0
+            size = len(pattern[0]) + sum(len(b) for _, _, b in pattern[0]) + pattern[1] + pattern[2]
+            seen[key] = (stable - penalty * size, hit)
+        return seen[key][0]
+
+    best = sorted(((score(p), p) for p in seeds), key = lambda x: -x[0])[:beam]
+    everything = list(best)
+    for _ in range(rounds):
+        grown = [(score(q), q) for _, p in best for q in _grow(p, data, common)]
+        everything += grown
+        best, taken = [], set()
+        for s, p in sorted(grown + best, key = lambda x: -x[0]):
+            if (key := seen[_render(p)][1].tobytes()) not in taken:
+                taken.add(key)
+                best.append((s, p))
+            if len(best) >= beam:
+                break
+    out, taken, candidates = [], [], []
+    for s, p in sorted(everything, key = lambda x: -x[0]):
+        hit = seen[_render(p)][1]
+        # a pattern that picks out all but a handful of the same glycans as a better one is the same hypothesis, however differently it is written
+        if any(int((hit ^ other).sum()) < floor for other in taken):
+            continue
+        taken.append(hit)
+        candidates.append(('r' + _render(p), correlation(hit, y_a, half_a) + correlation(hit, y_b, half_b)))
+        if len(candidates) >= 4 * top:
+            break
+    # a pattern earns its place only by still tracking, on the glycans it was not searched on, what the patterns already taken leave unexplained: a determinant written more or less fully is one determinant
+    space = _SearchSpace(held)
+    z = (y_held - y_held.mean()) / (y_held.std() or 1)
+    bar, chosen = 3 / np.sqrt(len(held)), np.ones((len(held), 1))
+    for name, trained in candidates:
+        hit = np.array([bool(get_match(name[1:], g, return_matches = False)) for g in space.graphs], dtype = float)
+        if not 1 < hit.sum() < len(held) - 1:
+            continue
+        # a pattern sharing most of its glycans with one already taken is that determinant written more or less fully, not a second one
+        if any(np.dot(hit, c) > 0.5 * min(hit.sum(), c.sum()) for c in chosen.T[1:]):
+            continue
+        # what the pattern and the values still share once every pattern already taken is regressed out of both
+        x, rest_z = [v - chosen @ np.linalg.lstsq(chosen, v, rcond = None)[0] for v in (hit, z)]
+        if x.std() < 1e-9 or rest_z.std() < 1e-9:
+            continue
+        r = float(np.dot(x, rest_z) / (np.linalg.norm(x) * np.linalg.norm(rest_z)))
+        if abs(r) > bar and r * trained > 0:
+            out.append(name)
+            chosen = np.column_stack([chosen, hit])
+        if len(out) >= top:
+            break
+    return out, keep[rest]

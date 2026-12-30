@@ -32,7 +32,7 @@ from glycowork.glycan_data.data_entry import read_abundances
 from glycowork.motif.annotate import (annotate_dataset, quantify_motifs, create_correlation_network,
                                       group_glycans_core, group_glycans_sia_fuc, group_glycans_N_glycan_type,
                                       load_lectin_lib, get_motif_dag, get_composition_dag, get_motif_atoms, get_composition_atoms, _motif_sequence,
-                                      create_lectin_and_motif_mappings, lectin_motif_scoring, deduplicate_motifs)
+                                      create_lectin_and_motif_mappings, lectin_motif_scoring, deduplicate_motifs, _learn_motifs)
 from glycowork.motif.graph import subgraph_isomorphism, _glycan_graph, _sl
 from glycowork.motif.draw import check_kwargs, finish, subplots, vc
 
@@ -399,6 +399,7 @@ def get_pvals_motifs(
         multiple_samples: bool = False,  # Multiple samples with glycan columns
         motifs: pd.DataFrame | None = None,  # Modified motif_list
         custom_motifs: str | list[str] = [],  # Custom motifs if using 'custom' feature set
+        learn: int = 0,  # At most how many motifs to add to the table beyond the listed ones, 0 for none: one glyco-regex per binding determinant, searched on half the glycans and tested, like every listed motif, on the other half, so asking for three can well give one or none
         grouped_BH: bool = False,  # Two-stage adaptive Benjamini-Hochberg within groups instead of over all features: DAG-grouped families for motifs and glycoforms; at equal false positives this does worse than a flat correction, so it is only on request
         moderate_variance: bool = True,  # Empirical-Bayes variance moderation, with the containment DAG as the prior neighborhood
         top_explained: int | None = 5  # How many contexts to name in 'Explained by', those whose share of the parent moved most; None names all of them
@@ -414,6 +415,15 @@ def get_pvals_motifs(
     value_cols = [c for c in df.columns if c != glycan_col_name]
     if not zscores:
         df[value_cols] = (df[value_cols] - df[value_cols].mean()) / (df[value_cols].std() + 1e-6)
+    if learn:
+        vals = df[value_cols].to_numpy(dtype = float)
+        n_obs = (~np.isnan(vals)).sum(axis = 1)
+        ok = np.flatnonzero(n_obs > 0)
+        # the search gets half the glycans, the test the other half: a motif chosen for fitting these values cannot be tested on the values that chose it
+        learned, rest = _learn_motifs(df[glycan_col_name].to_numpy()[ok].tolist(), (np.nansum(vals, axis = 1) / np.maximum(n_obs, 1))[ok], top = learn)
+        custom_motifs = ([custom_motifs] if isinstance(custom_motifs, str) else list(custom_motifs)) + learned
+        feature_set = ([feature_set] if isinstance(feature_set, str) else list(feature_set)) + ['custom']
+        df = df.iloc[ok[rest]]
     if multiple_samples:
         df.columns = [glycan_col_name if c == glycan_col_name else label_col_name for c in df.columns]
     # Annotate glycan motifs in dataset
@@ -422,26 +432,28 @@ def get_pvals_motifs(
                                 custom_motifs = custom_motifs)
     # Motifs with identical presence across all glycans are one hypothesis, not several, and would otherwise inflate their own family during correction
     df_motif = deduplicate_motifs(df_motif.T).T
-    # Every observed glycan-sample pair is an observation, but its motif counts are always one of the glycan rows, so observations index into the motif matrix, which is only expanded for
-    # a block of motifs or one parent at a time: all of glycan_binding (161,068 pairs, 1,020 motifs) took 7 GB at once
+    # Observations index into the motif matrix, which is only expanded for a block of motifs or one parent at a time: all of glycan_binding (1,572 glycans, 1,020 motifs) at once took 7 GB when every glycan-sample pair was an observation
     motif_names = df_motif.columns.tolist()
     M = df_motif.values.astype(np.float32).T  # motif counts are small integers and exact in float32
-    if multiple_samples:
-        vals = df.set_index(glycan_col_name).values.astype(np.float32)
-        glycan_of, samples = np.nonzero(~np.isnan(vals))
-        labels = vals[glycan_of, samples].astype(float)
-    else:
-        labels, glycan_of = df[label_col_name].values.astype(float), np.arange(M.shape[1])
-    # Divide into motifs with expression above threshold & below, weighting each motif count by the binding strength it was observed at
+    # One observation per glycan: a motif count is a property of the glycan and the same in every sample or row it was measured in, which would otherwise be pseudo-replicates of it
+    vals = df.set_index(glycan_col_name).values.astype(float) if multiple_samples else df[[label_col_name]].values.astype(float)
+    n_obs = (~np.isnan(vals)).sum(axis = 1)
+    per_row = np.where(n_obs > 0, np.nansum(vals, axis = 1) / np.maximum(n_obs, 1), np.nan)
+    first, inv = np.unique(df[glycan_col_name].to_numpy(), return_index = True, return_inverse = True)[1:]
+    meas = np.isfinite(per_row)
+    counts = np.bincount(inv[meas], minlength = len(first))
+    glycan_of = first[counts > 0]
+    labels = np.bincount(inv[meas], weights = per_row[meas], minlength = len(first))[counts > 0] / counts[counts > 0]
+    # Divide the glycans into those above the threshold and those below, and compare the motif counts themselves: weighting a count by the value that defines the groups makes every common motif look enriched
     pos, neg = labels > thresh, labels <= thresh
     na, nb = int(neg.sum()), int(pos.sum())
     if not na + nb:
         raise ValueError("The input holds no measured value, so there is nothing to compare; every sample or label is missing.")
     size = max(1, 2 ** 22 // (na + nb))
 
-    def blocks(idx):  # the motifs of idx in blocks of about 32 MB: (their indices, weighted counts above the threshold, and below)
+    def blocks(idx):  # the motifs of idx in blocks of about 32 MB: (their indices, their counts in the glycans above the threshold, and in those below)
         for b in (idx[i:i + size] for i in range(0, len(idx), size)):
-            yield b, np.take(M[b], glycan_of[pos], axis = 1) * labels[pos], np.take(M[b], glycan_of[neg], axis = 1) * labels[neg]
+            yield b, np.take(M[b], glycan_of[pos], axis = 1).astype(float), np.take(M[b], glycan_of[neg], axis = 1).astype(float)
 
     # Sample-size aware alpha via Bayesian-Adaptive Alpha Adjustment
     alpha = get_alphaN(na + nb)
@@ -451,7 +463,8 @@ def get_pvals_motifs(
     ss, est = np.zeros(len(motif_names)), np.zeros(len(motif_names))
     for b, B, A in blocks(np.arange(len(motif_names))):
         va, vb = A.var(axis = 1, ddof = 1), B.var(axis = 1, ddof = 1)
-        live[b] = ok = (va > 1e-12) | (vb > 1e-12)
+        # a motif every glycan of one group carries and no glycan of the other has no variance within either group, and the moderated test is what gives it its prior one
+        live[b] = ok = (va > 1e-12) | (vb > 1e-12) | (np.abs(B.mean(axis = 1) - A.mean(axis = 1)) > 1e-12)
         if ok.any():
             b, B, A = b[ok], B[ok], A[ok]
             ss[b], est[b] = (na - 1) * va[ok] + (nb - 1) * vb[ok], B.mean(axis = 1) - A.mean(axis = 1)
@@ -482,7 +495,6 @@ def get_pvals_motifs(
     rows = {}
     if dag is not None:
         # A parent's count in a glycan is its children's counts plus whatever sits in a context no child covers, so the decomposition the differential functions report is available here too
-        # The parts of a parent are the same in every sample of a glycan, so they are split per measured glycan (seen), and at[...] expands them to the pairs
         seen, at = np.unique(glycan_of, return_inverse = True)
         F, at_pos, at_neg, atoms = M[:, seen], at[pos], at[neg], get_motif_atoms(dag, df_motif)
         idx = {m: i for i, m in enumerate(motif_names)}

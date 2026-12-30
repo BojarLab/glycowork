@@ -24,6 +24,7 @@ class _Step:
     "One step of a glyco-regular expression: a residue (names) or a group of alternative sequences of steps (alts), which either continues the chain, hangs off the residue that comes next (branch), or must not hang there (absent)"
     names: tuple = ()  # (residue, linkage or None) pairs, one of which the residue has to be, or none of which if negated
     negated: bool = False
+    bans: bool = False  # written with a leading !, which keeps the residue out of the glycan, where [^...] instead takes a residue that is none of the names
     alts: tuple = ()
     low: int = 1
     high: int | None = 1
@@ -89,7 +90,7 @@ def _parse(s: str, # Glyco-regular expression, as normalized by preprocess_patte
                 names, i = _linked(*read[0].groups()), i - read[1]
             else:
                 names, i = ((bare, None),), i - len(name) + len(bare)
-            step = _Step(names = names, negated = negated)
+            step = _Step(names = names, negated = negated, bans = negated)
         else:
             branch, negated, alts = s[i] == '(', s.startswith('[^', i), []
             i += negated
@@ -100,7 +101,7 @@ def _parse(s: str, # Glyco-regular expression, as normalized by preprocess_patte
                 _fail(s, start, "Unbalanced brackets")
             i, step = i + 1, _Step(alts = tuple(alts), kind = 'branch' if branch else 'chain')
             if not branch and all(len(a) == 1 and a[0].names and not (a[0].negated and len(alts) + negated > 1) and not a[0].before + a[0].after for a in alts):
-                step = _Step(names = tuple(chain.from_iterable(a[0].names for a in alts)), negated = negated or alts[0][0].negated)
+                step = _Step(names = tuple(chain.from_iterable(a[0].names for a in alts)), negated = negated or alts[0][0].negated, bans = alts[0][0].bans)
             elif negated:
                 _fail(s, start, "[^...] excludes single residues, use a lookaround such as (?<!Neu5Ac-Gal-) for longer ones,")
             if not branch and (link := GROUP_SHORTHAND.match(s, i)):  # [Gal|Man]b4 links every alternative
@@ -122,7 +123,7 @@ def _parse(s: str, # Glyco-regular expression, as normalized by preprocess_patte
                 step = replace(step if step.kind == 'branch' else _Step(alts = ((step,),)), low = low, high = high, lazy = bool(count[5]))
         elif s.startswith('{', i):
             _fail(s, i, "Not a valid occurrence range")
-        if step.kind == 'branch' and len(step.alts) == len(step.alts[0]) == 1 and (ban := step.alts[0][0]).negated and all(l for _, l in ban.names):  # ([!Fuca3])
+        if step.kind == 'branch' and len(step.alts) == len(step.alts[0]) == 1 and (ban := step.alts[0][0]).bans:  # ([!Fuca3]) bans the branch, as a leading !Fuca3- does, while ([^Fuca3]) demands a branch that is not it
             step = _Step(alts = ((replace(ban, negated = False),),), kind = 'absent')
         steps.append(replace(step, before = before + step.before, after = after + step.after))
         spans.append([begin, i, form])

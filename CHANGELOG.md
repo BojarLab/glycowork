@@ -56,11 +56,11 @@
 
 ##### Changed 🔄
 - `annotate_dataset(feature_set = ['graph'])` computes the graph features once per glycan topology and is over twice as fast on 2,000 glycans, with identical results (727fe92)
-- `annotate_dataset` counts motifs in all glycans at once and is 2-5 times as fast ()
+- `annotate_dataset` counts motifs in all glycans at once and is 2-5 times as fast (3b2a91f)
 
 ##### Fixed 🐛
 - `annotate_dataset` counts furanoses and ketoses (`Araf`, `Fru`) in the class columns (`Pen`, `Hex`) of datasets mixing structures and compositions (c4e0d93)
-- `annotate_glycan_topology_uncertainty` holds chain motifs to their terminal/internal positions in glycan graphs, as in strings ()
+- `annotate_glycan_topology_uncertainty` holds chain motifs to their terminal/internal positions in glycan graphs, as in strings (3b2a91f)
 
 #### analysis
 ##### Added ✨
@@ -72,6 +72,7 @@
 - Formulas take a random intercept for repeated samples (`formula = '~ group * day + (1 | subject)'`) (5b12a07)
 - `get_SparCC` takes `formula` and `metadata` (`formula = '~ group'` correlates within groups) (e64f779)
 - Formulas of `get_time_series` read `subject` and `sample` from sample names (`T1_h5_r1`) (e64f779)
+- `get_pvals_motifs(learn = 3)` also tests motifs it learns from the data (e.g., `rSia(a2-6)-([!GlcNAc(b1-3)])-Gal`) ()
 
 ##### Changed 🔄
 - `get_differential_expression` and `get_glycanova` are faster on glycoproteomics data (5be93a1)
@@ -99,44 +100,47 @@
 - `get_glycanova` refuses repeated sample names instead of mixing up their values (bb74240)
 - `get_cosinor` fits every sample instead of the timepoint means and accounts for batch effects of whole timepoints (53cfe2f)
 - `get_jtk` and `get_biodiversity(circadian = True)` correct their p-values for the phases and periods tried (53cfe2f)
+- `get_pvals_motifs` compares motif counts per glycan instead of counts weighted by the value of each glycan-sample pair, which called common motifs enriched ()
 
 #### graph
 ##### Added ✨
-- `subgraph_isomorphism(return_matches = True)` returns the matches of glyco-regexes (`rHex-HexNAc`) ()
+- `subgraph_isomorphism(return_matches = True)` returns the matches of glyco-regexes (`rHex-HexNAc`) (3b2a91f)
 
 ##### Fixed 🐛
 - `glycan_to_nxGraph(libr = ...)` indexes a glycoletter outside `libr` as unknown instead of raising (`Kdo(?2-5)`) (5283502)
 
 #### draw
 ##### Fixed 🐛
-- `GlycoDraw(highlight_motif = 'r...')` highlights every match of a glyco-regex, and only where its lookarounds hold ()
+- `GlycoDraw(highlight_motif = 'r...')` highlights every match of a glyco-regex, and only where its lookarounds hold (3b2a91f)
 
 #### regex
 ##### Added ✨
-- Glyco-regexes nest groups and branches (`[Galb4-([Fuca3])-GlcNAcb3]{2,}`) ()
-- Glyco-regexes take motif names (`<Internal_LewisX>-Gal`) ()
-- Glyco-regexes can be written in IUPAC-condensed (`Gal(b1-4)[Fuc(a1-3)]GlcNAc`) ()
-- Glyco-regexes take a linkage behind alternatives (`[Gal|Man]b4-GlcNAc`) ()
-- `get_match(return_matches = 'nodes')` returns the nodes of each match ()
-- `explain_match` counts the matches up to each chunk (`matches_so_far`) and explains a pattern without a glycan ()
+- Glyco-regexes nest groups and branches (`[Galb4-([Fuca3])-GlcNAcb3]{2,}`) (3b2a91f)
+- Glyco-regexes take motif names (`<Internal_LewisX>-Gal`) (3b2a91f)
+- Glyco-regexes can be written in IUPAC-condensed (`Gal(b1-4)[Fuc(a1-3)]GlcNAc`) (3b2a91f)
+- Glyco-regexes take a linkage behind alternatives (`[Gal|Man]b4-GlcNAc`) (3b2a91f)
+- `get_match(return_matches = 'nodes')` returns the nodes of each match (3b2a91f)
+- `explain_match` counts the matches up to each chunk (`matches_so_far`) and explains a pattern without a glycan (3b2a91f)
 
 ##### Changed 🔄
-- `get_match` is faster ()
-- `*`, `+`, and `{n,}` have no upper limit and can follow a bare residue (`Neu5Ac+`) ()
-- Lazy quantifiers take as few residues as the rest of the pattern allows (`Neu5Ac-[.]*?-Man`) ()
-- `[^Gal]` at the start of a pattern matches a residue, as it does elsewhere; `!Gal` still asserts absence there ()
+- `get_match` is faster (3b2a91f)
+- `*`, `+`, and `{n,}` have no upper limit and can follow a bare residue (`Neu5Ac+`) (3b2a91f)
+- Lazy quantifiers take as few residues as the rest of the pattern allows (`Neu5Ac-[.]*?-Man`) (3b2a91f)
+- `[^Gal]` at the start of a pattern matches a residue, as it does elsewhere; `!Gal` still asserts absence there (3b2a91f)
 
 ##### Fixed 🐛
-- `[^Gal|Man]` excludes every listed residue ()
-- Alternatives can be classes without a quantifier (`[Hex|Fuc]-HexNAc`) ()
-- Branches at the start or end of a pattern count (`([GlcNAc]){2}-Man`) ()
-- Lookarounds inside a pattern apply to the residue they are written at (`Gal-(?<!Fuc-)GlcNAc`) ()
-- A match with an optional branch is no longer reported as two fragments ()
-- The linkage shorthand covers all ketoses (`Kdoa4-Kdo`) ()
-- `motif_to_regex` converts motifs with nested branches ()
+- `[^Gal|Man]` excludes every listed residue (3b2a91f)
+- Alternatives can be classes without a quantifier (`[Hex|Fuc]-HexNAc`) (3b2a91f)
+- Branches at the start or end of a pattern count (`([GlcNAc]){2}-Man`) (3b2a91f)
+- Lookarounds inside a pattern apply to the residue they are written at (`Gal-(?<!Fuc-)GlcNAc`) (3b2a91f)
+- A match with an optional branch is no longer reported as two fragments (3b2a91f)
+- `([!Fuc])` asserts absence of that branch even without a linkage ()
+- `([^Fuca3])` takes a branch that is not it, instead of asserting absence ()
+- The linkage shorthand covers all ketoses (`Kdoa4-Kdo`) (3b2a91f)
+- `motif_to_regex` converts motifs with nested branches (3b2a91f)
 
 ##### Deprecated ⚠️
-- Removed `specify_linkages`, `replace_patterns`, `convert_pattern_component`, `filter_matches_by_location`, `parse_pattern`, and `reformat_glycan_string` ()
+- Removed `specify_linkages`, `replace_patterns`, `convert_pattern_component`, `filter_matches_by_location`, `parse_pattern`, and `reformat_glycan_string` (3b2a91f)
 
 ### glycan_data
 #### loader
@@ -149,7 +153,7 @@
 
 ##### Fixed 🐛
 - `glycan_binding` names D-fucose `D-Fuc` instead of `6dGal` in two glycans (1ada38b)
-- `GlycoDataFrame.glyco_filter` takes glyco-regexes without a parenthesis (`rHex-HexNAc`) ()
+- `GlycoDataFrame.glyco_filter` takes glyco-regexes without a parenthesis (`rHex-HexNAc`) (3b2a91f)
 
 #### stats
 ##### Added ✨
@@ -175,9 +179,14 @@
 - `get_differential_biosynthesis` takes `formula`, `contrast`, and `metadata` (`formula = '~ group + C(day)'`) (ca0bfa6)
 - `get_biosynthetic_coherence` takes `formula`, `contrast`, and `metadata` (`formula = '~ group + batch'`) (bb74240)
 - `get_differential_biosynthesis` takes tables with the glycans in the index (bb74240)
+- `apply_constraints` and `monolink_to_glycoenzyme` take glyco-regex contexts (`rGlcNAc(b1-2)-Man(a1-3)-([!GlcNAc(b1-4)])-Man(b1-4)`) ()
 
 ##### Changed 🔄
 - `paired = True` fits a random intercept per pair in `get_differential_biosynthesis` and `get_biosynthetic_coherence` (5b12a07)
+
+#### degradation
+##### Added ✨
+- New module: `digest_glycan` digests a glycan with exoglycosidases in silico, from a shipped table of 19 enzymes (`get_exoglycosidases`) ()
 
 ### ml
 #### models
