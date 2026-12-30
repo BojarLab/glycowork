@@ -1879,6 +1879,14 @@ def test_glycan_to_mass():
     assert abs(glycan_to_mass("GlcN6S", sample_prep = 'permethylated') - calculate_adduct_mass('C12H25NO8S')) < 1e-5
     assert get_formula("Gal(b1-4)GlcN", sample_prep = 'peracetylated') == 'C28H39NO18' and get_formula("Gal(b1-4)GlcN") == 'C12H23NO10'
     assert round((glycan_to_mass("GlcN", sample_prep = 'deuteropermethylated') - glycan_to_mass("GlcN", sample_prep = 'permethylated')) / calculate_adduct_mass('D3-H3')) == 7
+    # deuteroperacetylated, every acetyl added is a CD3CO; peracetylation acetylates the nitrogen of an N-sulfated hexosamine, while an O-sulfate keeps its hydroxyl
+    for glycan, acetyls in (('Gal(b1-4)GlcNAc', 7), ('GlcNS(a1-4)GlcA', 7), ('GlcN6S(a1-4)GlcA', 6), ('GlcNS6S(a1-4)IdoA2S(a1-4)GlcNS', 8)):
+        assert round((glycan_to_mass(glycan, sample_prep = 'peracetylated') - glycan_to_mass(glycan)) / calculate_adduct_mass('C2H2O')) == acetyls
+        assert abs(glycan_to_mass(glycan, sample_prep = 'deuteroperacetylated') - glycan_to_mass(glycan, sample_prep = 'peracetylated') - acetyls * calculate_adduct_mass('D3-H3')) < 1e-6
+        assert abs(calculate_adduct_mass(get_formula(glycan, sample_prep = 'deuteroperacetylated')) - glycan_to_mass(glycan, sample_prep = 'deuteroperacetylated')) < 1e-5
+    assert get_formula('GlcNS(a1-4)GlcA', sample_prep = 'deuteroperacetylated') == get_formula('HexN1HexA1S1', sample_prep = 'deuteroperacetylated') == 'C26H14D21NO21S'
+    assert abs(composition_to_mass('HexN2HexA2S2', sample_prep = 'deuteroperacetylated') - 1392.4787) < 1e-3 and abs(composition_to_mass('H5N4', sample_prep = 'deuteroperacetylated', modification = 'reduced') - 2813.3721) < 1e-3
+    assert get_formula({}, sample_prep = 'deuteropermethylated') == 'C2D6O' and get_formula({}, sample_prep = 'deuteroperacetylated') == 'C4D6O3'
     # a composition, as a dict or in any string format canonicalize_composition reads, is weighed by composition_to_mass
     assert glycan_to_mass({'Hex': 5, 'HexNAc': 4}) == glycan_to_mass('H5N4') == glycan_to_mass('HexNAc(4)Hex(5)') == composition_to_mass('H5N4')
     assert glycan_to_mass('H5N4F1', sample_prep = 'permethylated', modification = 'reduced') == composition_to_mass('H5N4F1', sample_prep = 'permethylated', modification = 'reduced')
@@ -3222,6 +3230,7 @@ def test_get_class():
     assert get_class("Gal(b1-4)Glc") == "lipid/free"
     assert get_class("Fuc(a1-3)[Gal(b1-4)]Glc") == "lipid/free"  # 3-FL as canonicalize_iupac writes it
     assert get_class("UnknownGlycan") == ""
+    assert get_class("IdoA2S(a1-4)2,5-Anhydro-Man") == "" and get_class("Gal(b1-4)3,6-Anhydro-L-Gal") == "" and get_class("Rha(a1-3)2,5-Anhydro-Man-ol") == "free"  # an anhydro sugar at the reducing end
     assert get_class("[Glc(b1-3)]Glc(b1-6)Glc") == "repeat"
     assert get_class("Gal(b1-3)GalNAc1Ser") == "O"  # amino-acid aglycones, as canonicalize_iupac keeps them
     assert get_class("Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc1Asn") == "N"

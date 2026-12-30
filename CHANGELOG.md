@@ -38,6 +38,7 @@
 - `canonicalize_iupac` no longer reads single residues such as `GlcN3Lac` (raised an `IndexError`) and `GlcOS6S` (became a sialylated N-glycan) as Oxford names (8c0a477)
 - `get_class` and `enforce_class` call a chitobiose core N when its distal GlcNAc carries a branch (`Man(b1-4)[Fuc(a1-3)]GlcNAc(b1-4)[Gal(b1-4)Fuc(a1-6)]GlcNAc`) (51c7758)
 - `canonicalize_iupac` keeps a methylphosphate on its position (`Man6PMe`, was `ManMe6P`) (51c7758)
+- `get_class` no longer calls a glycan that ends in an anhydro sugar (`IdoA2S(a1-4)2,5-Anhydro-Man`) an O-glycan ()
 
 ##### Deprecated ⚠️
 
@@ -45,10 +46,13 @@
 ##### Added ✨
 - `get_ion_mzs` and `mz_to_composition` take the adducts `Ca2+` and `Mg2+` (`[M+Ca]2+`) (51c7758)
 - `PEPTIDE_MODIFICATIONS` knows `Carboxymethyl` (050a9d8)
+- `composition_to_mass`, `glycan_to_mass`, and `get_formula` take `sample_prep = 'deuteroperacetylated'` (CD3CO acetyls) ()
 
 ##### Fixed 🐛
 - `map_to_basic`, and with it `glycan_to_composition` and `structure_to_basic`, maps furanoses (`Araf`, `Fruf6P`), ketoses (`Fru`) and apiose to their mass class, so their glycans no longer get an empty composition (9af7ba4)
 - `map_to_basic`, `glycan_to_composition` and `composition_to_mass` know the 6-deoxy-HexNAc class `dHexNAc` (`QuiNAc`, `FucNAc`, `RhaNAc`, `6dTalNAc`, `6dAltNAc`, `FucfNAc`), so their glycans no longer get an empty composition; `get_possible_monosaccharides` and `de_wildcard_glycoletter` take it as a wildcard (dcc94e8)
+- Peracetylated masses and formulas acetylate the nitrogen of an N-sulfated hexosamine (`GlcNS`) ()
+- `get_formula({}, sample_prep = 'deuteropermethylated')` gives the reducing end's formula (raised an `AttributeError`) ()
 
 #### annotate
 ##### Added ✨
@@ -72,7 +76,7 @@
 - Formulas take a random intercept for repeated samples (`formula = '~ group * day + (1 | subject)'`) (5b12a07)
 - `get_SparCC` takes `formula` and `metadata` (`formula = '~ group'` correlates within groups) (e64f779)
 - Formulas of `get_time_series` read `subject` and `sample` from sample names (`T1_h5_r1`) (e64f779)
-- `get_pvals_motifs(learn = 3)` also tests motifs it learns from the data (e.g., `rSia(a2-6)-([!GlcNAc(b1-3)])-Gal`) ()
+- `get_pvals_motifs(learn = 3)` also tests motifs it learns from the data (e.g., `rSia(a2-6)-([!GlcNAc(b1-3)])-Gal`) (f49c521)
 
 ##### Changed 🔄
 - `get_differential_expression` and `get_glycanova` are faster on glycoproteomics data (5be93a1)
@@ -100,7 +104,7 @@
 - `get_glycanova` refuses repeated sample names instead of mixing up their values (bb74240)
 - `get_cosinor` fits every sample instead of the timepoint means and accounts for batch effects of whole timepoints (53cfe2f)
 - `get_jtk` and `get_biodiversity(circadian = True)` correct their p-values for the phases and periods tried (53cfe2f)
-- `get_pvals_motifs` compares motif counts per glycan instead of counts weighted by the value of each glycan-sample pair, which called common motifs enriched ()
+- `get_pvals_motifs` compares motif counts per glycan instead of counts weighted by the value of each glycan-sample pair, which called common motifs enriched (f49c521)
 
 #### graph
 ##### Added ✨
@@ -134,8 +138,8 @@
 - Branches at the start or end of a pattern count (`([GlcNAc]){2}-Man`) (3b2a91f)
 - Lookarounds inside a pattern apply to the residue they are written at (`Gal-(?<!Fuc-)GlcNAc`) (3b2a91f)
 - A match with an optional branch is no longer reported as two fragments (3b2a91f)
-- `([!Fuc])` asserts absence of that branch even without a linkage ()
-- `([^Fuca3])` takes a branch that is not it, instead of asserting absence ()
+- `([!Fuc])` asserts absence of that branch even without a linkage (f49c521)
+- `([^Fuca3])` takes a branch that is not it, instead of asserting absence (f49c521)
 - The linkage shorthand covers all ketoses (`Kdoa4-Kdo`) (3b2a91f)
 - `motif_to_regex` converts motifs with nested branches (3b2a91f)
 
@@ -179,14 +183,14 @@
 - `get_differential_biosynthesis` takes `formula`, `contrast`, and `metadata` (`formula = '~ group + C(day)'`) (ca0bfa6)
 - `get_biosynthetic_coherence` takes `formula`, `contrast`, and `metadata` (`formula = '~ group + batch'`) (bb74240)
 - `get_differential_biosynthesis` takes tables with the glycans in the index (bb74240)
-- `apply_constraints` and `monolink_to_glycoenzyme` take glyco-regex contexts (`rGlcNAc(b1-2)-Man(a1-3)-([!GlcNAc(b1-4)])-Man(b1-4)`) ()
+- `apply_constraints` and `monolink_to_glycoenzyme` take glyco-regex contexts (`rGlcNAc(b1-2)-Man(a1-3)-([!GlcNAc(b1-4)])-Man(b1-4)`) (f49c521)
 
 ##### Changed 🔄
 - `paired = True` fits a random intercept per pair in `get_differential_biosynthesis` and `get_biosynthetic_coherence` (5b12a07)
 
 #### degradation
 ##### Added ✨
-- New module: `digest_glycan` digests a glycan with exoglycosidases in silico, from a shipped table of 19 enzymes (`get_exoglycosidases`) ()
+- New module: `digest_glycan` digests a glycan with exoglycosidases in silico, from a shipped table of 19 enzymes (`get_exoglycosidases`) (f49c521)
 
 ### ml
 #### models

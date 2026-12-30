@@ -435,7 +435,8 @@ def get_class(glycan: str # Glycan in IUPAC-condensed nomenclature
     # (an N-glycan cut by an endoglycosidase, or freed in the cytosol, keeps one GlcNAc of its chitobiose core: Man(b1-4)GlcNAc, which no O-glycan ends in)
     if glycan.endswith(('GlcNAc(b1-4)GlcNAc', '[Fuc(a1-6)]GlcNAc', '[Fuc(a1-3)]GlcNAc', 'Man(b1-4)GlcNAc')) or _N_CORE_BRANCHED.search(glycan):
         return 'N'
-    if re.search(r'(GalNAc|GalNAcOS|GalNAc[46]S|Man|Fuc|Gal|GlcNAc|GlcNAcOS|GlcNAc6S)$', glycan):
+    # (an anhydro sugar is no O-glycan's first residue: 2,5-anhydromannose is what nitrous acid leaves of a glucosamine, 3,6-anhydrogalactose a residue of agarose and carrageenan)
+    if re.search(r'(?<!Anhydro-)(?<!Anhydro-[DL]-)(GalNAc|GalNAcOS|GalNAc[46]S|Man|Fuc|Gal|GlcNAc|GlcNAcOS|GlcNAc6S)$', glycan):
         return 'O'
     if re.search(r'(?:Gal(?:[36O]S)?\(b1-4\)(?:\[Fuc\(a1-3\)\])?|Fuc\(a1-3\)\[Gal(?:[36O]S)?\(b1-4\)\])Glc(?:[36O]S)?$', glycan):
         return 'lipid/free'
