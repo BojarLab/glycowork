@@ -4931,6 +4931,16 @@ def test_anchored_comparison():
     assert not compare_glycans(ANCHORED, single)  # Different hypothesis sets are different glycans
     assert compare_glycans(single, "Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc")
     assert compare_glycans(ANCHORED, ANCHORED)
+    many = "{Fuc^(a1-2)Gal(b1-4)GlcNAc|Fuc^(a1-3)[Gal(b1-4)]GlcNAc|GlcNAc(b1-4)[Fuc^(a1-6)]GlcNAc}" * 3 + "{Neu5Ac^(a2-3)Gal(b1-4)GlcNAc|Neu5Ac^(a2-6)Gal(b1-4)GlcNAc}" * 3 + "Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
+    assert compare_glycans(many, many)
+
+
+def test_open_modification_on_alditol():
+    assert compare_glycans("Gal(b1-4)Glc3/6P-ol", "Gal(b1-4)Glc6P-ol")
+    assert not compare_glycans("Gal(b1-4)Glc3/6P-ol", "Gal(b1-4)Glc4P-ol")
+    assert not subgraph_isomorphism("Gal(b1-4)Glc3/6P-ol", "Gal(b1-4)Glc-ol")
+    assert get_possible_monosaccharides("2,5-Anhydro-Man3/6S") == {"2,5-Anhydro-Man3S", "2,5-Anhydro-Man6S"}
+    assert de_wildcard_glycoletter("Glc3/6P-ol") in {"Glc3P-ol", "Glc6P-ol"}
 
 
 def test_glycoct_anchors():

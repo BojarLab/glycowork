@@ -94,7 +94,7 @@
 - `plot_embeddings` embeds the glycans with the pretrained SweetNet instead of reading a stored table (5283502)
 
 ##### Fixed 🐛
-- `get_pvals_motifs(zscores = False)` z-scores only the label column, so a text column no longer raises a `TypeError` ()
+- `get_pvals_motifs(zscores = False)` z-scores only the label column, so a text column no longer raises a `TypeError` (c6b336c)
 - `get_differential_expression(paired = True)` sets the equivalence margin from the SD of the paired differences (f806ac8)
 - `get_time_series` reads timepoints with the unit after the number (`DMSO_8h_1`) (ca0bfa6)
 - Which glycan comes first no longer decides between ALR and CLR; most glycans have to be N-glycans for ALR (ca0bfa6)
@@ -113,6 +113,8 @@
 
 ##### Fixed 🐛
 - `glycan_to_nxGraph(libr = ...)` indexes a glycoletter outside `libr` as unknown instead of raising (`Kdo(?2-5)`) (5283502)
+- Comparisons and motif searches read a modification with open positions on an alditol (`Glc3/6P-ol`) ()
+- `compare_glycans` finishes on identical glycans with many anchored floating parts ()
 
 #### draw
 ##### Fixed 🐛
@@ -158,7 +160,7 @@
 
 ##### Fixed 🐛
 - `glycan_binding` names D-fucose `D-Fuc` instead of `6dGal` in two glycans (1ada38b)
-- `glycan_binding` merges three columns that split one glycan's measurements under a garbled name (`Gal(b1-3)[Fuc(a1-4)]GlcNAc.1`) ()
+- `glycan_binding` merges three columns that split one glycan's measurements under a garbled name (`Gal(b1-3)[Fuc(a1-4)]GlcNAc.1`) (c6b336c)
 - `GlycoDataFrame.glyco_filter` takes glyco-regexes without a parenthesis (`rHex-HexNAc`) (3b2a91f)
 
 #### stats

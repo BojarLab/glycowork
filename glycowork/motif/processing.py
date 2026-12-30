@@ -343,7 +343,7 @@ def get_possible_monosaccharides(wildcard: str # Monosaccharide type; options: H
                                  ) -> frozenset[str]: # Matching monosaccharides
     "Retrieves all matching common monosaccharides of a type"
     if '/' in wildcard:
-        if m := re.fullmatch(r'(\D*)(\d+(?:/\d+)+)(\D*)', wildcard):
+        if m := re.fullmatch(r'(.*?)(\d+(?:/\d+)+)(\D*)', wildcard):
             return frozenset(f"{m.group(1)}{p}{m.group(3)}" for p in m.group(2).split('/'))
         return frozenset(wildcard.split('/'))
     if wildcard not in _WILDCARD_MONO and (m := CLASS_FORM.fullmatch(wildcard)):
@@ -354,7 +354,7 @@ def get_possible_monosaccharides(wildcard: str # Monosaccharide type; options: H
 def de_wildcard_glycoletter(glycoletter: str # Monosaccharide or linkage with wildcards
                             ) -> str: # Specific glycoletter instance
     "Retrieves a random specified instance of a general type (e.g., 'Gal' for 'Hex')"
-    if ('?' in glycoletter or '/' in glycoletter) and '-' in glycoletter:
+    if ('?' in glycoletter or '/' in glycoletter) and re.search(r'-[\d?]', glycoletter):
         return choice(
             sorted(k for k in get_possible_linkages(glycoletter) if '?' not in k and '/' not in k) or [glycoletter])
     elif (glycoletter in _WILDCARD_MONO or '/' in glycoletter) and (monos := get_possible_monosaccharides(glycoletter) - {glycoletter}):

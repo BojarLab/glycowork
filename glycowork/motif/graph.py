@@ -254,7 +254,8 @@ def build_wildcard_cache(proc: set[str] # Node labels (monosaccharides and linka
                          ) -> dict[str, frozenset[str]]: # Wildcard label : the labels it can stand for, for every wildcard in proc
     """Precompute all possible wildcard expansions, cached per label set"""
     if (hit := _WILDCARD_CACHE.get(key := frozenset(proc))) is None:
-        hit = _WILDCARD_CACHE[key] = {k: get_possible_linkages(k) for k in proc if '?' in k or ('/' in k and '-' in k)} | {k: get_possible_monosaccharides(k) for k in proc if MONO_PATTERN.match(k) or k.startswith('!') or ('/' in k and '-' not in k)}
+        links = {k for k in proc if '?' in k or ('/' in k and re.search(r'-\d', k))}  # the '-' of an alditol (Glc3/6P-ol) is no linkage
+        hit = _WILDCARD_CACHE[key] = {k: get_possible_linkages(k) for k in links} | {k: get_possible_monosaccharides(k) for k in proc if MONO_PATTERN.match(k) or k.startswith('!') or ('/' in k and k not in links)}
     return hit
 
 
@@ -545,9 +546,11 @@ def compare_glycans(glycan_a: str | GlycanGraph | nx.DiGraph, # First glycan to 
         return g.anchored
 
     if anchored(glycan_a) or anchored(glycan_b):
-        topos = [_topologies(_as_graph(g)) if anchored(g) else [_as_graph(g)] for g in (glycan_a, glycan_b)]
-        same = len(topos[0]) == len(topos[1]) and all(
-            any(compare_glycans(ta, tb) for tb in topos[1]) for ta in topos[0])
+        graphs = [_as_graph(g) for g in (glycan_a, glycan_b)]
+        if not (same := graph_to_string(graphs[0]) == graph_to_string(graphs[1])):  # the placements of both glycans multiply with every floating part
+            topos = [_topologies(g) if anchored(g) else [g] for g in graphs]
+            same = len(topos[0]) == len(topos[1]) and all(
+                any(compare_glycans(ta, tb) for tb in topos[1]) for ta in topos[0])
         return (same, None) if return_matches else same
     ptm = None
     if isinstance(glycan_a, str) and isinstance(glycan_b, str):
