@@ -39,6 +39,7 @@
 - `get_class` and `enforce_class` call a chitobiose core N when its distal GlcNAc carries a branch (`Man(b1-4)[Fuc(a1-3)]GlcNAc(b1-4)[Gal(b1-4)Fuc(a1-6)]GlcNAc`) (51c7758)
 - `canonicalize_iupac` keeps a methylphosphate on its position (`Man6PMe`, was `ManMe6P`) (51c7758)
 - `get_class` no longer calls a glycan that ends in an anhydro sugar (`IdoA2S(a1-4)2,5-Anhydro-Man`) an O-glycan (0d1298d)
+- `canonicalize_iupac` reads position lists of methyl groups (`Rha2,3,4Me3` is `Rha2Me3Me4Me`) ()
 
 ##### Deprecated ⚠️
 
@@ -47,12 +48,15 @@
 - `get_ion_mzs` and `mz_to_composition` take the adducts `Ca2+` and `Mg2+` (`[M+Ca]2+`) (51c7758)
 - `PEPTIDE_MODIFICATIONS` knows `Carboxymethyl` (050a9d8)
 - `composition_to_mass`, `glycan_to_mass`, and `get_formula` take `sample_prep = 'deuteroperacetylated'` (CD3CO acetyls) (0d1298d)
+- `composition_to_mass`, `glycan_to_mass`, and `get_formula` take `sialic_derivatization = '3-NPH'` (3-nitrophenylhydrazides of sialic acids) ()
 
 ##### Fixed 🐛
 - `map_to_basic`, and with it `glycan_to_composition` and `structure_to_basic`, maps furanoses (`Araf`, `Fruf6P`), ketoses (`Fru`) and apiose to their mass class, so their glycans no longer get an empty composition (9af7ba4)
 - `map_to_basic`, `glycan_to_composition` and `composition_to_mass` know the 6-deoxy-HexNAc class `dHexNAc` (`QuiNAc`, `FucNAc`, `RhaNAc`, `6dTalNAc`, `6dAltNAc`, `FucfNAc`), so their glycans no longer get an empty composition; `get_possible_monosaccharides` and `de_wildcard_glycoletter` take it as a wildcard (dcc94e8)
 - Peracetylated masses and formulas acetylate the nitrogen of an N-sulfated hexosamine (`GlcNS`) (0d1298d)
 - `get_formula({}, sample_prep = 'deuteropermethylated')` gives the reducing end's formula (raised an `AttributeError`) (0d1298d)
+- `glycan_to_composition` and `glycan_to_mass` count every substituent of a position list (`Gal3,4S2` has two sulfates) ()
+- `glycan_to_composition` counts sialic acids outside `lib` (`Neu5Gc7Ac8Ac9Ac` raised a `ValueError`) ()
 
 #### annotate
 ##### Added ✨
@@ -113,8 +117,8 @@
 
 ##### Fixed 🐛
 - `glycan_to_nxGraph(libr = ...)` indexes a glycoletter outside `libr` as unknown instead of raising (`Kdo(?2-5)`) (5283502)
-- Comparisons and motif searches read a modification with open positions on an alditol (`Glc3/6P-ol`) ()
-- `compare_glycans` finishes on identical glycans with many anchored floating parts ()
+- Comparisons and motif searches read a modification with open positions on an alditol (`Glc3/6P-ol`) (753ed4f)
+- `compare_glycans` finishes on identical glycans with many anchored floating parts (753ed4f)
 
 #### draw
 ##### Fixed 🐛

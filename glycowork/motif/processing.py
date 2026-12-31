@@ -2705,7 +2705,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     ac_multi = r'\d+(?:,\d+)+Ac\d*|\d+Ac\d*(?:,\d+Ac\d*)+'  # Neu9,5Ac to Neu5Ac9Ac
     if ',' in glycan:
         glycan = re.sub(ac_multi, lambda m: ''.join(n+'Ac' for n in sorted(re.findall(r'\d+(?=,|Ac)', m.group()), key = int)), glycan)
-        glycan = re.sub(r'(?<![abαβ?\d])((?:\d[SP]?,)+\d)([SP])\d?(?![c-z])', lambda m: ''.join(x if x[-1] in 'SP' else x + m.group(2) for x in m.group(1).split(',')), glycan)  # GlcNAc3,6S and GlcNAc3S,6S to GlcNAc3S6S
+        glycan = re.sub(r'(?:(?<![abαβ?\d])|(?<=Rha|Ara|Rib|Dha))((?:\d(?:[SP]|Me)?,)+\d)([SP]|Me)\d?(?![c-z])', lambda m: ''.join(x if x[-1] in 'SPe' else x + m.group(2) for x in m.group(1).split(',')), glycan)  # GlcNAc3,6S and GlcNAc3S,6S to GlcNAc3S6S, Rha2,3Me2 to Rha2Me3Me
     ac_to_nac = r'Ac\((?:\?1|1)-2\)(?P<branch>\[[^\]]*\])?(?P<prefix>[abx\?]?(?:[DL]-?)?)(?P<base>[A-Z][a-z]{2,})(?P<pflag>p)?N\b'  # Ac(1-2)bDGlcpN to bDGlcNAc
     glycan = re.sub(ac_to_nac, lambda m: f"{m.group('branch') or ''}{m.group('prefix') or ''}{m.group('base')}{m.group('pflag') or ''}NAc", glycan)
     glycan = re.sub(r'(?<=[SP]O3)H2?(?!e)', '', glycan)  # the free acid, GlcNAc6OSO3H

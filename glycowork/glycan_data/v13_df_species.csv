@@ -4050,6 +4050,7 @@ Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mamma
 Fuc(a1-2)Gal(b1-3)[Neu5Gc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9913
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9913
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33914523/,9913
+Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-3)[Neu5Ac9AcOAc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9913
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33914523/,9913
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-6)[GlcNAc(b1-3)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9913
 Fuc(a1-2)Gal(b1-3/4)[Fuc(a1-3/4)]GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9913
@@ -4324,6 +4325,7 @@ Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chord
 Gal(b1-3)[Neu5Ac(a2-6)]GalNAc(b1-4)Gal(b1-4)Glc1Cer,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9913
 Gal(b1-3)[Neu5Ac(a2-6)]GalNAc(b1-4)[Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/8737242/,9913
 Gal(b1-3)[Neu5Ac(a2-6)]GlcNAc(b1-3)Gal(b1-4)Glc-ol,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33931948/,9913
+Gal(b1-3)[Neu5Ac9AcOAc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9913
 Gal(b1-3)[Neu5Gc(a2-3)[GalNAc(b1-4)]Gal(b1-4)GlcNAc6S(b1-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31332201/,9913
 Gal(b1-3)[Neu5Gc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9913
 Gal(b1-3)[Neu5Gc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31332201/,9913
@@ -4332,6 +4334,9 @@ Gal(b1-3)[Neu5Gc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chord
 Gal(b1-3/4)GlcNAc(b1-3)Fuc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31332201/,9913
 Gal(b1-3/4)GlcNAc(b1-3)Gal(b1-3/4)[Fuc(a1-3/4)]GlcNAc(b1-3)Gal(b1-4)Glc-ol,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34928137/,9913
 Gal(b1-3/4)GlcNAc(b1-3)Gal(b1-4)GlcNAc-ol,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34928137/,9913
+Gal(b1-3/4)GlcNAc(b1-3)GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9913
+Gal(b1-3/4)GlcNAc(b1-3)[Neu5Ac9AcOAc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9913
+Gal(b1-3/4)GlcNAc(b1-3)[Neu5AcOAc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9913
 Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31332201/,9913
 Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3/4)GlcNAc(b1-6)[Neu5Ac(a2-3)Gal(b1-3)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32928962/,9913
 Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3/4)GlcNAc(b1-6)[Neu5Ac(a2-3)Gal(b1-3)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32928962/,9913
@@ -4803,10 +4808,14 @@ GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Ch
 GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33914523/,9913
 GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42028660/,9913
 GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9913
+GlcNAc(b1-3)[Neu5Ac7Ac8Ac9Ac(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9913
+GlcNAc(b1-3)[Neu5Ac9AcOAc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9913
+GlcNAc(b1-3)[Neu5AcOAc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9913
 GlcNAc(b1-3)[Neu5Gc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9913
 GlcNAc(b1-3)[Neu5Gc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33914523/,9913
 GlcNAc(b1-3)[Neu5Gc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42028660/,9913
 GlcNAc(b1-3)[Neu5Gc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9913
+GlcNAc(b1-3)[Neu5GcOAc(a2-6)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9913
 GlcNAc(b1-3/6)Gal(b1-4)GlcNAc-ol,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34928137/,9913
 GlcNAc(b1-3/6)GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34973737/,9913
 GlcNAc(b1-4)GlcNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9913
@@ -5483,6 +5492,7 @@ Neu5Ac9AcOAc(a2-6)GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,A
 Neu5AcOAc(a2-3/6)Gal(b1-4)Glc-ol,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://glycostore.org/searchTaxon/BOS%20TAURUS,9913
 Neu5AcOAc(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38184915/,9913
 Neu5AcOAc(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38184915/,9913
+Neu5AcOAc(a2-6)GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9913
 Neu5AcOAc(a2-8)Neu5Ac(a2-3)Gal(b1-4)Glc1Cer,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/1618769/,9913
 Neu5AcOAc(a2-8)Neu5Ac(a2-8)Neu5Ac(a2-3)Gal(b1-4)Glc1Cer,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/1618769/,9913
 Neu5Gc(a2-3)Gal,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9913
@@ -5639,6 +5649,7 @@ Neu5Gc(a2-8)Neu5Gc(a2-3)[Gal(b1-3)GalNAc(b1-4)]Gal(b1-4)Glc1Cer,Bos_taurus,Bos,B
 Neu5Gc(a2-8)Neu5Gc(a2-6)[Gal(b1-3)]GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9913
 Neu5Gc8S(a2-3)[GalNAc(b1-4)]Gal(b1-4)Glc1Cer,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/7308206/,9913
 Neu5Gc8S(a2-8)Neu5Ac(a2-3)Gal(b1-4)Glc1Cer,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/7271781/,9913
+Neu5GcOAc(a2-6)GalNAc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9913
 Xyl(?1-?)Glc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9913
 Xyl(?1-?)Xyl(?1-?)Glc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9913
 Xyl(a1-3)Glc,Bos_taurus,Bos,Bovidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9913
@@ -10018,9 +10029,11 @@ Gal(b1-4)GlcNAc(b1-2)Man(a1-3)Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
+Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36068283/,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://glycopost.glycosmos.org/entry/GPST000282,10029
+Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1074/jbc.M009361200,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,gwb,10029
@@ -10033,7 +10046,9 @@ Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-2)Man(a1-6)[Man(a1-3)]Man(a1-6)]Man(b1-4)G
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-2)[GlcNAc(b1-6)]Man6P(a1-6)[Man(a1-3)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
+Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36068283/,10029
+Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3/6)[Man6P(a1-3/6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36068283/,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man6P(a1-2)Man(a1-6)[Man(a1-3)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1093/glycob/10.3.251,10029
@@ -10052,6 +10067,8 @@ Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Man(a1-3)[Man(a1-6)]Man(a1-3/6)]Man(b1-4)GlcNAc
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[GlcNAc(b1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/8943402/,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[GlcNAc(b1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
+Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[GlcNAc(b1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1093/glycob/10.3.251,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/23345451/,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
@@ -10138,12 +10155,14 @@ GlcNAc(b1-2)Man(a1-3)[GlcNAc(b1-2)[GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[
 GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
 GlcNAc(b1-2)Man(a1-3)[Man(a1-3/6)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1006/abbi.2001.2421,10029
+GlcNAc(b1-2)Man(a1-3)[Man(a1-3/6)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36068283/,10029
 GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
 GlcNAc(b1-2)Man(a1-3/6)[Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36068283/,10029
 GlcNAc(b1-2)Man(a1-3/6)[Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
 GlcNAc(b1-2)Man(a1-3/6)[Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
+GlcNAc(b1-2)Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4)]Man(a1-3/6)[GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 GlcNAc(b1-2)[GlcNAc(b1-4)]Man(a1-3)[GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1006/abbi.2001.2421,10029
 GlcNAc(b1-2)[GlcNAc(b1-4)]Man(a1-3)[GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
@@ -10157,7 +10176,9 @@ GlcNAc(b1-6)Man6P(a1-2)Man(a1-3)[Man(a1-2)Man(a1-3)[Man(a1-2)[GlcNAc(b1-6)]Man6P
 GlcNAc(b1-6)Man6P(a1-2)Man(a1-3)[Man(a1-2)Man6P(a1-6)[Man(a1-3)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
 GlcNAc(b1-6)Man6P(a1-2)Man(a1-3)[Man(a1-2)[GlcNAc(b1-6)]Man6P(a1-6)[Man(a1-3)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
 GlcNAc(b1-6)Man6P(a1-2)Man(a1-3)[Man(a1-3)[Man6P(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
+GlcNAc(b1-6)Man6P(a1-2)Man(a1-6)[Man(a1-3)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 GlcNAc(b1-6)Man6P(a1-6)[Man(a1-3)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
+GlcNAc(b1-6)Man6P(a1-6)[Man(a1-3)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 GlcNAc(b1-6)Man6P(a1-6)[Man(a1-3)]Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
 Man(a1-2)Man(a1-2)Man(a1-3)[Man(a1-2)Man(a1-3)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Man(a1-2)Man(a1-2)Man(a1-3)[Man(a1-2)Man(a1-3)[Man(a1-2)Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
@@ -10180,12 +10201,16 @@ Man(a1-2)Man(a1-3)[Man(a1-2)[GlcNAc(b1-6)]Man6P(a1-6)]Man(a1-6)[Man(a1-2)Man(a1-
 Man(a1-2)Man(a1-3)[Man(a1-3)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1093/glycob/10.3.251,10029
 Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36068283/,10029
+Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc-ol,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/23345451/,10029
 Man(a1-2)Man(a1-3)[Man(a1-3)[Man6P(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
+Man(a1-2)Man(a1-3)[Man(a1-3/6)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+Man(a1-2)Man(a1-3)[Man(a1-6)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Man(a1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Man(a1-2)Man(a1-6)[Man(a1-3)]Man(a1-6)[GlcNAc(b1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1093/glycob/10.3.251,10029
 Man(a1-2)Man(a1-6)[Man(a1-3)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Man(a1-2)Man(a1-6)[Man(a1-3)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
+Man(a1-2)Man(a1-6)[Man(a1-3)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Man(a1-2)Man6P(a1-2)Man(a1-3)[Man(a1-2)Man(a1-3)[Man(a1-2)Man6P(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
 Man(a1-2)Man6P(a1-6)[Man(a1-3)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
 Man(a1-2)[GlcNAc(b1-6)]Man6P(a1-2)Man(a1-3)[Man(a1-2)Man(a1-3)[Man(a1-2)Man6P(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
@@ -10198,17 +10223,22 @@ Man(a1-3)[Man(a1-6)]Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc,Cricetulus_griseus,Crice
 Man(a1-3)[Man(a1-6)]Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36068283/,10029
 Man(a1-3)[Man(a1-6)]Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
 Man(a1-3)[Man(a1-6)]Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://glycopost.glycosmos.org/entry/GPST000282,10029
+Man(a1-3)[Man(a1-6)]Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Man(a1-3)[Man(a1-6)]Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
+Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
+Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc-ol,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/23345451/,10029
 Man(a1-3)[Man6P(a1-6)]Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36388954/,10029
 Man(a1-3/6)Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
+Man(a1-3/6)Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Man(a1-3/6)Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc-ol,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/23345451/,10029
 Man(a1-3/6)Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Man(a1-3/6)Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
+Man(a1-3/6)Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Man(a1-3/6)Man(b1-4)GlcNAc-ol,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/23345451/,10029
 Man(a1-4)GlcN,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Man(a1-6)Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/23345451/,10029
@@ -10248,15 +10278,24 @@ Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-?)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://glycostore.org/searchTaxon/CRICETULUS%20GRISEUS,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[GlcNAc(b1-6)Man6P(a1-2)Man(a1-6)[Man(a1-3)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[GlcNAc(b1-6)Man6P(a1-2)Man(a1-6)[Man(a1-3)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)Man(a1-6)]Man(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1021/bi00223a015,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1021/bi00223a015,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3/6)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
@@ -10268,8 +10307,14 @@ Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Neu5Ac(a2-6)Gal(b1-4)GlcNAc(b1-2)Man(
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Neu5Gc(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1093/glycob/10.3.251,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4/6)]Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Neu5Gc(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[GlcNAc(b1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
@@ -10282,10 +10327,12 @@ Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Ne
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-4)GlcNAc(b1-2)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Neu5Ac9Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Neu5Gc(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
+Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-4/6)]Man(a1-3/6)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)[Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
 Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac9Ac(a2-3)Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,,10029
@@ -10407,6 +10454,13 @@ Xyl(a1-3)Xyl(a1-3)Glc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia
 {Man(a1-2)}Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
 {Man(a1-2)}Man(a1-2)Man(a1-3/6)[Man(a1-3/6)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
 {Man(a1-2)}Man(a1-3)[Man(a1-6)]Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
+{Man(a1-2)}{Man(a1-2)}{OP}{OP}Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+{Man(a1-2)}{OP}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+{Man(a1-2)}{OP}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+{Man(a1-2)}{OP}Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+{Man(a1-2)}{OP}Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+{Man(a1-2)}{OP}Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+{Man(a1-2)}{OP}{OP}Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 {Man6P(a1-2)}Man(a1-2)Man(a1-2)Man(a1-3)[Man(a1-2)Man(a1-3)[Man(a1-2)Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33460651/,10029
 {Neu5Ac(a2-3)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,gwb,10029
 {Neu5Ac(a2-3)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,gwb,10029
@@ -10418,6 +10472,10 @@ Xyl(a1-3)Xyl(a1-3)Glc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia
 {Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,gwb,10029
 {Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,gwb,10029
 {Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,gwb,10029
+{OP}Man(a1-2)Man(a1-3)[Man(a1-2)Man(a1-6)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+{OP}Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+{OP}Man(a1-3)[Man(a1-6)]Man(a1-6)[Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
+{OP}{OP}Man(a1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Cricetulus_griseus,Cricetulus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37478974/,10029
 Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetus_cricetus,Cricetus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/447662/,10034
 Neu5Ac(a2-6)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Cricetus_cricetus,Cricetus,Cricetidae,Rodentia,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/447662/,10034
 Gal(?1-?)Man(a1-2)Man(a1-2)Man(a1-3)[Man(a1-3)Man(a1-6)]Man(b1-4)GlcNAc,Crithidia_fasciculata,Crithidia,Trypanosomatidae,Trypanosomatida,Kinetoplastida,Euglenozoa,Excavata,Eukarya,,5656
@@ -12581,6 +12639,7 @@ Gal1Cer3S,Equus_caballus,Equus,Equidae,Perissodactyla,Mammalia,Chordata,Animalia
 Gal1Cer3S,Equus_caballus,Equus,Equidae,Perissodactyla,Mammalia,Chordata,Animalia,Eukarya,gwb,9796
 Gal6S(b1-3)GalNAc,Equus_caballus,Equus,Equidae,Perissodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32542517/,9796
 GalNAc,Equus_caballus,Equus,Equidae,Perissodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/1259419/,9796
+GalNAc,Equus_caballus,Equus,Equidae,Perissodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40256550/,9796
 GalNAc(a1-3)Gal(b1-4)Glc-ol,Equus_caballus,Equus,Equidae,Perissodactyla,Mammalia,Chordata,Animalia,Eukarya,https://glycostore.org/searchTaxon/EQUUS%20CABALLUS,9796
 GalNAc(a1-3)GalNAc(b1-3)Gal(a1-4)Gal(b1-4)Glc1Cer,Equus_caballus,Equus,Equidae,Perissodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/10220585/,9796
 GalNAc(b1-3)Gal(a1-4)Gal(b1-4)Glc1Cer,Equus_caballus,Equus,Equidae,Perissodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29932253/,9796
@@ -16803,6 +16862,7 @@ Fuc(a1-2)Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,
 Fuc(a1-2)Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/26631508/,9606
 Fuc(a1-2)Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 Fuc(a1-2)Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+Fuc(a1-2)Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Fuc(a1-2)Gal(b1-3)GalNAc(a1-3)[Fuc(a1-2)]Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,gwb,9606
 Fuc(a1-2)Gal(b1-3)GalNAc(a1-3)[Fuc(a1-2)]Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,gwb,9606
 Fuc(a1-2)Gal(b1-3)GalNAc(b1-3)Gal(a1-4)Gal(b1-4)Glc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1016/j.carpta.2024.100644,9606
@@ -16870,6 +16930,7 @@ Fuc(a1-2)Gal(b1-3)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammal
 Fuc(a1-2)Gal(b1-3)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39257776/,9606
 Fuc(a1-2)Gal(b1-3)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 Fuc(a1-2)Gal(b1-3)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+Fuc(a1-2)Gal(b1-3)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Fuc(a1-2)Gal(b1-3)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Fuc(a1-2)Gal(b1-3)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Fuc(a1-2)Gal(b1-3)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
@@ -17018,6 +17079,7 @@ Fuc(a1-2)Gal(b1-3)[Fuc(a1-4)]GlcNAc(b1-?)Man,Homo_sapiens,Homo,Hominidae,Primate
 Fuc(a1-2)Gal(b1-3)[Fuc(a1-4)]HexNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34191522/,9606
 Fuc(a1-2)Gal(b1-3)[Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36669592/,9606
 Fuc(a1-2)Gal(b1-3)[Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+Fuc(a1-2)Gal(b1-3)[Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Fuc(a1-2)Gal(b1-3)[Gal(b1-3/4)GlcNAc6S(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35782137/,9606
 Fuc(a1-2)Gal(b1-3)[Gal(b1-3/4)GlcNAc6S(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34555499/,9606
 Fuc(a1-2)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28461410/,9606
@@ -17054,6 +17116,7 @@ Fuc(a1-2)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mamm
 Fuc(a1-2)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28461410/,9606
 Fuc(a1-2)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35782137/,9606
 Fuc(a1-2)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
+Fuc(a1-2)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28461410/,9606
 Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33666655/,9606
 Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34192508/,9606
@@ -17063,6 +17126,7 @@ Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mamm
 Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41733345/,9606
 Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GlcNAc(b1-3)Gal(b1-4)Glc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://www.jstage.jst.go.jp/article/tigg/30/172/30_1734.1SE/_article,9606
 Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GlcNAc(b1-3)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35489554/,9606
@@ -17120,6 +17184,7 @@ Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3)[Neu5Ac(a2-3)Gal(b1-3/4)[Fuc(a1-3/4)]
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3/4)GlcNAc(b1-6)[Fuc(a1-2)Gal(a1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3/4)GlcNAc(b1-3/6)[Fuc(a1-2)]Gal(a1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/3815386/,9606
+Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-3/6)GalOS(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-3/6)[Fuc(a1-2)[Gal(a1-3)]Gal(b1-3/4)GlcNAc(b1-3/6)]Gal(b1-3)[Neu5Ac(a2-3)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,gwb,9606
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-3/6)[Fuc(a1-2)]Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-3/6)[Gal(b1-3/4)GlcNAc(b1-3/6)]Gal(b1-3)[Gal(b1-3/4)GlcNAc(b1-3)Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28461410/,9606
@@ -17128,6 +17193,8 @@ Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-6)[Fuc(a1-2)]Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hom
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-6)[Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-3)]Gal(b1-3)[Neu5Ac(a2-3)Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36669592/,9606
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33666655/,9606
+Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
+Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-6)[GalOS(b1-3/4)GlcNAc(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-6)[GlcNAc(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35363522/,9606
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-6)[Neu5Ac(a2-3)Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36669592/,9606
 Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-6)[Neu5Ac(a2-3)Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35585145/,9606
@@ -17330,6 +17397,7 @@ Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammal
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41206866/,9606
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-3)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35782137/,9606
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-3)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28461410/,9606
@@ -17701,7 +17769,9 @@ Fuc(a1-2)Gal(b1-6)Gal(b1-?)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)GlcNAc(b1-3)]Gal(b1-6)
 Fuc(a1-2)Gal(b1-?)GalNAc(?1-?)Gal(?1-3/4/6)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/23345451/,9606
 Fuc(a1-2)Gal-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Fuc(a1-2)Gal3/6S(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34555499/,9606
+Fuc(a1-2)Gal3S(b1-3/4)GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Fuc(a1-2)Gal3S(b1-4)Glc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32014993/,9606
+Fuc(a1-2)Gal3S(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Fuc(a1-2)Gal6S(b1-4)Glc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://academic.oup.com/glycob/article/31/4/391/5943024,9606
 Fuc(a1-2)Gal6S(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9606
 Fuc(a1-2)Gal6S(b1-4)GlcNAc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://academic.oup.com/glycob/article/31/4/391/5943024,9606
@@ -17910,6 +17980,7 @@ Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3/4)GlcNAc(b1-3/6)[Fuc(a1-2)Gal(b1-3/4)GlcNAc(b1-3
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3/4)GlcNAc(b1-3/6)[Neu5Ac(a2-3)Gal(b1-3/4)GlcNAc(b1-3/6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3/4)GlcNAc(b1-6)[Fuc(a1-2)[Gal(a1-3)]Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28461410/,9606
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32236654/,9606
+Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3/4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28461410/,9606
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3/4)GlcNAc(b1-6)[GlcNAc6S(a1-4)Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35782137/,9606
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3/4)GlcNAc(b1-6)[GlcNAcOS(a1-4)Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35782137/,9606
@@ -18667,6 +18738,7 @@ Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-3)[Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-6)]GalNAc
 Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-3)[Gal(b1-3/4)GlcNAc(b1-6)]Gal(b1-3)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28461410/,9606
 Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-3)[Gal(b1-3/4)GlcNAc(b1-6)]Gal(b1-3)[Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28461410/,9606
 Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-3)[Gal(b1-3/4)GlcNAc(b1-6)]Gal(b1-3)[Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
+Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-3)[Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-3)[Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39257776/,9606
 Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-3)[Gal3/6S(b1-4)GlcNAc(b1-6)]Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39257776/,9606
 Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9606
@@ -19210,6 +19282,7 @@ Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chor
 Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35245040/,9606
 Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28461410/,9606
 Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9606
 Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35782137/,9606
@@ -19250,6 +19323,7 @@ Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chor
 Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35245040/,9606
 Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Gal(b1-3)[Neu5Ac(a2-6)]GalNAc(b1-4)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36587086/,9606
 Gal(b1-3)[Neu5Ac(a2-6)]GalNAc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42203770/,9606
 Gal(b1-3)[Neu5Ac(a2-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
@@ -19406,6 +19480,7 @@ Gal(b1-3/4)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chor
 Gal(b1-3/4)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35363522/,9606
 Gal(b1-3/4)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42055337/,9606
 Gal(b1-3/4)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35245040/,9606
+Gal(b1-3/4)GlcNAc(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Gal(b1-3/4)GlcNAc(b1-3)[Fuc(a1-2)]Gal(b1-3)[Gal6S(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32236654/,9606
 Gal(b1-3/4)GlcNAc(b1-3)[Fuc(a1-2)]Gal(b1-4)GlcNAc6S(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9606
 Gal(b1-3/4)GlcNAc(b1-3)[Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-6)]Gal(b1-3)[GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28461410/,9606
@@ -19428,8 +19503,10 @@ Gal(b1-3/4)GlcNAc(b1-3)[Gal(b1-3/4)GlcNAc6S(b1-6)]GalNAc,Homo_sapiens,Homo,Homin
 Gal(b1-3/4)GlcNAc(b1-3)[Gal3/6S(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9606
 Gal(b1-3/4)GlcNAc(b1-3)[Gal3/6S(b1-?)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9606
 Gal(b1-3/4)GlcNAc(b1-3)[GalOS(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9606
+Gal(b1-3/4)GlcNAc(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Gal(b1-3/4)GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35832079/,9606
 Gal(b1-3/4)GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+Gal(b1-3/4)GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34192508/,9606
 Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28461410/,9606
 Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
@@ -19463,8 +19540,10 @@ Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Ma
 Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39906564/,9606
 Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41559728/,9606
 Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/43155121/,9606
+Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Gal(b1-3/4)GlcNAc(b1-6)[GlcNAc(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35832079/,9606
 Gal(b1-3/4)GlcNAc(b1-6)[GlcNAc(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+Gal(b1-3/4)GlcNAc(b1-6)[GlcNAc(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Gal(b1-3/4)GlcNAc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1016/j.carpta.2024.100644,9606
 Gal(b1-3/4)GlcNAc6S(b1-2)Man,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35363522/,9606
 Gal(b1-3/4)GlcNAc6S(b1-3)Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9606
@@ -20814,6 +20893,7 @@ Gal(b1-4)GlcNAc(b1-4)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapien
 Gal(b1-4)GlcNAc(b1-4)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Gal(b1-4)GlcNAc(b1-6)Gal,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Gal(b1-4)GlcNAc(b1-6)Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
+Gal(b1-4)GlcNAc(b1-6)Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Gal(b1-4)GlcNAc(b1-6)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/2606107/,9606
 Gal(b1-4)GlcNAc(b1-6)Gal(b1-4)Glc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42203770/,9606
 Gal(b1-4)GlcNAc(b1-6)Gal(b1-4)Glc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1016/j.carpta.2024.100644,9606
@@ -20860,6 +20940,7 @@ Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mamm
 Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35245040/,9606
 Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Gal(b1-4)GlcNAc(b1-6)[Gal3S(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36182101/,9606
 Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-2)]Man(a1-6)[GlcNAc(b1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37442073/,9606
 Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-3)]Gal(b1-4)Glc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42203770/,9606
@@ -22033,6 +22114,7 @@ GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,C
 GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/43155121/,9606
 GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 GlcNAc(b1-3)[Neu5Ac9Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 GlcNAc(b1-3)[Neu5Gc(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.64898/2025.12.02.691741,9606
 GlcNAc(b1-3/4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://www.mcponline.org/article/S1535-9476(20)35140-9/fulltext,9606
@@ -23161,6 +23243,7 @@ Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,M
 Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35245040/,9606
 Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc(b1-3)Gal(a1-4)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc(b1-3)Gal(a1-4)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35489554/,9606
 Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc(b1-3)Gal(a1-4)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41763312/,9606
@@ -24474,10 +24557,14 @@ Neu5Ac(a2-3/6)Gal(?1-3)[Neu5Ac(a2-8)Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Homini
 Neu5Ac(a2-3/6)Gal(?1-?)GalNAc(?1-?)Gal(?1-3/4/6)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Neu5Ac(a2-3/6)Gal(?1-?)GalNAc(?1-?)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Neu5Ac(a2-3/6)Gal(?1-?)[Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-?)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
+Neu5Ac(a2-3/6)Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Neu5Ac(a2-3/6)Gal(b1-3)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34191522/,9606
+Neu5Ac(a2-3/6)Gal(b1-3)[Gal(b1-3)[Fuc(a1-4)]GlcNAc6S(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Neu5Ac(a2-3/6)Gal(b1-3)[Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36669592/,9606
+Neu5Ac(a2-3/6)Gal(b1-3)[Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Neu5Ac(a2-3/6)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39906564/,9606
 Neu5Ac(a2-3/6)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41559728/,9606
+Neu5Ac(a2-3/6)Gal(b1-3)[Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Neu5Ac(a2-3/6)Gal(b1-3)[Neu5Ac(a2-6)]GlcNAc(b1-3)[Fuc(a1-3)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-4)Glc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/1230009/,9606
 Neu5Ac(a2-3/6)Gal(b1-3)[Neu5Ac(a2-8)Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34831278/,9606
 Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2)Man,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32841605/,9606
@@ -24585,9 +24672,11 @@ Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-2/6
 Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-2/6)[Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2/6)]Man(a1-6)[Neu5Ac(a2-8)Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2/4)[Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2/4)]Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42857942/,9606
 Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-3/6)Gal(?1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
+Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/23345451/,9606
 Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36669592/,9606
 Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
+Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-6)[Neu5Ac(a2-3/6)Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36669592/,9606
 Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-?)[Gal(b1-3/4)GlcNAc(b1-2/4)]Man(a1-3)[Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2)[Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42857942/,9606
 Neu5Ac(a2-3/6)Gal(b1-3/4)[Fuc(a1-3/4)]GlcNAc(b1-2)Man(a1-3/6)[Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32483971/,9606
@@ -24597,6 +24686,7 @@ Neu5Ac(a2-3/6)Gal(b1-3/4)[Fuc(a1-3/4)]GlcNAc(b1-2/4/6)[Neu5Ac(a2-3/6)Gal(b1-4)Gl
 Neu5Ac(a2-3/6)Gal(b1-3/4)[Fuc(a1-3/4)]GlcNAc(b1-2/4/6)[Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2/4/6)]Man(a1-3/6)[Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)[Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-4/6)]Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,http://www.functionalglycomics.org/glycomics/SampleServlet?operationType=view&key=103,9606
 Neu5Ac(a2-3/6)Gal(b1-3/4)[Fuc(a1-3/4)]GlcNAc(b1-3/6)Gal(?1-3)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Neu5Ac(a2-3/6)Gal(b1-3/4)[Fuc(a1-3/4)]GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36669592/,9606
+Neu5Ac(a2-3/6)Gal(b1-3/4)[Fuc(a1-3/4)]GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Neu5Ac(a2-3/6)Gal(b1-3/4)[Neu5Ac(a2-3/6)]GlcNAc(b1-2/4/6)[Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2/4/6)]Man(a1-3/6)[Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32483971/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GalNAc(b1-3)Gal(a1-4)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,gwb,9606
 Neu5Ac(a2-3/6)Gal(b1-4)Glc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://glycopost.glycosmos.org/entry/GPST000718,9606
@@ -24744,6 +24834,7 @@ Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42463717/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42511652/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39983328/,9606
+Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/26355101/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33650863/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36959283/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31419058/,9606
@@ -25112,6 +25203,7 @@ Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42511652/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36359007/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39845703/,9606
+Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/26355101/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)][Gal(b1-4)GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://analyticalsciencejournals.onlinelibrary.wiley.com/doi/abs/10.1002/rcm.3470,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34770808/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38556995/,9606
@@ -25130,6 +25222,7 @@ Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)]
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42463717/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42352229/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42511652/,9606
+Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/26355101/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4/6)]Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32352119/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4/6)]Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38096130/,9606
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2/4/6)[GalNAc4S(b1-4)GlcNAc(b1-2/4/6)]Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/33650863/,9606
@@ -26331,6 +26424,7 @@ Neu5Ac(a2-6)Gal(b1-3)GlcNAc(b1-3)[Neu5Ac(a2-6)Gal(b1-3)GlcNAc(b1-6)]Gal(b1-4)Glc
 Neu5Ac(a2-6)Gal(b1-3)GlcNAc(b1-3)[Neu5Ac(a2-6)]Gal(b1-4)GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Neu5Ac(a2-6)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Neu5Ac(a2-6)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
+Neu5Ac(a2-6)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Neu5Ac(a2-6)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc(b1-3)Gal(a1-4)Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Neu5Ac(a2-6)Gal(b1-3)[Neu5Ac(a2-6)]GlcNAc(b1-3)Gal(b1-4)Glc-ol,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42319819/,9606
 Neu5Ac(a2-6)Gal(b1-3/4)GlcNAc(b1-2)Man(a1-3)[Fuc(a1-3/4)[Gal(b1-3/4)]GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/25210975/,9606
@@ -27227,6 +27321,7 @@ Neu5Ac(a2-6)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animal
 Neu5Ac(a2-6)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/29321476/,9606
 Neu5Ac(a2-6)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35245040/,9606
 Neu5Ac(a2-6)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39592783/,9606
+Neu5Ac(a2-6)GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9606
 Neu5Ac(a2-6)GalNAc(b1-3/4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-3/4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/25210975/,9606
 Neu5Ac(a2-6)GalNAc(b1-3/4)GlcNAc(b1-2)Man(a1-3)[GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://www.mcponline.org/article/S1535-9476(20)35140-9/fulltext,9606
 Neu5Ac(a2-6)GalNAc(b1-3/4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3/6)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/25210975/,9606
@@ -27361,7 +27456,6 @@ Neu5Ac(a2-8)Neu5Ac(a2-8)Neu5Ac(a2-3)[GalNAc(b1-4)]Gal(b1-4)Glc1Cer,Homo_sapiens,
 Neu5Ac(a2-8)Neu5Ac(a2-8)Neu5Ac(a2-3)[Neu5Ac(a2-3)Gal(b1-3)GalNAc(b1-4)]Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,,9606
 Neu5Ac(a2-8)Neu5Ac(a2-8)Neu5Ac(a2-3)[Neu5Ac(a2-3)Gal(b1-3)GalNAc(b1-4)]Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://link.springer.com/article/10.1007/s10719-021-10023-x,9606
 Neu5Ac(a2-8)Neu5Ac(a2-8)Neu5Ac(a2-3)[Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc(b1-4)]Gal(b1-4)Glc1Cer,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://link.springer.com/article/10.1007/s10719-021-10023-x,9606
-Neu5Ac(a2-8)Neu5Ac(a2-8)Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2/4)[Neu5Ac(a2-8)Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-2/4)]Man(a1-3)[Man(a1-3)[Man(a1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42857942/,9606
 Neu5Ac(a2-8)Neu5Ac(a2-8)Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-2)Man(a1-3/6)[Man(a1-3/6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39337702/,9606
 Neu5Ac(a2-8)Neu5Ac(a2-8)Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3/6)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39337702/,9606
 Neu5Ac(a2-8)Neu5Ac(a2-8)Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39337702/,9606
@@ -29196,6 +29290,7 @@ Xyl(b1-4)Rib5P-ol(5-1)Rib5P-ol(5-3)GalNAc(b1-3)GlcNAc(b1-4)Man6P,Homo_sapiens,Ho
 {GlcA(b1-3)}{GlcA(b1-3)}Gal3S(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal3S(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://glycopost.glycosmos.org/entry/GPST000750,9606
 {GlcA(b1-3)}{GlcA(b1-3)}Gal3S(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal3S(b1-4)GlcNAc(b1-2)Man(a1-6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://glycopost.glycosmos.org/entry/GPST000750,9606
 {GlcA(b1-3)}{GlcA(b1-3)}{Gal3S(b1-4)}{Gal3S(b1-4)}{GalNAc(b1-4)}GlcNAc(b1-2)Man(a1-3/6)[GlcNAc(b1-2)[GlcNAc(b1-4/6)]Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://glycopost.glycosmos.org/entry/GPST000750,9606
+{GlcA(b1-3)}{Neu5Ac(a2-3/6)}{Neu5Ac(a2-3/6)}{Neu5Ac(a2-3/6)}Gal(b1-3/4)GlcNAc(b1-2)[Gal(b1-3/4)GlcNAc(b1-4)]Man(a1-3)[Gal(b1-3/4)GlcNAc(b1-2)[Gal(b1-3/4)GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42857942/,9606
 {GlcNAc(?1-3/4)}Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39906564/,9606
 {GlcNAc(?1-3/4)}Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39906564/,9606
 {GlcNAc(?1-3/4)}Gal(b1-3/4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41041068/,9606
@@ -29480,6 +29575,7 @@ Xyl(b1-4)Rib5P-ol(5-1)Rib5P-ol(5-3)GalNAc(b1-3)GlcNAc(b1-4)Man6P,Homo_sapiens,Ho
 {Man(a1-2)}Man(a1-2)Man(a1-3/6)[Man(a1-3/6)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/35245040/,9606
 {Man(a1-2)}Man(a1-2)Man(a1-3/6)[Man(a1-3/6)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36359007/,9606
 {Man(a1-2)}Man(a1-2)Man(a1-3/6)[Man(a1-3/6)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39845703/,9606
+{Man(a1-2)}Man(a1-2)Man(a1-3/6)[Man(a1-3/6)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/26355101/,9606
 {Man(a1-2)}Man(a1-2)Man(a1-3/6)[Man(a1-3/6)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40191131/,9606
 {Man(a1-2)}Man(a1-2)Man(a1-3/6)[Man(a1-3/6)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.21203/rs.3.rs-3919137/v1,9606
 {Man(a1-2)}Man(a1-2)Man(a1-3/6)[Man(a1-3/6)]Man(a1-6)[Man(a1-2)Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34481999/,9606
@@ -29947,6 +30043,7 @@ Xyl(b1-4)Rib5P-ol(5-1)Rib5P-ol(5-3)GalNAc(b1-3)GlcNAc(b1-4)Man6P,Homo_sapiens,Ho
 {Neu5Ac(a2-3/6)}Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)Man(a1-3/6)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-4/6)]Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40191131/,9606
 {Neu5Ac(a2-3/6)}Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)Man(a1-3/6)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-4/6)]Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.21203/rs.3.rs-3919137/v1,9606
 {Neu5Ac(a2-3/6)}Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)Man(a1-3/6)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-4/6)]Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39905713/,9606
+{Neu5Ac(a2-3/6)}Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/26355101/,9606
 {Neu5Ac(a2-3/6)}Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-4)]Man(a1-3)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-6)]Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.21203/rs.3.rs-3919137/v1,9606
 {Neu5Ac(a2-3/6)}Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-4/6)]Man(a1-3/6)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4/6)]Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37639587/,9606
 {Neu5Ac(a2-3/6)}Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38171687/,9606
@@ -30257,6 +30354,7 @@ Xyl(b1-4)Rib5P-ol(5-1)Rib5P-ol(5-3)GalNAc(b1-3)GlcNAc(b1-4)Man6P,Homo_sapiens,Ho
 {Neu5Ac(a2-3/6)}{Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4/6)]Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/40480980/,9606
 {Neu5Ac(a2-3/6)}{Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4/6)]Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41733345/,9606
 {Neu5Ac(a2-3/6)}{Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4/6)]Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://glycopost.glycosmos.org/entry/GPST000750,9606
+{Neu5Ac(a2-3/6)}{Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4/6)]Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/26355101/,9606
 {Neu5Ac(a2-3/6)}{Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[GalNAc(b1-4)GlcNAc(b1-2)Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://glycopost.glycosmos.org/entry/GPST000750,9606
 {Neu5Ac(a2-3/6)}{Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)Man(a1-3/6)[GalNAc(b1-4)GlcNAc(b1-2)Man(a1-3/6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://glycopost.glycosmos.org/entry/GPST000750,9606
 {Neu5Ac(a2-3/6)}{Neu5Ac(a2-3/6)}Gal(b1-4)GlcNAc(b1-2)[Gal(b1-4)GlcNAc(b1-4)]Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcNAc,Homo_sapiens,Homo,Hominidae,Primates,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39877544/,9606
@@ -48460,6 +48558,7 @@ Fuc(a1-2)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,An
 Fuc(a1-2)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42028660/,9823
 Fuc(a1-2)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
+Fuc(a1-2)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-3)GalNAc(b1-3)Gal(a1-4)Gal(b1-4)Glc1Cer,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/2081734/,9823
 Fuc(a1-2)Gal(b1-3)GalNAc(b1-4)Gal(b1-4)Glc1Cer,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/25041314/,9823
 Fuc(a1-2)Gal(b1-3)GalNAc(b1-4)[Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
@@ -48483,6 +48582,7 @@ Fuc(a1-2)Gal(b1-3)GlcNAc(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artioda
 Fuc(a1-2)Gal(b1-3)GlcNAc(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42509267/,9823
 Fuc(a1-2)Gal(b1-3)GlcNAc(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)Gal(b1-3)GlcNAc(b1-4)[Fuc(a1-2)Gal(b1-3)]GlcNAc(b1-6)[Gal(b1-3)GlcNAc(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28301166/,9823
+Fuc(a1-2)Gal(b1-3)GlcNAc(b1-6)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-3)GlcNAc6S(b1-3)[Fuc(a1-2)Gal(b1-4)[Fuc(a1-3)]GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)Gal(b1-3)GlcNAc6S(b1-6)[Gal(b1-4)GlcNAc(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)Gal(b1-3)[Fuc(a1-3)[Gal(b1-4)]GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34616040/,9823
@@ -48515,12 +48615,14 @@ Fuc(a1-2)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodacty
 Fuc(a1-2)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39824855/,9823
 Fuc(a1-2)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+Fuc(a1-2)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-3)[Gal(b1-4)GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)Gal(b1-3)[Gal(b1-4)GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28301166/,9823
 Fuc(a1-2)Gal(b1-3)[GalNAc(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)Gal(b1-3)[GalNAc(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)Gal(b1-3)[GalNAc(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 Fuc(a1-2)Gal(b1-3)[GalNAc(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+Fuc(a1-2)Gal(b1-3)[GalNAc(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-3)[GalNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
 Fuc(a1-2)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31065629/,9823
@@ -48532,6 +48634,7 @@ Fuc(a1-2)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammal
 Fuc(a1-2)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42509267/,9823
 Fuc(a1-2)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
+Fuc(a1-2)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31065629/,9823
@@ -48543,6 +48646,7 @@ Fuc(a1-2)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mamm
 Fuc(a1-2)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
 Fuc(a1-2)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28301166/,9823
+Fuc(a1-2)Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-3)[HexNAc(?1-?)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31065629/,9823
 Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
@@ -48674,6 +48778,7 @@ Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Su
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39824855/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Fuc(a1-3)[Gal(b1-4)]GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
@@ -48689,6 +48794,7 @@ Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Su
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31065629/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39824855/,9823
+Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39824855/,9823
@@ -48704,6 +48810,7 @@ Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-3/4)GlcNAc6S(b1-6)]GalNAc,Sus_scr
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-3/4)[Fuc(a1-3/4)]GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28301166/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
@@ -48719,6 +48826,7 @@ Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[GlcNAc(b
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
+Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
@@ -48751,6 +48859,7 @@ Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artio
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Neu5Gc(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3/6)Gal(b1-3/4)[Fuc(a1-3/4)]GlcNAc(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28301166/,9823
+Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31065629/,9823
@@ -48760,6 +48869,7 @@ Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,A
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
+Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28301166/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(b1-4)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28301166/,9823
@@ -48773,6 +48883,7 @@ Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodacty
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
+Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3/4)GlcNAc(b1-3)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3/4)GlcNAc(b1-3)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-4)GlcNAc(b1-3)]Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
@@ -48787,6 +48898,7 @@ Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suida
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
+Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-3)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-3)[Neu5Ac(a2-6)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
@@ -48803,6 +48915,7 @@ Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodacty
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28301166/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-3)[Fuc(a1-2)Gal(b1-3)[Fuc(a1-4)]GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42509267/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-3)[Fuc(a1-2)Gal(b1-3)[Fuc(a1-4)]GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
@@ -48818,8 +48931,10 @@ Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-6)[Gal(b1-3)GlcNAc(b1-3)]GalNAc,Sus_scrofa,Sus,Sui
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34616040/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28301166/,9823
+Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-6)[Gal(b1-4)GlcNAc(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28301166/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
+Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-6)[GlcNAc(b1-3)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28301166/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-6)[GlcNAc(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)Gal(b1-4)GlcNAc6S(b1-6)[GlcNAc(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34616040/,9823
@@ -48879,6 +48994,7 @@ Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammal
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39824855/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)GalNAc(b1-3)Gal(a1-4)Gal(b1-4)Glc1Cer,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/2081734/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)GlcNAc(b1-3)Gal(b1-4)Gal(b1-4)Glc1Cer,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)GlcNAc(b1-3)Gal(b1-4)Glc1Cer,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/36581306/,9823
@@ -48896,6 +49012,7 @@ Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artio
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31065629/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
+Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
@@ -48979,15 +49096,18 @@ Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrof
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
+Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
@@ -48997,6 +49117,7 @@ Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_sc
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
+Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-3)]Gal(b1-3)[GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-3)]Gal(b1-3)[GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-3)]Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
@@ -49006,6 +49127,7 @@ Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc6S(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Sui
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc6S(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42509267/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc6S(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc6S(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
+Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc6S(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc6S(b1-3)[Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc6S(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-4)GlcNAc6S(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
@@ -49340,6 +49462,7 @@ Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chorda
 Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42509267/,9823
 Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
+Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34616040/,9823
 Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
@@ -49350,6 +49473,7 @@ Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chor
 Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
 Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32542517/,9823
 Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/28301166/,9823
+Gal(b1-3)[GlcNAc6S(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Gal(b1-3)[HexNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
 Gal(b1-3)[Kdn(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 Gal(b1-3)[Neu5Ac(a2-6)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38758656/,9823
@@ -49366,6 +49490,7 @@ Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chorda
 Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
 Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32542517/,9823
+Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Gal(b1-3)[Neu5Ac(a2-6)]GlcNAc(b1-3)Gal(b1-4)Glc-ol,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/26882005/,9823
 Gal(b1-3)[Neu5Ac(a2-6)]GlcNAc(b1-4)[GlcNAc(b1-2)]Man(a1-3)[GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
 Gal(b1-3)[Neu5Gc(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
@@ -49543,6 +49668,7 @@ Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia
 Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
+Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
@@ -49621,6 +49747,7 @@ Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammal
 Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
 Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32542517/,9823
+Gal(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-2)]Man(a1-6)[GlcNAc(b1-2)[GlcNAc(b1-4)]Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,gwb,9823
 Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-2)]Man(a1-6)[GlcNAc(b1-2)[GlcNAc(b1-4)]Man(a1-3)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
 Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-3)]Gal,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
@@ -49644,6 +49771,7 @@ Gal(b1-4)GlcNAc6S(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chorda
 Gal(b1-4)GlcNAc6S(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31065629/,9823
 Gal(b1-4)GlcNAc6S(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42509267/,9823
 Gal(b1-4)GlcNAc6S(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+Gal(b1-4)GlcNAc6S(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Gal(b1-4)GlcNAc6S(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 Gal(b1-4)GlcNAc6S(b1-6)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 Gal(b1-4)GlcNAc6S(b1-6)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
@@ -49767,12 +49895,14 @@ GalNAc(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3/6)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)GlcN
 GalNAc(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-3/6)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32542517/,9823
 GalNAc(b1-4)GlcNAc(b1-2)Man(a1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
 GalNAc(b1-4)GlcNAc(b1-2)Man(b1-3)[Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
+GalNAc(b1-4)GlcNAc(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 GalNAc(b1-4)GlcNAc(b1-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 GalNAc(b1-4)GlcNAc(b1-3)[Gal(a1-3)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(a1-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
 GalNAc(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 GalNAc(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31065629/,9823
 GalNAc(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 GalNAc(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
+GalNAc(b1-4)GlcNAc(b1-6)[Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 GalNAc(b1-?)Gal(b1-3/4)GlcNAc(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,gwb,9823
 GalNAc3S,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/8799292/,9823
 GalNAc4S(b1-4)GlcNAc(b1-2)Man(a1-3)[GalNAc(b1-4)GlcNAc(b1-2)Man(a1-6)][GlcNAc(b1-4)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,gwb,9823
@@ -49875,6 +50005,7 @@ GlcNAc(a1-4)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata
 GlcNAc(a1-4)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 GlcNAc(a1-4)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39824855/,9823
 GlcNAc(a1-4)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
+GlcNAc(a1-4)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 GlcNAc(a1-4)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 GlcNAc(a1-4)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 GlcNAc(a1-4)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38758656/,9823
@@ -49888,6 +50019,7 @@ GlcNAc(a1-4)Gal(b1-3)[GalNAc(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Arti
 GlcNAc(a1-4)Gal(b1-3)[GalNAc(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 GlcNAc(a1-4)Gal(b1-3)[GalNAc(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39824855/,9823
 GlcNAc(a1-4)Gal(b1-3)[GalNAc(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+GlcNAc(a1-4)Gal(b1-3)[GalNAc(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 GlcNAc(a1-4)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 GlcNAc(a1-4)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31065629/,9823
 GlcNAc(a1-4)Gal(b1-3)[GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
@@ -49902,15 +50034,19 @@ GlcNAc(a1-4)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mam
 GlcNAc(a1-4)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 GlcNAc(a1-4)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 GlcNAc(a1-4)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+GlcNAc(a1-4)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 GlcNAc(a1-4)Gal(b1-3/4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 GlcNAc(a1-4)Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3)[GlcNAc(a1-4)Gal(b1-3/4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 GlcNAc(a1-4)Gal(b1-3/4)[Fuc(a1-3/4)]GlcNAc6S(b1-3)Gal(b1-3)[Neu5Gc(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34616040/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)Gal,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
+GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-3)[GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)GlcNAc(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
+GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
@@ -49953,10 +50089,12 @@ GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suida
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
+GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
+GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[Fuc(a1-2)[GalNAc(a1-3)]Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-4)GlcNAc(b1-3)]Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[Gal(b1-4)GlcNAc(b1-3)]Gal(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/37005422/,9823
@@ -49966,6 +50104,7 @@ GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Su
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41856288/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
+GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(a1-4)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-3)]Gal(b1-3)[GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31298840/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-3)]Gal(b1-3)[GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38975756/,9823
 GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)[GlcNAc(b1-3)]Gal(b1-3)[GlcNAc(a1-4)Gal(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/39824855/,9823
@@ -50242,6 +50381,7 @@ Neu5Ac(a2-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata
 Neu5Ac(a2-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/41929022/,9823
 Neu5Ac(a2-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/42308956/,9823
 Neu5Ac(a2-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32542517/,9823
+Neu5Ac(a2-3)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Neu5Ac(a2-3)Gal(b1-3)GalNAc(b1-4)[Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/6860704/,9823
 Neu5Ac(a2-3)Gal(b1-3)GalNAc(b1-4)[Neu5Ac(a2-8)Neu5Ac(a2-3)]Gal(b1-4)Glc1Cer,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/590943/,9823
 Neu5Ac(a2-3)Gal(b1-3)GalNAc(b1-4)[Neu5Gc(a2-3)]Gal(b1-4)Glc1Cer,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,,9823
@@ -50395,6 +50535,7 @@ Neu5Ac(a2-3/6)Gal(b1-3)GlcNAc(b1-6)[Neu5Ac(a2-3/6)Gal(b1-3)]Gal(b1-4)Glc-ol,Sus_
 Neu5Ac(a2-3/6)Gal(b1-3)[Gal(b1-4)GlcNAc(b1-6)]Gal(b1-4)Glc-ol,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://www.nature.com/articles/s41598-018-23025-x,9823
 Neu5Ac(a2-3/6)Gal(b1-3)[GalNAc(b1-4)GlcNAc(b1-6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/31065629/,9823
 Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-3)Gal(b1-4)GlcNAc(b1-6)[Neu5Ac(a2-3)Gal(b1-3)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32542517/,9823
+Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-3/6)Gal(b1-3)GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/38521783/,9823
 Neu5Ac(a2-3/6)Gal(b1-3/4)GlcNAc(b1-3/6)[Gal(b1-3/4)GlcNAc(b1-3/6)]GalNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/34985888/,9823
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(a1-3)Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://pubmed.ncbi.nlm.nih.gov/32542517/,9823
 Neu5Ac(a2-3/6)Gal(b1-4)GlcNAc(b1-2)Man(a1-3)[Gal(b1-4)GlcNAc(b1-2)Man(a1-6)]Man(b1-4)GlcNAc(b1-4)[Fuc(a1-6)]GlcNAc,Sus_scrofa,Sus,Suidae,Artiodactyla,Mammalia,Chordata,Animalia,Eukarya,https://doi.org/10.1101/2021.08.04.451140,9823

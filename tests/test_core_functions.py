@@ -361,6 +361,9 @@ def test_canonicalize_iupac():
     assert canonicalize_iupac("Fucα1-2Galβ1-4GlcNAcβ1-3(Fucα1-2Galβ1-4GlcNAcβ1-6)Galβ1-4GlcNAcβ1-3Galβ1-4Glcβ-") == "Fuc(a1-2)Gal(b1-4)GlcNAc(b1-3)[Fuc(a1-2)Gal(b1-4)GlcNAc(b1-6)]Gal(b1-4)GlcNAc(b1-3)Gal(b1-4)Glc"
     assert canonicalize_iupac("Gal(z1-z)Gal(b1-3)GalNAc") == "Gal(?1-?)Gal(b1-3)GalNAc"
     assert canonicalize_iupac("Neu9,5Ac(a2-3)Gal(b1-3)GalNAc") == "Neu5Ac9Ac(a2-3)Gal(b1-3)GalNAc"
+    # a position list of methyl groups, also after a residue whose name ends in an anomer's letter, and a linkage written with a comma beside it
+    assert canonicalize_iupac('Rha2,3,4Me3(a1-3)Man') == 'Rha2Me3Me4Me(a1-3)Man' and canonicalize_iupac('Man2Me,3Me(a1-3)Man') == canonicalize_iupac('Man2,3Me2(a1-3)Man') == 'Man2Me3Me(a1-3)Man'
+    assert canonicalize_iupac('Ara2,3S2(a1-3)Gal') == 'Ara2S3S(a1-3)Gal' and canonicalize_iupac('Rhaa1,3Man') == 'Rha(a1-3)Man' and canonicalize_iupac('Neu5Aca2,3Galb1,4Glc') == 'Neu5Ac(a2-3)Gal(b1-4)Glc'
     assert canonicalize_iupac("Neu9Ac,5Ac(a2-3)Gal(b1-3)GalNAc") == "Neu5Ac9Ac(a2-3)Gal(b1-3)GalNAc"
     assert canonicalize_iupac("-3)[aDGalf(1-2)aLRhap(1-4)]bDGalp(1-4)aDGlcp(1-4)bDGlcpA(1-3)Ac(1-2)bDGalpN(1-") == "[Galf(a1-2)Rha(a1-4)]Gal(b1-4)Glc(a1-4)GlcA(b1-3)GalNAc(b1-3)Gal"
     assert canonicalize_iupac("Neu5Ac(a2-z)Gal(b1-3)GalNAc") == "Neu5Ac(a2-3/6)Gal(b1-3)GalNAc"
@@ -1750,6 +1753,12 @@ def test_glycan_to_composition():
     assert result == {'Neu5Ac': 1, 'Hex': 2, '-H2O': 1, 'Ac': 1}
     # a residue that is its core minus water (a lyase's unsaturated uronic acid, an anhydro sugar) counts as the core plus '-H2O'; one whose core glycowork does not know keeps an empty composition
     assert glycan_to_composition("L-4dThrHexA4en(?1-4)Rha3S") == {'HexA': 1, 'dHex': 1, 'S': 1, '-H2O': 1}
+    # a sialic acid lib lacks has the composition of its core and its counted substituents, and the mass glycan_to_mass gives it
+    assert glycan_to_composition('Neu5Gc7Ac8Ac9Ac(a2-6)GalNAc') == {'HexNAc': 1, 'Neu5Gc': 1, 'Ac': 3} and glycan_to_composition('Neu1Me5Gc(a2-6)GalNAc') == {'HexNAc': 1, 'Neu5Gc': 1, 'Me': 1}
+    assert abs(composition_to_mass(glycan_to_composition('Neu5Gc7Ac8Ac9Ac(a2-6)GalNAc')) - glycan_to_mass('Neu5Gc7Ac8Ac9Ac(a2-6)GalNAc')) < 1e-6
+    # substituents written as a position list count one each
+    assert glycan_to_composition('Gal3,4S2(b1-4)Glc') == glycan_to_composition('Gal3S4S(b1-4)Glc') == {'Hex': 2, 'S': 2} and glycan_to_composition('Glc2,3,4Ac3(b1-4)Glc') == {'Hex': 2, 'Ac': 3}
+    assert glycan_to_mass('GalNAc4,6S2(b1-4)GlcA') == glycan_to_mass('GalNAc4S6S(b1-4)GlcA')
     assert glycan_to_composition(canonicalize_iupac('D2S6')) == {'HexA': 1, 'HexN': 1, 'S': 3, '-H2O': 1}
     assert glycan_to_composition("3,6-Anhydro-Gal2S(a1-3)Gal4S") == {'Hex': 2, 'S': 2, '-H2O': 1}
     assert round(glycan_to_mass("3,6-Anhydro-Gal(a1-3)Gal4S"), 4) == 404.0625
@@ -2296,6 +2305,11 @@ def test_composition_to_mass():
     assert abs(composition_to_mass('H5N4E1L1', sialic_derivatization = 'GQ') - composition_to_mass('H5N4A2') - 2 * 75.0473) < 1e-3
     assert abs(composition_to_mass('H5N4E1L1', sialic_derivatization = 'GQ-d5') - composition_to_mass('H5N4E1L1', sialic_derivatization = 'GQ') - 5.0314) < 1e-3
     assert abs(calculate_adduct_mass(get_formula('H5N4E1L1', sialic_derivatization = 'GQ-d5')) - composition_to_mass('H5N4E1L1', sialic_derivatization = 'GQ-d5')) < 1e-6
+    # 3-nitrophenylhydrazine with EDC: a hydrazide on every carboxyl (+135.0433), whatever its linkage; sialyl-Tn on the glycolic acid of an oxidative release, whose carboxyl takes one too, at [M+H]+ 841.2846 (Min et al. 2025)
+    assert abs(composition_to_mass('H5N4E1L1', sialic_derivatization = '3-NPH') - composition_to_mass('H5N4A2') - 2 * 135.0433) < 1e-3
+    assert abs(glycan_to_mass('Neu5Ac(a2-6)GalNAc', sialic_derivatization = '3-NPH', modification = 'glycolate') + 135.0433 + 1.0073 - 841.2846) < 1e-3
+    assert abs(calculate_adduct_mass(get_formula('Neu5Gc(a2-6)GalNAc', sialic_derivatization = '3-NPH')) - glycan_to_mass('Neu5Gc(a2-6)GalNAc', sialic_derivatization = '3-NPH')) < 1e-6
+    assert glycan_to_mass('Neu1Me5Ac(a2-6)GalNAc', sialic_derivatization = '3-NPH') == glycan_to_mass('Neu1Me5Ac(a2-6)GalNAc')  # a methyl ester takes no hydrazide
     assert composition_to_mass('H5N4E1L1', sialic_derivatization = ('dimethylamide', 'amide')) == composition_to_mass({'Hex': 5, 'HexNAc': 4, 'Neu5Ac_a2-6': 1, 'Neu5Ac_a2-3': 1}, sialic_derivatization = ('dimethylamide', 'amide'))
     assert composition_to_mass('H5N4E1L1') == composition_to_mass('H5N4A2')  # without a derivatization, the linkage weighs nothing
     with pytest.raises(ValueError, match = 'linkage'):
@@ -12908,7 +12922,7 @@ def test_gifflar(class_mode):
         df["label"] = df["glycan_type"].apply(lambda x: 0 if x == "N" else 1 if x == "O" else 2)
     train, test = [], []
     valid_samples = []
-    for i, (_, row) in enumerate(df.sample(100, random_state=42).iterrows()):
+    for i, (_, row) in enumerate(df.groupby("label").sample(100 // df["label"].nunique(), random_state=42).iterrows()):
       try:
         d = iupac2mol(row["glycan"])
       except Exception as e:
