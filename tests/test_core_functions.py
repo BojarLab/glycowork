@@ -2357,6 +2357,10 @@ def test_composition_to_mass():
     assert composition_to_mass('H5N4A2', peptide = 'NC[Carbamidomethyl]SK') == composition_to_mass('H5N4A2', peptide = 'NC[+C2H3NO]SK')
     assert composition_to_mass('H5N4A2', peptide = 'NC[Methylthio]SK') == composition_to_mass('H5N4A2', peptide = 'NC[+CH2S]SK')
     assert composition_to_mass('H5N4A2', peptide = 'NC[Carboxymethyl]SK') == composition_to_mass('H5N4A2', peptide = 'NC[+C2H2O2]SK')
+    # an amine iodoacetamide alkylated twice, and the homoserine lactone and homoserine a chain cleaved behind an alkylated Met ends in (Unimod 1290, 11, and 10)
+    for peptide, plain, delta in (('NVSK[Dicarbamidomethyl]', 'NVSK', 114.042927), ('GNASM[Met->Hsl]', 'GNASM', -48.003371), ('GNASM[Met->Hse]', 'GNASM', -29.992806)):
+        assert abs(composition_to_mass('H5N2', peptide = peptide) - composition_to_mass('H5N2', peptide = plain) - delta) < 1e-5
+    assert get_formula('H5N2', peptide = 'GNASM[Met->Hse]') == get_formula('H5N2', peptide = 'GNASM[Met->Hsl][+H2O]')
     assert get_formula('H5N4', peptide = 'N[Deamidated]GTK') == get_formula('H5N4', peptide = 'NGTK[+O-HN]') == 'C78H131N9O53'
     with pytest.raises(ValueError, match = 'Unknown peptide modification'):
         composition_to_mass('H5N4', peptide = 'N[Foo]K')

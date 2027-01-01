@@ -2,7 +2,7 @@
 
 ## [1.13.0]
 - The desktop app adjusts comparisons for the samples' variables (`~ group + C(day)`), reads sample tables, and tests trends over time (ca0bfa6)
-- Bumped `viscose` requirement to `0.4.5` (d9df091)
+- Bumped `viscose` requirement to `0.4.6` (d9df091)
 
 ### motif
 #### processing
@@ -39,7 +39,7 @@
 - `get_class` and `enforce_class` call a chitobiose core N when its distal GlcNAc carries a branch (`Man(b1-4)[Fuc(a1-3)]GlcNAc(b1-4)[Gal(b1-4)Fuc(a1-6)]GlcNAc`) (51c7758)
 - `canonicalize_iupac` keeps a methylphosphate on its position (`Man6PMe`, was `ManMe6P`) (51c7758)
 - `get_class` no longer calls a glycan that ends in an anhydro sugar (`IdoA2S(a1-4)2,5-Anhydro-Man`) an O-glycan (0d1298d)
-- `canonicalize_iupac` reads position lists of methyl groups (`Rha2,3,4Me3` is `Rha2Me3Me4Me`) ()
+- `canonicalize_iupac` reads position lists of methyl groups (`Rha2,3,4Me3` is `Rha2Me3Me4Me`) (ef9dee9)
 
 ##### Deprecated ⚠️
 
@@ -47,16 +47,17 @@
 ##### Added ✨
 - `get_ion_mzs` and `mz_to_composition` take the adducts `Ca2+` and `Mg2+` (`[M+Ca]2+`) (51c7758)
 - `PEPTIDE_MODIFICATIONS` knows `Carboxymethyl` (050a9d8)
+- `PEPTIDE_MODIFICATIONS` knows `Dicarbamidomethyl`, `Met->Hsl`, and `Met->Hse` ()
 - `composition_to_mass`, `glycan_to_mass`, and `get_formula` take `sample_prep = 'deuteroperacetylated'` (CD3CO acetyls) (0d1298d)
-- `composition_to_mass`, `glycan_to_mass`, and `get_formula` take `sialic_derivatization = '3-NPH'` (3-nitrophenylhydrazides of sialic acids) ()
+- `composition_to_mass`, `glycan_to_mass`, and `get_formula` take `sialic_derivatization = '3-NPH'` (3-nitrophenylhydrazides of sialic acids) (ef9dee9)
 
 ##### Fixed 🐛
 - `map_to_basic`, and with it `glycan_to_composition` and `structure_to_basic`, maps furanoses (`Araf`, `Fruf6P`), ketoses (`Fru`) and apiose to their mass class, so their glycans no longer get an empty composition (9af7ba4)
 - `map_to_basic`, `glycan_to_composition` and `composition_to_mass` know the 6-deoxy-HexNAc class `dHexNAc` (`QuiNAc`, `FucNAc`, `RhaNAc`, `6dTalNAc`, `6dAltNAc`, `FucfNAc`), so their glycans no longer get an empty composition; `get_possible_monosaccharides` and `de_wildcard_glycoletter` take it as a wildcard (dcc94e8)
 - Peracetylated masses and formulas acetylate the nitrogen of an N-sulfated hexosamine (`GlcNS`) (0d1298d)
 - `get_formula({}, sample_prep = 'deuteropermethylated')` gives the reducing end's formula (raised an `AttributeError`) (0d1298d)
-- `glycan_to_composition` and `glycan_to_mass` count every substituent of a position list (`Gal3,4S2` has two sulfates) ()
-- `glycan_to_composition` counts sialic acids outside `lib` (`Neu5Gc7Ac8Ac9Ac` raised a `ValueError`) ()
+- `glycan_to_composition` and `glycan_to_mass` count every substituent of a position list (`Gal3,4S2` has two sulfates) (ef9dee9)
+- `glycan_to_composition` counts sialic acids outside `lib` (`Neu5Gc7Ac8Ac9Ac` raised a `ValueError`) (ef9dee9)
 
 #### annotate
 ##### Added ✨
