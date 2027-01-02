@@ -1610,6 +1610,26 @@ def test_molecule_graph_matches_rdkit():
         assert mine == theirs, glycan
 
 
+@pytest.mark.parametrize('glycan, smiles', [
+    ('Glc2GroA', 'OC1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1OC(=O)C(O)CO'),  # the glyceryl ester of gellan, not GlcA with a glycerol ether
+    ('Glc1GroA', 'OC(=O)C(CO)OC1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O'),  # glucosylglycerate, a glycoside
+    ('QuiNAc4NGroA', 'OC1O[C@H](C)[C@@H](NC(=O)C(O)CO)[C@H](O)[C@H]1NC(C)=O'),
+    ('ManNAc4PGroA', 'OC1O[C@H](CO)[C@@H](OP(=O)(O)OC(CO)C(=O)O)[C@H](O)[C@@H]1NC(C)=O'),
+    ('GalNAc3PGroAN', 'OC1O[C@H](CO)[C@H](O)[C@H](OP(=O)(O)OC(CO)C(N)=O)[C@H]1NC(C)=O'),
+    ('GlcA1PGroA6N', 'OC(=O)C(O)COP(=O)(O)OC1O[C@H](C(=O)N)[C@@H](O)[C@H](O)[C@H]1O')])
+def test_smiles_glyceric_acid(glycan, smiles):
+    assert glycan_to_smiles(glycan) == smiles
+    assert smiles_to_iupac(smiles) == glycan
+
+
+def test_smiles_glyceric_acid_is_no_uronic_acid():
+    assert glycan_to_smiles('Glc6PGroAc') == glycan_to_smiles('GlcAc6PGro')  # an acetylated PGro
+    assert 'C(=O)O' in glycan_to_smiles('GlcAGro')  # the A before a group still oxidizes the sugar
+    assert glycan_to_mass('Glc6PGroA') == pytest.approx(348.0458, abs = 0.001)  # raised without a primary alcohol to oxidize
+    with pytest.raises(GlycanSMILESError):
+        smiles_to_iupac('OCC(O)C(=O)OC1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O')  # the anomeric ester is not Glc1GroA
+
+
 def test_molecule_graph_is_self_consistent():
     for glycan, expected in KNOWN:
         molecule = glycan_to_molecule(glycan)

@@ -175,6 +175,8 @@ SUBSTITUENTS = {  # modification: (form replacing a hydroxyl, form replacing an 
     # azidoacetyl, the bioorthogonal handle of metabolic chemical reporters (GalNAz, GlcNAz, ManNAz and the Neu5Az cells make of it), and aminoacetyl (glycyl), the amine
     # a thiol (DTT) or a phosphine (TCEP) reduces it to during sample preparation (Neu5Gly, GlcNGly)
     'Az': ('OC(=O)CN=[N+]=[N-]', 'NC(=O)CN=[N+]=[N-]'), 'NAz': ('NC(=O)CN=[N+]=[N-]', 'NC(=O)CN=[N+]=[N-]'), 'Gly': ('OC(=O)CN', 'NC(=O)CN'),
+    # glyceric acid, an ester or amide on a ring carbon (gellan's Glc2GroA6Ac, QuiNAc4NGroA); its phosphate sits on O-2, as in the glyceramide 2-phosphate (PGroAN) of P. alcalifaciens O22
+    'GroA': ('OC(=O)C(O)CO', 'NC(=O)C(O)CO'), 'NGroA': ('NC(=O)C(O)CO', 'NC(=O)C(O)CO'), 'PGroA': ('OP(=O)(O)OC(CO)C(=O)O', None), 'PGroAN': ('OP(=O)(O)OC(CO)C(N)=O', None),
     'NSer': ('NC(=O)[C@H](CO)N', 'NC(=O)[C@H](CO)N'), 'NThr': ('NC(=O)[C@H]([C@@H](C)O)N', 'NC(=O)[C@H]([C@@H](C)O)N'),
 }
 SUBSTITUENTS |= {  # acyl chains as in lipid A or Glc1Ole6Ac, and halogens that replace a hydroxyl outright as in Fuc2F
@@ -187,6 +189,7 @@ SUBSTITUENTS |= {'N' + name: (SUBSTITUENTS[name][1],) * 2 for name in ('Dco', 'L
 ANOMERIC = {  # what a modification on the anomeric position replaces that whole anomeric oxygen with
     'S': 'OS(=O)(=O)O', 'P': 'OP(=O)(O)O', 'PP': 'OP(=O)(O)OP(=O)(O)O', 'Me': 'CO', 'Ac': 'CC(=O)O', 'Et': 'CCO', 'EtN': 'NCCO',
     'Gc': 'OCC(=O)O', 'Fo': 'C(=O)O', 'Gro': 'OCC(O)CO', 'PEtN': 'NCCOP(=O)(O)O', 'PCho': 'C[N+](C)(C)CCOP(=O)([O-])O',
+    'GroA': 'OC(=O)C(CO)O', 'PGroA': 'OC(=O)C(O)COP(=O)(O)O',  # glycosides of O-2, as in the Glc(a1-2)glycerate that mycobacterial methylglucose LPS starts from, and the 3-phosphoglycerate of moenomycin
     'PGro': 'OCC(O)COP(=O)(O)O', 'PPEtN': 'NCCOP(=O)(O)OP(=O)(O)O', 'Cer': 'CCCCCCCCCCCCC/C=C/[C@@H](O)[C@@H](NC(=O)CCCCCCCCCCCCCCC)CO',
     'N': 'N', 'NAc': 'CC(=O)N', 'NMe': 'CN', 'NGc': 'OCC(=O)N', 'NS': 'OS(=O)(=O)N', 'NFo': 'C(=O)N',
     'F': 'F', 'Cl': 'Cl', 'Br': 'Br', 'I': 'I', 'But': 'CCCC(=O)O', 'Lau': 'C' * 11 + 'C(=O)O', 'Myr': 'C' * 13 + 'C(=O)O',
@@ -225,7 +228,7 @@ _MOD_NAMES = set(SUBSTITUENTS) | set(CARBOXYL) | {'A'} | {'O' + m for m in SUBST
 _SKELETON_RE = re.compile(r'(?:([DL]{2})-?)?((?:\d+,)*\d+d)?(?:(\d+)e)?(?:((?:' + '|'.join(FISCHER) + r')*)(' + '|'.join(CARBONS) + r')|(' + '|'.join(sorted(
     set(SKELETONS) | set(ALDITOLS), key = len, reverse = True)) + r'))(f?)((?:\d+(?:Ulo|en))*)')  # glycero letters, deoxy and epimer positions, then configurations and chain length or a named skeleton, ring, keto and ene positions
 _PREFIX_RE = re.compile(r'([DL])-|(\d+),(\d+)-Anhydro-')
-_MOD_RE = re.compile(r'(\d*)(' + '|'.join(sorted(_MOD_NAMES, key = len, reverse = True)) + r')')
+_MOD_RE = re.compile(r'(\d*)(' + '|'.join(sorted(_MOD_NAMES, key = len, reverse = True)) + r')(?![a-z])')  # PGroAc is an acetylated PGro, not a PGroA
 _OPTIONS_RE = re.compile(r'\d+(?:/\d+)+(?=[A-Z])')  # the positions a group may sit on, as in Gal3/6S or Glc3/6P-ol
 _ATOM_RE = re.compile(r'\[[^\]]*\]|Br|Cl|[BCNOPSFI]')
 _SLOT_RE = re.compile(r'\{p(\d)\}')
@@ -989,18 +992,18 @@ def _fragment_key(atom: int, # Atom to serialize
 _MODIFICATIONS = {}
 
 
-def _modification_table() -> dict: # {heteroatom, or 'acid' for what replaces a carboxyl's hydroxyl: {canonical fragment: modification}}
+def _modification_table() -> dict: # {heteroatom, 'acid' for what replaces a carboxyl's hydroxyl, or 'anomeric' for what replaces an anomeric oxygen: {canonical fragment: modification}}
     "Invert the substituent table by serializing every group the way perception will see it"
     if _MODIFICATIONS:
         return _MODIFICATIONS
-    _MODIFICATIONS.update({element: {} for element in _HOLDERS + ('acid',)})
+    _MODIFICATIONS.update({element: {} for element in _HOLDERS + ('acid', 'anomeric')})
     groups = [(None, name[1:] if name.startswith('N') and len(name) > 1 else name, form) for name, forms in SUBSTITUENTS.items() for form in forms if form is not None]  # the leading N is put back only where the skeleton lacks one
-    for table, name, form in groups + [('acid', name, form) for name, form in CARBOXYL.items()]:  # a carboxyl's groups keep CARBOXYL's names: its EtN is ethanolamine's amide, not an amine's NEtN
+    for table, name, form in groups + [('acid', name, form) for name, form in CARBOXYL.items()] + [('anomeric', name, form) for name, form in ANOMERIC.items() if form[-1] == 'O']:  # a carboxyl's groups keep CARBOXYL's names: its EtN is ethanolamine's amide, not an amine's NEtN
         atoms, bonds, rings, neighbors = parse_smiles(form)
         adjacency, orders = _adjacency(atoms, bonds), {}
         for first, second, order in bonds:
             orders[(first, second)] = orders[(second, first)] = order
-        _MODIFICATIONS[table or atoms[0][0]].setdefault(_fragment_key(0, None, atoms, adjacency, orders, set()), name)
+        _MODIFICATIONS[table or atoms[0][0]].setdefault(_fragment_key(len(atoms) - 1 if table == 'anomeric' else 0, None, atoms, adjacency, orders, set()), name)  # an anomeric group ends at its oxygen
     return _MODIFICATIONS
 
 
@@ -1362,7 +1365,10 @@ def _link_through_root(residues: list, # Perceived residues
             if owner is None:
                 group.add(other)
                 stack.append(other)
-    name = (_bridge_table() if hosts else _modification_table()[elements[residue['root']]]).get(_fragment_key(residue['root'], carbon, atoms, adjacency, orders, {other for owner, other in hosts}))
+    key, element = _fragment_key(residue['root'], carbon, atoms, adjacency, orders, {other for owner, other in hosts}), elements[residue['root']]
+    name = (_bridge_table() if hosts else _modification_table()[element]).get(key)
+    if element == 'O' and not hosts and (name is None or name in ANOMERIC):  # GroA is an ester on a ring carbon, but a glycoside on the anomeric one
+        name = _modification_table()['anomeric'].get(key)
     if len(hosts) == 1 and name:  # the group belongs to this residue and the bond to its parent, as glycan_to_smiles writes Glc1PGro(a1-6)
         (owner, other), = hosts
         if residues[owner]['root'] in group:  # both anomeric oxygens in one diester, as in Ara1P4N(b1-1)GlcN: which side is the branch is settled once every other link is known
