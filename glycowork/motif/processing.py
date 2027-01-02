@@ -32,13 +32,13 @@ replace_dic = {'αα': 'a', 'alpha': 'a', 'beta': 'b', 'Nac': 'NAc', 'nac': 'NAc
                '–': '-', ' ': '', 'ß': 'b', '.': '', '→': '-', '->': '-', '*': '', 'Ga(': 'Gal(', 'aa': 'a', 'bb': 'b', 'PCho': 'PCho', 'Pc': 'PCho', 'PC': 'PCho', 'Rhap': 'Rha', 'Quip': 'Qui', 'Sorp': 'Sor', 'Tagp': 'Tag',
                'Glcp': 'Glc', 'Galp': 'Gal', 'Manp': 'Man', 'Fucp': 'Fuc', 'Neup': 'Neu', 'a?': 'a1', 'Kdop': 'Kdo', 'Abep': 'Abe', 'Kdnp': 'Kdn', 'KDNp': 'Kdn', 'GlN': 'GlcN', 'Altp': 'Alt', 'Allp': 'All',
                '5Ac4Ac': '4Ac5Ac', '(-)': '(?1-?)', '(?-?)': '(?1-?)', '?-?)': '1-?)', '5ac': '5Ac', '-_': '-?', 'Idop': 'Ido', 'Xylp': 'Xyl', 'Gulp': 'Gul', '-Cer': '1Cer', 'bCer': '1Cer', 'βCer': '1Cer', "'Cer": 'Cer', '↔': '-', '(z': '(?', '-z)': '-?)', '-glcp': '-Glc',
-               'lXGc?': 'Gc', 'lXGc': 'Gc', 'lXAc?': 'Ac', 'lXAc': 'Ac', 'CER': 'Cer', 'anh': '-Anhydro-', 'euac': 'eu5Ac', '⍺': 'a'}
+               'lXGc?': 'Gc', 'lXGc': 'Gc', 'lXAc?': 'Ac', 'lXAc': 'Ac', 'CER': 'Cer', 'anh': '-Anhydro-', 'euac': 'eu5Ac', '⍺': 'a', 'Xlu': 'Xul'}  # Xlu was glycowork's name for xylulose up to 1.12
 CANONICALIZE = re.compile('|'.join(map(re.escape, sorted(replace_dic.keys(), key = len, reverse = True))))
 _POST_PROCESS = {'u5Ac(b1': 'u5Ac(b2', 'u5Gc(b1': 'u5Gc(b2', 'Fuc(?': 'Fuc(a',
                  'GalS': 'GalOS', 'GlcS': 'GlcOS', 'GlcNAcS': 'GlcNAcOS', 'GalNAcS': 'GalNAcOS', 'SGal': 'GalOS', 'Kdn(?': 'Kdn(a', '5Ac(a2-?': '5Ac(a2-3/6', '5Gc(a2-?': '5Gc(a2-3/6',
                  'Kdn(a1': 'Kdn(a2', 'Kdn(b1': 'Kdn(b2', '(x': '(?', 'manHep': 'ManHep', 'amino': 'N'}
 _MOD_NAMES = 'OPPEtN|OPEtN|PPEtN|PEtN|OPCho|PCho|NAc|NGc|NAm|NFo|NMe|NS|OAc|OMe|OS|OPOMe|OPMe|OPP|OP|PMe|PP|CMe|Lac|Pyr|SH|Ac|Gc|Me|Et|Fo|A|N|S|P'
-_MOD_UNIT = re.compile(rf'\d+(?:EtN|GroN|{_MOD_NAMES}|[A-Z][a-z]*)|{_MOD_NAMES}|[A-Z]')  # a numbered ethanolamine (Gal6EtN) or serinol amide (GalA6GroN) is one unit, not 6Et or 6Gro plus an amine
+_MOD_UNIT = re.compile(rf'\d+(?:EtN|GroA(?![a-z])|GroN|NLac|{_MOD_NAMES}|[A-Z][a-z]*)|{_MOD_NAMES}|[A-Z]')  # a numbered ethanolamine (Gal6EtN), glyceric acid (Rha2GroA), serinol amide (GalA6GroN), or N-lactoyl (QuiNAc4NLac) is one unit, not 6Et, 2Gro, 6Gro, or 4N plus an amine, an acid, or a lactyl
 CSDB_COMMENT = re.compile(r'\s*//.*$')
 CSDB_SUBSTITUENT = re.compile(r'\bSubst\b', flags = re.IGNORECASE)
 COMMON_ENANTIOMER = {"L-Fuc": "Fuc", "D-Gal": "Gal", "D-Man": "Man", "D-Glc": "Glc", "L-Alt": "Alt", "L-All": "All", "L-Ara": "Ara", "D-Gul": "Gul", "D-Lyx": "Lyx",
@@ -79,7 +79,7 @@ _CLASS_POOLS = {
 _N_CORE_BRANCHED = re.compile(r'Man\(b1-4\)(?:\[[^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*\])*GlcNAc(?:\(b1-4\)(?:\[[^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*\])*GlcNAc)?$')  # a chitobiose core whose GlcNAc carry branches: Fuc(a1-3/6), Gal(b1-4)Fuc(a1-6), two fucoses, a core fucose on the distal GlcNAc
 # the furanoses (Araf), ketoses (Fru, Fruf) and apiose with the formula of a class, which map_to_basic counts to it, so that its wildcard matches them; de_wildcard_glycoletter draws none of them
 OTHER_FORMS = {'Hex': {'Glcf', 'Manf', 'Altf', 'Hexf', 'Fru', 'Fruf', 'Psi', 'Psif', 'Sor', 'Sorf', 'Tag', 'Tagf'}, 'dHex': {'Fucf', 'Rhaf', '6dAltf', '6dTalf'},
-               'HexNAc': {'GlcfNAc', 'GalfNAc', 'ManfNAc'}, 'dHexNAc': {'FucfNAc'}, 'Pen': {'Araf', 'Xylf', 'Ribf', 'Lyxf', 'Penf', 'Api', 'Apif', 'Xlu', 'Xluf'}}
+               'HexNAc': {'GlcfNAc', 'GalfNAc', 'ManfNAc'}, 'dHexNAc': {'FucfNAc'}, 'Pen': {'Araf', 'Xylf', 'Ribf', 'Lyxf', 'Penf', 'Api', 'Apif', 'Xul', 'Xulf'}}
 _OTHER_FORM_NAMES = frozenset().union(*OTHER_FORMS.values())
 # a class holds its members written with a D-/L- prefix too, as the rarer enantiomer (L-Gal, D-Rha) is of the class
 _WILDCARD_MONO = {k: frozenset(m for x in v for m in (x, f'D-{x}', f'L-{x}')) for k, v in {
@@ -546,16 +546,16 @@ def IUPAC_to_SMILES(glycan_list: str | list[str] # List of IUPAC-condensed glyca
 iupac_to_smiles = IUPAC_to_SMILES
 
 
-_CSDB_ULOSONIC = ('Neu', 'Kdn', 'Kdo', 'Ko', 'Pse', 'Leg', '4eLeg', '8eLeg', 'Aci', 'Dha')  # carboxyl carbon 1
-_CSDB_KETOSES = _CSDB_ULOSONIC + ('Fru', 'Psi', 'Sor', 'Tag', 'Sed', 'Xlu', 'Rul')  # anomeric carbon 2
-_CSDB_IMPLIED_N = {'Neu': (5,), 'Pse': (5, 7), 'Leg': (5, 7), '4eLeg': (5, 7), '8eLeg': (5, 7), 'Aci': (5, 7), 'Mur': (2,)}  # base names that carry their amino groups, so CSDB writes only their acyls (Ac(1-5)aXNeup)
+_CSDB_ULOSONIC = ('Neu', 'Kdn', 'Kdo', 'Ko', 'Pse', 'Leg', '4eLeg', '8eLeg', 'Aci', '8eAci', 'Dha')  # carboxyl carbon 1
+_CSDB_KETOSES = _CSDB_ULOSONIC + ('Fru', 'Psi', 'Sor', 'Tag', 'Sed', 'Xul', 'Rul')  # anomeric carbon 2
+_CSDB_IMPLIED_N = {'Neu': (5,), 'Pse': (5, 7), 'Leg': (5, 7), '4eLeg': (5, 7), '8eLeg': (5, 7), 'Aci': (5, 7), '8eAci': (5, 7), 'Mur': (2,)}  # base names that carry their amino groups, so CSDB writes only their acyls (Ac(1-5)aXNeup)
 _CSDB_X = _CSDB_ULOSONIC + ('Abe', 'Tyv', 'Par', 'Asc', 'Col')  # names that fix their own configuration, which CSDB marks X (aXKdop, aXColp)
 _CSDB_SUPERCLASS = ('Hex', 'dHex', 'Pen', 'Hep', 'Oct', 'Non')  # no known configuration or ring size
 _CSDB_GENERIC = r'(?:\d(?:,\d)*d)?(?:[DL]{2})?[A-Z][a-z]{2}(?:Hex|Hep|Oct|Non)'  # 6dAraHex, 4dThrHex, LDManHep, which CSDB writes with a lower-case configurational prefix (6daraHex, LDmanHep)
 _CSDB_GROUP = r'(?:PP?)?(?:EtN|GroA|GroN|Cho|Gro|Me)(?![a-z])|[A-Z][a-z]+|PP|P|S'
 _CSDB_CHIRAL = ('Ala', 'Ser', 'Thr', 'Lys', 'Asp', 'Glu', 'Hse', 'Gro', 'Pyr')  # substituents with anomer x and a configuration, which glycowork does not hold (x?Ala)
-_CSDB_ACHIRAL = ('EtN', 'Cho', 'Gly', 'Etg')  # xXEtN
-_CSDB_NONSUGAR = re.compile(rf"x[DLXRS?](?:{'|'.join(_CSDB_ACHIRAL + tuple(c for c in _CSDB_CHIRAL if c != 'Gro') + ('Lac', 'GroA', 'GroN'))})")  # substituents, never a sugar
+_CSDB_ACHIRAL = ('EtN', 'Cho', 'Gly', 'Etg', 'Mal')  # xXEtN
+_CSDB_NONSUGAR = re.compile(rf"x[DLXRS?](?:{'|'.join(_CSDB_ACHIRAL + tuple(c for c in _CSDB_CHIRAL if c != 'Gro') + ('Lac', 'GroA', 'GroN'))})\??|l[DLXRS?]GroA")  # substituents, never a sugar, also with the ? of an unknown ring size (xLAla?); CSDB files glyceric acid with its lipids (lDGroA)
 _CSDB_LINEAR = re.compile(r'(?:^|[\[\],)>])[abx?][DLX?][\dA-Za-z,-]*(?:\((?:\d|\?)[NCS]?-|$)')  # a CSDB residue (aDGlcp, xXEtN, xD2,5anhMan-ol) before its linkage or at the reducing end, also after an alternative (<<...>>?DManp)
 
 
@@ -563,7 +563,7 @@ _CSDB_LINEAR = re.compile(r'(?:^|[\[\],)>])[abx?][DLX?][\dA-Za-z,-]*(?:\((?:\d|\
 def _csdb_stems() -> tuple[MappingProxyType, re.Pattern, re.Pattern]: # Default configuration per name (read-only, as it is cached), glycowork residue pattern, CSDB residue pattern
     "Residue names CSDB Linear shares with glycowork, from smiles.ENANTIOMER, which smiles.py builds on this module"
     from glycowork.motif.smiles import ENANTIOMER
-    stems = ENANTIOMER | {k[:-1]: v for k, v in ENANTIOMER.items() if k.endswith('f') and k[:-1] not in ENANTIOMER} | dict.fromkeys(_CSDB_SUPERCLASS + ('Gro',), '?') | {'8eLeg': 'D', 'Ery': 'D', 'Thre': 'D', 'Ace': 'L', 'Rul': 'D', 'Xlu': 'D'}
+    stems = ENANTIOMER | {k[:-1]: v for k, v in ENANTIOMER.items() if k.endswith('f') and k[:-1] not in ENANTIOMER} | dict.fromkeys(_CSDB_SUPERCLASS + ('Gro',), '?') | {'8eLeg': 'D', '8eAci': 'L', 'Ery': 'D', 'Thre': 'D', 'Ace': 'L', 'Rul': 'D', 'Xul': 'D'}
     names = '|'.join(sorted((k for k in stems if not (k.endswith('f') and k[:-1] in stems)), key = len, reverse = True))
     return (MappingProxyType(stems), re.compile(rf'(?:(\d,\d)-Anhydro-)?(?:([DL])-)?({names}|{_CSDB_GENERIC})(f?)(.*?)(-ol|-onic|-aric)?'),
             re.compile(rf'([abx?l])([DLXRS?])(?:(\d,\d)anh)?({names}|(?:\d(?:,\d)*d)?(?:[DL]{{2}})?[a-z]{{3}}(?:Hex|Hep|Oct|Non))([pfa?]?)((?:\d+en)*)((?:\d*N)*)(A?)((?:\d+(?:F|Cl|Br|I))*)(-ol|-onic|-aric)?'))
@@ -613,7 +613,7 @@ def _csdb_residue(label: str, # glycowork residue name, such as GlcNAc6S
             halo.append(t.group())
         elif uronic and done.endswith('A') and (t := re.match(rf'()({_CSDB_GROUP})', rest)):  # GalAAla, the amino acid amide of a uronic acid
             subs.append((str(_csdb_carboxyl(stem, uronic, suffix)), t.group(2)))
-        elif t := re.match(rf'(\d+|O)({_CSDB_GROUP})', rest):
+        elif t := re.match(rf'(\d+|O)(?!PGroAN(?![a-z]))({_CSDB_GROUP})', rest):  # the N of a glyceramide phosphate (GalNAc3PGroAN) is no amino group of the sugar
             subs.append(('?' if t.group(1) == 'O' else t.group(1), t.group(2)))
         else:
             raise ValueError(f"'{label}' in '{glycan}' has modifications ('{rest}') CSDB Linear cannot write.")
@@ -634,8 +634,8 @@ def _csdb_substituent(group: str # glycowork substituent, such as Ac, PEtN, or L
     if group in ('P', 'S', 'PP'):
         return '', '-'.join(group) + '-', ''
     bridge, group = re.fullmatch(r'(PP|P)?(?=[A-Z])(.*)', group).groups()
-    name = f"x?{group}" if group in _CSDB_CHIRAL else f"xX{group}" if group in _CSDB_ACHIRAL else {'Lac': 'xRLac', 'Hb': 'l?3HOBut'}.get(group, group)  # glycowork's Lac is the (R)-lactyl ether, its Hb the 3-hydroxybutyryl CSDB files as a lipid (lR3HOBut)
-    return name, '-'.join(bridge) + '-' if bridge else '', '2' if group in ('Lac', 'Pyr') and not bridge else '1'
+    name = f"x?{group}" if group in _CSDB_CHIRAL else f"xX{group}" if group in _CSDB_ACHIRAL else {'Lac': 'xRLac', 'Hb': 'l?3HOBut', 'GroA': 'l?GroA', 'GroN': 'x?GroN'}.get(group, group)  # glycowork's Lac is the (R)-lactyl ether, its Hb the 3-hydroxybutyryl CSDB files as a lipid (lR3HOBut), as it does glyceric acid (lDGroA)
+    return name, '-'.join(bridge) + '-' if bridge else '', '2' if group in ('Lac', 'Pyr') and not bridge or group == 'GroA' and bridge else '1'  # the phosphate of PGroA sits on O-2 of glyceric acid, lDGroA(2-P-6)
 
 
 def glycan_to_csdb(glycan: str # Glycan in IUPAC-condensed format
@@ -679,10 +679,10 @@ def glycan_to_csdb(glycan: str # Glycan in IUPAC-condensed format
         if donor is None and (ag := next((s for s in subs if s[0] == c1 and s[1] != 'NH2' and not open_chain or open_chain and s[1] in ('P', 'PP')), None)):  # Glc1Cer, Manf1Me, GlcN1P, Rib5P-ol: what the reducing end is linked to, which CSDB writes last
             subs.remove(ag)
             name, bridge, _ = _csdb_substituent(ag[1])
-            aglycone = f"({ag[0]}-{bridge}{'1' if ag[1] in ('Cer', 'Me') else '?'}){'CER' if name == 'Cer' else name}" if name else f"({ag[0]}-{bridge[:-1]}"
+            aglycone = f"({ag[0]}-{bridge}{'1' if ag[1] in ('Cer', 'Me') else '2' if ag[1] == 'GroA' else '3' if ag[1] == 'PGroA' else '?'}){'CER' if name == 'Cer' else name}" if name else f"({ag[0]}-{bridge[:-1]}"  # Glc1GroA is the glycoside of O-2 of glyceric acid, Glc1PGroA its 3-phosphate
         for p, g in subs:
             name, bridge, d = _csdb_substituent(g)
-            d = '2' if p == str(carboxyl) and g in _CSDB_CHIRAL[:7] + ('Gly',) else d  # an amino acid amide of the carboxyl group links through its 2-amino group, xLThr(2-6)
+            d = '2' if p == str(carboxyl) and g in _CSDB_CHIRAL[:7] + ('Gly', 'GroN') else d  # an amino acid or serinol amide of the carboxyl group links through its 2-amino group, xLThr(2-6), x?GroN(2-6)
             kids.append((2, p, f"{name}({d}-{bridge}{p})" if name else f"{bridge}{p})", name or bridge))
         main = min(kids, key = lambda k: (k[0], rank(k[1]), k[3])) if kids else None  # a sugar chain before a pyruvate before a substituent, then the lower position (CSDB's rules)
         side = sorted((k for k in kids if k is not main), key = lambda k: (-rank(k[1]), k[3]))  # side chains share one bracket, the higher position first
@@ -693,9 +693,9 @@ def glycan_to_csdb(glycan: str # Glycan in IUPAC-condensed format
 
 
 def _csdb_tree(csdb: str # Glycan in CSDB Linear
-               ) -> list[list]: # Residues as [name, parent index, linkage text], in written order, so the reducing end is last
+               ) -> list[list]: # Residues as [name, parent index, linkage text, bracket depth], in written order, so the reducing end is last
     "Parses CSDB Linear into a tree, merging alternative positions of one residue (<<A(1-3)|A(1-4)>>) into A(1-3/4)"
-    csdb = re.sub(r'(?<!\d)\d*%', '', re.sub(r'\s*//.*$', '', csdb.strip()))  # comments, and the amounts of non-stoichiometric residues (40%Ac, %P), which glycowork writes as present
+    csdb = re.sub(r'(?<!\d)\d*%|(?<=Gro)\?(?=[AN]\()', '', re.sub(r'\s*//.*$', '', csdb.strip()))  # comments, the amounts of non-stoichiometric residues (40%Ac, %P), which glycowork writes as present, and the unknown ring size of glyceric acid and serinol (lDGro?A, x?Gro?N)
 
     def merge(m: re.Match) -> str:
         alts = [re.fullmatch(r'(.+?)\(([\d?]+)-((?:[PS]-)*)([\d?]+)\)', a) for a in m.group(1).split('|')]
@@ -720,7 +720,7 @@ def _csdb_tree(csdb: str # Glycan in CSDB Linear
             levels[-1][0].extend(levels[-1][1])
             levels[-1][1].clear()
         else:
-            nodes.append([m.group(1).replace('-', ''), None, f"-{m.group(2)}"] if m.group(1) else [m.group(3), None, m.group(4)])
+            nodes.append(([m.group(1).replace('-', ''), None, f"-{m.group(2)}"] if m.group(1) else [m.group(3), None, m.group(4)]) + [len(levels) - 1])
             for k in levels[-1][1]:
                 nodes[k][1] = len(nodes) - 1
             levels[-1][1][:] = [len(nodes) - 1] if nodes[-1][2] is not None else []
@@ -748,7 +748,7 @@ def _csdb_label(token: str, # CSDB residue, such as aDGlcpN
     amide = 'NH2' in by_pos.get(str(carboxyl), [])
     numbered = [(int(e), f"{e}en") for e in re.findall(r'\d+', en)] + [(int(re.match(r'\d+', h).group()), h) for h in re.findall(r'\d+[A-Z][a-z]?', halo)]
     numbered += [(p, f"{p}N" + ''.join(by_pos.pop(str(p), []))) for p in amines if p != 2]
-    numbered = [t for _, t in sorted(numbered + [(99 if p == '?' else int(p), f"{'O' if p == '?' else p}{g}") for p, gs in by_pos.items() for g in gs if not (g == 'NH2' and p == str(carboxyl))])]
+    numbered = [t for _, t in sorted(numbered + [(99 if p == '?' else int(p.split('/')[0]), f"{'O' if p == '?' else p}{g}") for p, gs in by_pos.items() for g in gs if not (g == 'NH2' and p == str(carboxyl))])]
     acid = 'A' if uronic else ''
     if acyl2 is None:
         leads = [(acid, [])]  # (start of the name, numbered parts it adds), the default spelling first
@@ -777,15 +777,19 @@ def _csdb_label(token: str, # CSDB residue, such as aDGlcpN
 
 def csdb_to_iupac(csdb: str # Glycan in CSDB Linear
                   ) -> str: # Basic IUPAC-condensed format
-    "Convert glycan from CSDB Linear (Carbohydrate Structure Database), such as bDGalp(1-4)[Ac(1-2)]bDGlcpN, to barebones IUPAC-condensed format"
-    nodes = _csdb_tree(csdb)
+    "Convert glycan from CSDB Linear (Carbohydrate Structure Database), such as bDGalp(1-4)[Ac(1-2)]bDGlcpN, to barebones IUPAC-condensed format; a repeating unit, -3)aDGlcp(1-4)bDGalp(1-, ends in a copy of its first residue, Glc(a1-4)Gal(b1-3)Glc"
+    repeat = re.fullmatch(r'-((?:P-)*)([\d?]+)\)(.+)\(([\d?]+)-((?:P-)*)', re.sub(r'\s*//.*$', '', csdb.strip()))  # the phosphate of a phosphodiester between units is written at either end, -P-3)...(1- or -3)...(1-P-
+    nodes = _csdb_tree(repeat.group(3) + (f"({repeat.group(4)}-{bridge[:-1]}" if (bridge := repeat.group(1) + repeat.group(5)) else '') if repeat else csdb)
+    first = next(i for i, n in enumerate(nodes) if not n[3]) if repeat else None  # the residue the next unit is linked to, after the side chains CSDB writes ahead of it
     kids = [[] for _ in nodes]
-    for i, (_, parent, _) in enumerate(nodes):
-        if parent is not None:
-            kids[parent].append(i)
-    sugar = [bool(_csdb_stems()[2].fullmatch(n[0])) and not _CSDB_NONSUGAR.fullmatch(n[0]) and not (re.fullmatch(r'x[DLXRS?]Gro', n[0]) and (not kids[i] or n[1] is None)) for i, n in enumerate(nodes)]  # a glycerol leaf or reducing end is a substituent (GalOPGro, Gal1Gro), a glycerol within a chain a residue
+    for i, n in enumerate(nodes):
+        if n[1] is not None:
+            kids[n[1]].append(i)
+    sugar = [bool(_csdb_stems()[2].fullmatch(n[0])) and not _CSDB_NONSUGAR.fullmatch(n[0]) and not (re.fullmatch(r'x[DLXRS?]Gro', n[0]) and (not kids[i] and i != first or n[1] is None and not repeat)) for i, n in enumerate(nodes)]  # a glycerol leaf or reducing end is a substituent (GalOPGro, Gal1Gro), a glycerol within a chain, also that of repeating units, a residue
     if unknown := [n[0] for i, n in enumerate(nodes) if (not sugar[i] and re.match(r'[abx?][DLXRS?][A-Z\d]', n[0]) and not _CSDB_NONSUGAR.fullmatch(n[0]) and not re.fullmatch(r'x[DLXRS?]Gro', n[0])) or (sugar[i] and _csdb_stems()[2].fullmatch(n[0]).group(5) == 'a') or n[0].startswith('Subst')]:  # CSDB residues glycowork has no name for (xL4dEry-ol, x?Gro-al), open-chain forms (xDGalaN), and aliases (Subst)
         raise ValueError(f"'{csdb}' has residues glycowork cannot hold: {unknown}.")
+    if any(kids[i] or not re.fullmatch(r'[1?]-[\d?/]+|[2?]-P-[\d?/]+', n[2] or '') if n[1] is not None else not all(re.fullmatch(r'[\d?]+-(?:[2?]|P-[3?])', nodes[k][2] or '') for k in kids[i]) for i, n in enumerate(nodes) if re.fullmatch(r'[xl][DLXRS?]GroA', n[0])):  # glycowork's GroA is the ester or amide of glyceric acid and its PGroA the 2-phosphate; at the reducing end they are the glycoside of O-2 and the 3-phosphate
+        raise ValueError(f"'{csdb}' links glyceric acid through positions glycowork has no name for.")
 
     def link(i: int) -> tuple[str, str, str]:
         "Donor carbon, phosphate or sulfate bridge, and acceptor position of a residue's linkage to its parent"
@@ -797,7 +801,7 @@ def csdb_to_iupac(csdb: str # Glycan in CSDB Linear
 
     def group(i: int) -> str:
         "glycowork name of a substituent with whatever it carries (Ac(1-2)xLAla(1-4) to AlaAc)"
-        return re.sub(r'^[xl?][DLXRS?](?=[A-Z\d])', '', nodes[i][0]).rstrip('?').replace('3HOBut', 'Hb') + ''.join(group(k) for k in kids[i])  # lXGc?, xDAla? carry an unknown ring size
+        return re.sub(r'^[xl?][DLXRS?](?=a?[A-Z\d])', '', nodes[i][0]).rstrip('?').replace('3HOBut', 'Hb') + ''.join(group(k) for k in kids[i])  # lXGc?, xDAla? carry an unknown ring size; xDaThr is allo-threonine
 
     def write(i: int, extra: list[tuple[str, str]]) -> tuple[str, str]:
         subs, parts = list(extra), []
@@ -810,10 +814,12 @@ def csdb_to_iupac(csdb: str # Glycan in CSDB Linear
                 subs += [(a, group(k)) for a in re.findall(r'(?:^|:[\d?]+-)([\d?]+)', acc)]
             else:
                 subs.append((acc, ('' if group(k) in ('P', 'S') else bridge) + group(k)))
-        name, anomer = _csdb_label(nodes[i][0], subs)
-        return ''.join(parts[:1]) + ''.join(f'[{p}]' for p in parts[1:]) + name, anomer
+        names[i], anomer = _csdb_label(nodes[i][0], subs)
+        return ''.join(parts[:i != first]) + ''.join(f'[{p}]' for p in parts[i != first:]) + names[i], anomer  # the side chains of a repeating unit's first residue stay in brackets, [Glc(b1-3)]GlcA(a1-3)Man(a1-2)GlcA
 
-    root, extra = len(nodes) - 1, []
+    root, extra, names = len(nodes) - 1, [], {}
+    if repeat and not (sugar[root] and sugar[first]) or any(sugar[k] for i in range(root) if not sugar[i] for k in kids[i]):  # Glc on the serine of GalA6Ser, or GlcA(1-3)Ac(1-2)GalN with its acetyl written into the chain
+        raise ValueError(f"'{csdb}' has a sugar on a substituent or a repeating unit that ends in one, which glycowork cannot read.")
     if nodes[root][0] in ('Und', 'Dol') and len(kids[root]) == 1 and sugar[kids[root][0]]:  # a lipid carrier, which glycowork leaves out as the KCF reader does, keeping its pyrophosphate (GlcNAc1PP)
         d, bridge, _ = link(kids[root][0])
         extra, root = [(d, bridge)] if bridge else [], kids[root][0]
@@ -821,11 +827,12 @@ def csdb_to_iupac(csdb: str # Glycan in CSDB Linear
         if len(kids[root]) != 1 or not sugar[kids[root][0]]:
             raise ValueError(f"'{csdb}' has a reducing end glycowork cannot read.")
         d, bridge, _ = link(kids[root][0])
-        extra, root = [(d, bridge + {'CER': 'Cer'}.get(name := re.sub(r'^[x?][DLXRS?](?=[A-Z])', '', nodes[root][0]), name))], kids[root][0]
+        extra, root = [(d, bridge + {'CER': 'Cer'}.get(name := re.sub(r'^[xl?][DLXRS?](?=[A-Z])', '', nodes[root][0]), name))], kids[root][0]
     elif nodes[root][2]:  # aDGlcpN(1-P, a reducing-end phosphate
         d, bridge, _ = link(root)
         extra = [(d, bridge)]
-    return write(root, extra)[0]
+    text, anomer = write(root, extra)
+    return f"{text}({anomer if anomer in 'ab?' else ''}{repeat.group(4)}-{repeat.group(2)}){names[first]}" if repeat else text
 
 
 def linearcode_to_iupac(linearcode: str # Glycan in LinearCode format
@@ -2647,21 +2654,24 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     if re.search(r'\([abx?αβ]\d', glycan):  # with parenthesized linkages elsewhere, a bare Gal(b1-3)GalNAca1-Ser is left unread, so give it the (a1-)Ser form
         glycan = re.sub(r'(?<=[a-z])([abx?αβ])1-(?=(?:Ser|Thr|Asn)$)', r'(\g<1>1-)', glycan)
     glycan = re.sub(r'(?:\(?[abx?αβ]?1?-\??\)?|-[abx?αβ]-)?(?:Ser/Thr|Thr/Ser)$', '', glycan)  # an either-or peptide attachment names no aglycone: GalNAca1-Ser/Thr to GalNAc
-    if glycan in lib:
+    if glycan in lib and 'Xlu' not in glycan:  # lib still holds xylulose under glycowork's name up to 1.12 (Xluf)
         return glycan
     glycan = re.sub(r'^G([01])(F?)-(?:N|GN|GlcNAc)$', lambda m: f"{'F' if m[2] else ''}A1{'G1' if m[1] == '1' else ''}", glycan, flags = re.IGNORECASE)  # IgG names: G0F-N lacks an antennary GlcNAc (FA1), whereas G0FN, which the separator-free lookup below would also give it, is bisected
     mapped_glycan = GLYCAN_MAPPINGS.get(re.sub(r'[-_]', '', glycan.lower()))
     from glycowork.motif.smiles import smiles_to_iupac, looks_like_smiles, SKELETONS
-    is_residue = lambda name: name in lib or (stem := _MONO_STEM.sub('', name)) in lib or stem in SKELETONS or re.match(r'(?:[DL]-)?\dd', name) is not None  # Talf, Psi, 3d6dHex, and L-4dThrHexA4en2S are residues that lib lacks, not substituents
+    is_residue = lambda name: name != 'GroN' and (name in lib or (stem := _MONO_STEM.sub('', name)) in lib or stem in SKELETONS or re.match(r'(?:[DL]-)?\dd', name) is not None)  # Talf, Psi, 3d6dHex, and L-4dThrHexA4en2S are residues that lib lacks, not substituents; serinol (GroN) is the amide of a uronic acid, not an aminated glycerol
     if mapped_glycan and not (glycan[-1] in 'ab' and glycan[
         :-1].rstrip('-_') in lib):  # 'Gala' and 'Gal-a' are Gal with an a-anomer, not the alpha-Gal epitope 'gala'
         return mapped_glycan
     if _COMP_TABLE_FORM.fullmatch(glycan):  # HexNAc(4)Hex(5)Fuc(1) (Byonic, MSFragger) or {Hex:5; HexNAc:4} (GlycReSoft), but not Oxford's A2G2S(6)
         raise ValueError(f"'{glycan}' is a composition, not a glycan sequence; use canonicalize_composition instead.")
-    try:  # CSDB Linear; its repeating units, alternatives across residues, and residues glycowork has no name for go on to the generic reading below
+    try:  # CSDB Linear; residues glycowork has no name for and repeats within a chain (/n=?/) go on to the generic reading below
         csdb = csdb_to_iupac(glycan) if _CSDB_LINEAR.search(glycan) else None
     except ValueError:
+        if '<<' in glycan:  # alternatives of different residues or groups are two glycans, which the generic reading would garble
+            raise
         csdb = None
+    csdb_repeat = bool(csdb) and glycan.startswith('-')  # a CSDB repeating unit, which csdb_to_iupac has closed already
     if bool(re.match(r'^G\d{5}[A-Z]{2}$', glycan)):  # GlyTouCan ID hook
         glytoucan_in = glycan
         glycan = glytoucan_to_glycan(glycan, verbose = False)
@@ -2705,7 +2715,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
         glycan = smiles_to_iupac(glycan)
     glycan = re.sub(r'^(?!-)(.*\((?:[abx?]?[12]))-?$', r'\1-?)', glycan)  # a sequence ending in an unterminated linkage keeps it as an open linkage; left alone, the dash is dropped further down and the dangling '(b1' later reads as an extra residue that shifts every main-chain linkage label in GlycoDraw. A repeat unit is exempt: its trailing linkage is closed by the leading one, not open
     if '-(' in glycan:
-        glycan = re.sub(r'(?<=[A-Za-z\d])-(?=\([abαβx?]?[12](?:-|→))|(?:(?<=[12][-→][\d?]\))|(?<=[12]->[\d?]\)))-(?=[A-Z\[])', '', glycan)  # dashes around a parenthesized linkage: GlcA-(1→3)-GalNAc, Gal-(b1-4)-Glc
+        glycan = re.sub(r'(?<=[A-Za-z\d])-(?=\([abαβx?]?[12](?:-|→))|(?<=[-→/>][\d?]\))-(?=[A-Z\d\[\]}])|(?<=[-→/>][\d?]\)\])-(?=[A-Z\d])', '', glycan)  # dashes around a parenthesized linkage, also at a branch and behind several positions: GlcA-(1→3)-GalNAc, Gal-(1→4)-[Fuc-(1→3)-]GlcNAc, Gal-(1→3/4)-GlcNAc
     # Canonicalize usage of monosaccharides and linkages
     # Anomeric indicator placed before parentheses
     if len(re.findall(r'\(', glycan)) == len(re.findall(r'[βα]\(', glycan)):
@@ -2819,7 +2829,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     if bool(re.search(r'[a-z]ol', glycan)):
         glycan = glycan[:-2] if 'Glcol' not in glycan else f'{glycan[:-2]}-ol'
     tail = glycan[max(glycan.rfind(')'), glycan.rfind(']')) + 1:]
-    if len(glycan) > 1 and glycan[-1] in 'ab' and not any(tail[i:] in lib for i in range(len(tail) - 1)):
+    if len(glycan) > 1 and glycan[-1] in 'ab' and not any(tail[i:] in lib for i in range(len(tail) - 1)) and not re.search(r'(?:(?<=[\dNOa-z])Hb|Ala|Gra|Dhpa)$', tail):  # a reducing end outside lib may end in a substituent (Qui4NHb, Qui4NAlaHb, Fuc3NAla), not in its anomer
         glycan = glycan[:-1]
     # Remove anomeric and steric indicators at reducing end
     csdb_aglycone = bool(re.search(r'\)x[DLX?][A-Z][A-Za-z0-9]*\??$', glycan))  # CSDB marks a reducing-end aglycone (xDSer, xXMyricetin) by its missing anomer, whatever atom it is linked through
@@ -2866,7 +2876,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
                         lambda m: f"{m.group(2) or ''}{m.group(3)}5{m.group(1)}" if m.group(
                             2) else f"{m.group(3)}5{m.group(1)}",
                         glycan)  # Gc(?1-5)Neu to Neu5Gc
-        glycan = re.sub(r'\[([^]^-]+\(\??\d+-([\d\?]+)\))\]([A-Z][A-Za-z1-9]*)',
+        glycan = re.sub(r'\[([^]^-]+\([x?]?\d+-([\d\?]+)\))\]([A-Z][A-Za-z1-9]*)',
                         lambda m: (lambda mod: f"{m.group(3)}{m.group(2)}{mod}" if (
                                 not is_residue(mod) and '/' not in mod and m.group(1).count(
                             '(') == 1) else f"[{m.group(1)}]{m.group(3)}")(
@@ -2883,8 +2893,8 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     glycan = re.sub(r'\[([1-9][SP])\]\[([1-9][SP])\]([A-Z][^\(^\[]+)',
                     lambda m: f"{m.group(3)}{min(m.group(1), m.group(2))}{max(m.group(1), m.group(2))}",
                     glycan)  # [6S][4S]Gal to Gal4S6S
-    glycan = re.sub(r'\[(?:[abxX\?DL]{0,3})-?([A-Z][a-z]+)\??([A-Z])?\([abx\?]?\d+-(P{1,2}|S)-(\d+)\)\]([A-Z][A-Za-z1-9]*)',
-                    r'\5\4\3\1\2', glycan)  # [xXEtN(1-P-6)]GlcNAc to GlcNAc6PEtN
+    glycan = re.sub(r'\[(?:[abxlX\?DL]{0,3})-?([A-Z][a-z]+)\??([A-Z])?\([abx\?]?\d+-(P{1,2}|S)-(\d+)\)\]([A-Z][A-Za-z1-9]*)',
+                    r'\5\4\3\1\2', glycan)  # [xXEtN(1-P-6)]GlcNAc to GlcNAc6PEtN, [lDGroA(2-P-6)]Glc to Glc6PGroA
     glycan = re.sub(r'(?<!-)\?([A-Z])', r'O\1', glycan)  # Kdo?Ac to KdoOAc
     glycan = re.sub(r'\[([1-9][SP])\]([A-Z0-9][^\(\[]+)', r'\2\1', glycan)  # [S]Gal to GalS
     glycan = re.sub(r'(\)|\]|^)([1-9]?[SP])([A-Z][^\(^\[]+)', r'\1\3\2', glycan)  # )SGal to )GalS
@@ -2930,7 +2940,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     if glycan.count('(') != glycan.count(')'):  # a linkage left open ('Gal(b1-3') or a stray ')' passed through unchanged, into tables, exports, and annotations
         raise ValueError(f"Mismatching parentheses in formatted glycan string: {glycan}")
     # Canonicalize branch ordering
-    if '[' in glycan and not glycan.startswith('[') and ']' in glycan and not repeat:
+    if '[' in glycan and not glycan.startswith('[') and ']' in glycan and not (repeat or csdb_repeat):
         from glycowork.motif.graph import _descendants, _glycan_graph, graph_to_string
         if '^' not in glycan:
             g, clash = _glycan_graph.__wrapped__(glycan), {}

@@ -7,10 +7,11 @@
 ### motif
 #### processing
 ##### Added ✨
-- `canonicalize_iupac` reads the unsaturated uronate of lyase products written as `ΔUA`, `ΔHexA`, or `dUA` (`ΔUA2S-GlcNS6S` is `L-4dThrHexA4en2S(a1-?)GlcNS6S`) ()
+- `canonicalize_iupac` reads the unsaturated uronate of lyase products written as `ΔUA`, `ΔHexA`, or `dUA` (`ΔUA2S-GlcNS6S` is `L-4dThrHexA4en2S(a1-?)GlcNS6S`) (9890212)
 
 ##### Changed 🔄
 - `canonicalize_iupac` gives identical arms with the same open positions one each (`Man(a1-3/6)[Man(a1-3/6)]Man` is `Man(a1-3)[Man(a1-6)]Man`) (72f2430)
+- Xylulose is `Xul`, as IUPAC and CSDB write it (was `Xlu`, which `canonicalize_iupac` still reads) ()
 
 ##### Fixed 🐛
 - `PDB_TO_IUPAC` maps furanose residue codes to furanoses and D-arabinose codes to `D-Ara` (`0AD` is `D-Araf(a`) (c4e0d93)
@@ -27,6 +28,7 @@
 - `glycan_to_smiles`, `glycan_to_mass`, and `get_formula` know `Psif`, `Sorf`, and `Tagf` (a266319)
 - `glycan_to_smiles`, `smiles_to_iupac`, `glycan_to_mass`, and `get_formula` read `GroA` as glyceric acid (`Glc2GroA`, `ManNAc4PGroA`, `GalNAc3PGroAN`), not as glycerol on a uronic acid ()
 - `glycan_to_smiles`, `glycan_to_mass`, and `get_formula` know uronic acids amidated with Ala, Ser, Thr, Lys, Glu, or Gly (`GalA6Ala`, `GlcALys`), and amino acids on a numbered amine (`GalN2Ala`); `smiles_to_iupac` reads the amides (`GalA6Ala`, was `GalA6NLac`) ()
+- `glycan_to_smiles`, `smiles_to_iupac`, `glycan_to_mass`, and `get_formula` read `GroA` as glyceric acid (`Glc2GroA`, `ManNAc4PGroA`, `GalNAc3PGroAN`), not as glycerol on a uronic acid (c8fb2e6)
 - `wurcs_to_iupac` and `glycoct_to_iupac` choose the reducing end of non-reducing sugars as `smiles_to_iupac` does (1-kestose is `Fruf(b2-1)Fruf(b2-1)Glc`) (a266319)
 - `wurcs_to_iupac` refuses sulfur, peroxide, and carbonate bridges instead of garbling them (a266319)
 - `canonicalize_iupac` keeps rare residues at the reducing end (`Glc(a1-1)Talf`, was `Glc1Talf`) (a266319)
@@ -44,12 +46,21 @@
 - `canonicalize_iupac` keeps a methylphosphate on its position (`Man6PMe`, was `ManMe6P`) (51c7758)
 - `get_class` no longer calls a glycan that ends in an anhydro sugar (`IdoA2S(a1-4)2,5-Anhydro-Man`) an O-glycan (0d1298d)
 - `canonicalize_iupac` reads position lists of methyl groups (`Rha2,3,4Me3` is `Rha2Me3Me4Me`) (ef9dee9)
-- `canonicalize_iupac` reads dash-separated chains of sulfated and acidic residues (`IdoA2S-GlcNS6S` is `IdoA2S(?1-?)GlcNS6S`, was `IdoAGlcNS2S6S`) ()
-- `canonicalize_iupac` no longer reads chains such as `GlcA2S-GlcNS6S` as Oxford names ()
-- `canonicalize_iupac` reads sulfates and phosphates in parentheses behind their residue (`Gal(6S)b1-4GlcNAc` is `Gal6S(b1-4)GlcNAc`) ()
-- `canonicalize_iupac` trims a spacer behind a sulfated or acidic residue (`Gal(b1-3)GalNAc6S-Sp8`) ()
-- `canonicalize_iupac` drops the dashes around a parenthesized linkage (`GlcA-(1→3)-GalNAc` is `GlcA(?1-3)GalNAc`) ()
-- `canonicalize_iupac` reads `GlcUA`, `IdoUA`, and `HexUA` as `GlcA`, `IdoA`, and `HexA` ()
+- `canonicalize_iupac` reads dash-separated chains of sulfated and acidic residues (`IdoA2S-GlcNS6S` is `IdoA2S(?1-?)GlcNS6S`, was `IdoAGlcNS2S6S`) (9890212)
+- `canonicalize_iupac` no longer reads chains such as `GlcA2S-GlcNS6S` as Oxford names (9890212)
+- `canonicalize_iupac` reads sulfates and phosphates in parentheses behind their residue (`Gal(6S)b1-4GlcNAc` is `Gal6S(b1-4)GlcNAc`) (9890212)
+- `canonicalize_iupac` trims a spacer behind a sulfated or acidic residue (`Gal(b1-3)GalNAc6S-Sp8`) (9890212)
+- `canonicalize_iupac` drops the dashes around a parenthesized linkage (`GlcA-(1→3)-GalNAc` is `GlcA(?1-3)GalNAc`) (9890212)
+- `canonicalize_iupac` reads `GlcUA`, `IdoUA`, and `HexUA` as `GlcA`, `IdoA`, and `HexA` (9890212)
+- `canonicalize_iupac` keeps a numbered glyceric acid or N-lactoyl on its position (`Rha2GroA`, was `RhaA2Gro`) ()
+- `canonicalize_iupac` keeps a reducing end that ends in `Hb` or `Ala` whole (`Qui4NHb`, was `QuiH4N`) ()
+- `glycan_to_csdb` and `csdb_to_iupac` write and read glyceric acid and serinol as CSDB does (`Glc6PGroA` is `l?GroA(2-P-6)?DGlcp`) ()
+- `canonicalize_iupac` reads amides and glyceric acid phosphates in CSDB repeating units (`[x?GroN(2-6)]bDGlcpA` is `GlcA6GroN`) ()
+- `canonicalize_iupac` reads CSDB repeating units as it reads oligomers (`[lS3HOBut(1-4)]aDQuip4N` is `Qui4NHb`, was `Qui4N4lS3HOBut`) ()
+- `canonicalize_iupac` raises on CSDB alternatives of different residues or groups (`<<x?Thr(2-6)|x?Ser(2-6)>>`) instead of garbling them ()
+- `csdb_to_iupac` and `glycan_to_csdb` know xylulose (`bDXulf`), 8-epi-acinetaminic acid (`aX8eAcip`), and malonyl groups (`xXMal`) ()
+- `canonicalize_iupac` reads CSDB amino acids of unknown ring size (`xLAla?(2-6)` on `GalA` is `GalA6Ala`) ()
+- `canonicalize_iupac` reads a CSDB acetyl written into the chain (`bDGlcpA(1-3)Ac(1-2)?DGalpN` is `GlcA(b1-3)GalNAc`) ()
 
 ##### Deprecated ⚠️
 
@@ -172,10 +183,12 @@
 
 ##### Changed 🔄
 - `df_glycan` and `df_species` are now v13, with duplicate glycans merged and annotations corrected (a266319)
+- `df_glycan`, `df_species`, and `glycan_binding` spell xylulose `Xul` (`Xulf(b2-3)D-Fuc(a1-3)Xulf`) ()
 
 ##### Fixed 🐛
 - `glycan_binding` names D-fucose `D-Fuc` instead of `6dGal` in two glycans (1ada38b)
 - `glycan_binding` merges three columns that split one glycan's measurements under a garbled name (`Gal(b1-3)[Fuc(a1-4)]GlcNAc.1`) (c6b336c)
+- `glycan_binding` merges the two columns of `Fuc(a1-3)Xulf(b1-3)Fuc`, one of which spelled it `Xluf` ()
 - `GlycoDataFrame.glyco_filter` takes glyco-regexes without a parenthesis (`rHex-HexNAc`) (3b2a91f)
 
 #### stats

@@ -115,7 +115,7 @@ SKELETONS = {  # monosaccharide: (template, alpha tag, {position: heteroatom})
     'Thref': ('O[C@{a}H]{r}OC[C@@H]({p3})[C@@H]{r}{p2}', '', {2: 'O', 3: 'O'}),
     'Tyv': ('O[C@{a}H]{r}O[C@H](C)[C@@H]({p4})C[C@@H]{r}{p2}', '', {2: 'O', 4: 'O'}),
     'Vio': ('O[C@{a}H]{r}O[C@H](C)[C@@H]({p4})[C@H]({p3})[C@H]{r}{p2}', '', {2: 'O', 3: 'O', 4: 'N'}),
-    'Xluf': ('O[C@{a}]{r}(C{p1})OC[C@@H]({p4})[C@@H]{r}{p3}', '@', {1: 'O', 3: 'O', 4: 'O'}),
+    'Xulf': ('O[C@{a}]{r}(C{p1})OC[C@@H]({p4})[C@@H]{r}{p3}', '@', {1: 'O', 3: 'O', 4: 'O'}),
     'Xyl': ('O[C@{a}H]{r}OC[C@@H]({p4})[C@H]({p3})[C@H]{r}{p2}', '', {2: 'O', 3: 'O', 4: 'O'}),
     'Xylf': ('O[C@{a}H]{r}O[C@H](C{p5})[C@H]({p3})[C@H]{r}{p2}', '', {2: 'O', 3: 'O', 5: 'O'}),
     'Yer': ('O[C@{a}H]{r}O[C@H](C)[C@@]({p4})([C@H](C)O)C[C@H]{r}{p2}', '', {2: 'O', 4: 'O'}),
@@ -158,7 +158,7 @@ ENANTIOMER = {'4eLeg': 'D', '6dAlt': 'L', '6dAltf':
               'IdoHep': 'L', 'Idof': 'L', 'Kdn': 'D', 'Kdo': 'D', 'Kdof': 'D', 'Ko': 'D', 'LDAltHep': 'D', 'LDGlcHep': 'D', 'LDManHep': 'D',
               'LLGlcHep': 'L', 'Leg': 'D', 'Lyx': 'D', 'Lyxf': 'D', 'Man': 'D', 'ManHep': 'D', 'Manf': 'D', 'Mur': 'D', 'Neu': 'D', 'Oli': 'D',
               'Par': 'D', 'Pau': 'L', 'Per': 'D', 'Pse': 'L', 'Psi': 'D', 'Psif': 'D', 'Qui': 'D', 'Quif': 'D', 'Rha': 'L', 'Rhaf': 'L', 'Rib': 'D', 'Ribf': 'D',
-              'Rulf': 'D', 'Sed': 'D', 'Sedf': 'D', 'Sor': 'L', 'Sorf': 'L', 'Tag': 'D', 'Tagf': 'D', 'Tal': 'D', 'Talf': 'D', 'Thref': 'D', 'Tyv': 'D', 'Vio': 'D', 'Xluf':
+              'Rulf': 'D', 'Sed': 'D', 'Sedf': 'D', 'Sor': 'L', 'Sorf': 'L', 'Tag': 'D', 'Tagf': 'D', 'Tal': 'D', 'Talf': 'D', 'Thref': 'D', 'Tyv': 'D', 'Vio': 'D', 'Xulf':
               'D', 'Xyl': 'D', 'Xylf': 'D', 'Yer': 'L'}
 
 SUBSTITUENTS = {  # modification: (form replacing a hydroxyl, form replacing an amine)
