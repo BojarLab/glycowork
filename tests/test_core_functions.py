@@ -1630,6 +1630,30 @@ def test_smiles_glyceric_acid_is_no_uronic_acid():
         smiles_to_iupac('OCC(O)C(=O)OC1O[C@H](CO)[C@@H](O)[C@H](O)[C@H]1O')  # the anomeric ester is not Glc1GroA
 
 
+@pytest.mark.parametrize('glycan, smiles', [
+    ('GalA6Ala', 'OC1O[C@H](C(=O)NC(C)C(=O)O)[C@H](O)[C@H](O)[C@H]1O'),  # an amide, and no stereocentre on the alanine, as the name states none
+    ('GlcA6Ser', 'OC1O[C@H](C(=O)NC(CO)C(=O)O)[C@@H](O)[C@H](O)[C@H]1O'),
+    ('GlcA6Thr', 'OC1O[C@H](C(=O)NC(C(C)O)C(=O)O)[C@@H](O)[C@H](O)[C@H]1O'),
+    ('GalA4PEtN6Lys', 'OC1O[C@H](C(=O)NC(CCCCN)C(=O)O)[C@H](OP(=O)(O)OCCN)[C@H](O)[C@H]1O'),  # through the alpha-amine
+    ('GlcAGlu', 'OC1O[C@H](C(=O)NC(CCC(=O)O)C(=O)O)[C@@H](O)[C@H](O)[C@H]1O'),
+    ('GlcA6Gly', 'OC1O[C@H](C(=O)NCC(=O)O)[C@@H](O)[C@H](O)[C@H]1O')])
+def test_smiles_amino_acid_amides(glycan, smiles):
+    assert glycan_to_smiles(glycan) == smiles
+    assert smiles_to_iupac(smiles) == glycan
+
+
+def test_smiles_amino_acid_positions():
+    assert glycan_to_smiles('GalALys(a1-4)GalNAc') == glycan_to_smiles('GalA6Lys(a1-4)GalNAc')  # without a number it still sits on the carboxyl
+    assert glycan_to_smiles('GalN2Ala') == glycan_to_smiles('GalNAla')  # on an amine the sugar binds the alanine's carboxyl instead
+    assert glycan_to_mass('GalA6Ala') == pytest.approx(265.0798, abs = 0.001)
+
+
+@pytest.mark.parametrize('glycan', ['GalA6ThrAc', 'GalAAlaLys', 'GlcNAcA3NFoAla6N', 'GlcNAcAla', 'Glc6Thr'])
+def test_smiles_amino_acids_are_not_guessed(glycan):  # a group on the amino acid, two groups on one carboxyl, and a sugar without a carboxyl
+    with pytest.raises(GlycanSMILESError):
+        glycan_to_smiles(glycan)
+
+
 def test_molecule_graph_is_self_consistent():
     for glycan, expected in KNOWN:
         molecule = glycan_to_molecule(glycan)

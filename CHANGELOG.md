@@ -26,6 +26,7 @@
 - `smiles_to_iupac` reads arabinitol without a tag on C3, and names deoxyribose, fuculose, and KDG (a266319)
 - `glycan_to_smiles`, `glycan_to_mass`, and `get_formula` know `Psif`, `Sorf`, and `Tagf` (a266319)
 - `glycan_to_smiles`, `smiles_to_iupac`, `glycan_to_mass`, and `get_formula` read `GroA` as glyceric acid (`Glc2GroA`, `ManNAc4PGroA`, `GalNAc3PGroAN`), not as glycerol on a uronic acid ()
+- `glycan_to_smiles`, `glycan_to_mass`, and `get_formula` know uronic acids amidated with Ala, Ser, Thr, Lys, Glu, or Gly (`GalA6Ala`, `GlcALys`), and amino acids on a numbered amine (`GalN2Ala`); `smiles_to_iupac` reads the amides (`GalA6Ala`, was `GalA6NLac`) ()
 - `wurcs_to_iupac` and `glycoct_to_iupac` choose the reducing end of non-reducing sugars as `smiles_to_iupac` does (1-kestose is `Fruf(b2-1)Fruf(b2-1)Glc`) (a266319)
 - `wurcs_to_iupac` refuses sulfur, peroxide, and carbonate bridges instead of garbling them (a266319)
 - `canonicalize_iupac` keeps rare residues at the reducing end (`Glc(a1-1)Talf`, was `Glc1Talf`) (a266319)
