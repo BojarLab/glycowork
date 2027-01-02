@@ -517,15 +517,18 @@ def test_canonicalize_iupac():
     assert canonicalize_iupac("-2)aLRhap(1-P-4)[Ac(1-2)]bDManpN(1-4)aDGlcp(1-") == "Rha1P(a1-4)ManNAc(b1-4)Glc(a1-2)Rha1P"
     assert canonicalize_iupac("-2)bDGlcpA(1-3)[%Ac(1-2)aL6dTalpN(1-4)bDGlcp(1-4),%Ac(1-2)]aLFucpN(1-") == "GlcA(b1-3)[L-6dTalNAc(a1-4)Glc(b1-4)]FucNAc(a1-2)GlcA"
     assert canonicalize_iupac("-3)aLRhap(1-2)aLRhap(1-5)[<<Ac(1-8)|Ac(1-7)>>]bXKdo(2-") == "Rha(a1-2)Rha(a1-5)Kdo7/8Ac(b2-3)Rha"
-    assert canonicalize_iupac("-P-2)bDRibf(1-2)xDRib-ol(5-") == "Ribf(b1-2)Rib5P-ol(?5-2)Ribf"
+    assert canonicalize_iupac("-P-2)bDRibf(1-2)xDRib-ol(5-") == "Ribf(b1-2)Rib5P-ol(5-2)Ribf"
     assert canonicalize_iupac("-8)[%Ac(1-7),Ac(1-5)]aXNeup(2-") == "Neu5Ac7Ac(a2-8)Neu5Ac7Ac"
     assert canonicalize_iupac("bDGalp(1-4)bDGlcp(1-1)CER") == "Gal(b1-4)Glc1Cer"
     assert canonicalize_iupac("aDGlcpA") == "GlcA"
     assert canonicalize_iupac("aDGlcp(1-4)[Ac(1-3)]bDManpNA(1-1)Ac") == "Glc(a1-4)ManAN1Ac3Ac"
     assert canonicalize_iupac("Ac(1-5)aXNeup(2-3)bDGalp(1-3)[Ac(1-5)aXNeup(2-6),Ac(1-2)]aDGalpN(1-3)xDSer?") == "Neu5Ac(a2-3)Gal(b1-3)[Neu5Ac(a2-6)]GalNAc1Ser"
-    assert canonicalize_iupac("-6)[x?Rib-ol(1-P-4),80%Ac(1-3),Ac(1-2)]aDGlcpN(1-4)[40%Ac(1-2)]aDGalp(1-3)bDGalp(1-4)bDGlcp(1-") == "[Rib1P-ol(?1-4)]GlcNAc3Ac(a1-4)Gal2Ac(a1-3)Gal(b1-4)Glc(b1-6)GlcNAc3Ac"
-    assert canonicalize_iupac("-6)bDGalf(1-1)xDMan-ol(6-P-3)[aDGlcp(1-2)]bDGalp(1-3)bDGalf(1-3)bDGlcp(1-") == "Galf(b1-1)Man6P-ol(?6-3)[Glc(a1-2)]Gal(b1-3)Galf(b1-3)Glc(b1-6)Galf"
+    assert canonicalize_iupac("-6)[x?Rib-ol(1-P-4),80%Ac(1-3),Ac(1-2)]aDGlcpN(1-4)[40%Ac(1-2)]aDGalp(1-3)bDGalp(1-4)bDGlcp(1-") == "[Rib1P-ol(1-4)]GlcNAc3Ac(a1-4)Gal2Ac(a1-3)Gal(b1-4)Glc(b1-6)GlcNAc3Ac"
+    assert canonicalize_iupac("-6)bDGalf(1-1)xDMan-ol(6-P-3)[aDGlcp(1-2)]bDGalp(1-3)bDGalf(1-3)bDGlcp(1-") == "Galf(b1-1)Man6P-ol(6-3)[Glc(a1-2)]Gal(b1-3)Galf(b1-3)Glc(b1-6)Galf"
     assert canonicalize_iupac("-6)aDGlcp(1-6)aDGlcp(1-6)[aDGlcp(1-6)/aDGlcp(1-4)/n=?/aDGlcp(1-4)]aDGlcp(1-6)aDGlcp(1-") == "Glc(a1-6)Glc(a1-6)[Glc(a1-6)Glc(a1-4)Glc(a1-4)]Glc(a1-6)Glc(a1-6)Glc"
+    for glycan, canonical in [("Xluf(b2-3)D-Fuc(a1-3)Xluf", "Xulf(b2-3)D-Fuc(a1-3)Xulf"), ("[Xluf(b2-2)]D-Rha(a1-3)D-Rha", "[Xulf(b2-2)]D-Rha(a1-3)D-Rha"), ("Xluf1Me(b2-4)Xyl", "Xulf1Me(b2-4)Xyl"), ("Xluf", "Xulf"), ("Xlu", "Xul")]:  # xylulose is IUPAC's Xul; glycowork's name up to 1.12, Xlu, is still read
+        assert canonicalize_iupac(glycan) == canonicalize_iupac(canonical) == canonical
+    assert glycan_to_composition("Xulf(b2-3)D-Fuc(a1-3)Xulf") == {'Pen': 2, 'dHex': 1} and smiles_to_iupac(glycan_to_smiles("Xulf(b2-3)D-Fuc(a1-3)Xulf")) == "Xulf(b2-3)D-Fuc(a1-3)Xulf"
     assert canonicalize_iupac("bDGlcp(1-3)/bDGlcpA(1-4)bDGlcp(1-3)/n=1-2/bDGlcpA(1-4)bDGlcp") == "Glc(b1-3)GlcA(b1-4)Glc(b1-3)GlcA(b1-4)Glc"
     assert canonicalize_iupac("Ac(1-5)aXNeup(2-6)[Ac(1-2)]bDGalpN(1-4)bDGalp(1-4)bDGlcp") == "Neu5Ac(a2-6)GalNAc(b1-4)Gal(b1-4)Glc"
     assert canonicalize_iupac("Ac(1-2)[xXEt?N(1-P-6)]bDGlcpN(1-3)bDManp(1-4)bDGlcp") == "GlcNAc6PEtN(b1-3)Man(b1-4)Glc"
@@ -650,6 +653,10 @@ def test_canonicalize_iupac():
     assert canonicalize_iupac('Gal(6S)b1-4GlcNAc') == 'Gal6S(b1-4)GlcNAc'
     assert canonicalize_iupac('Man(6P)a1-2Man') == 'Man6P(a1-2)Man'
     assert canonicalize_iupac('GlcA-(1→3)-GalNAc') == 'GlcA(?1-3)GalNAc'
+    assert canonicalize_iupac('Gal-(1→4)-[Fuc-(1→3)-]GlcNAc') == 'Fuc(a1-3)[Gal(?1-4)]GlcNAc'
+    assert canonicalize_iupac('Man-(1→3)-[Man-(1→6)]-Man-(1→4)-GlcNAc') == 'Man(?1-3)[Man(?1-6)]Man(?1-4)GlcNAc'
+    assert canonicalize_iupac('HexNAc-(1→3/4)-Gal') == 'HexNAc(?1-3/4)Gal'
+    assert canonicalize_iupac('IdoA2S-(1→4)-2,5-Anhydro-Man6S') == 'IdoA2S(?1-4)2,5-Anhydro-Man6S'
     assert canonicalize_iupac('Gal(b1-3)GalNAc6S-Sp8') == 'Gal(b1-3)GalNAc6S'
     assert canonicalize_iupac('GlcUAb1-3GlcNAc') == 'GlcA(b1-3)GlcNAc'
     assert round(glycan_to_mass(canonicalize_iupac('D2S9')), 4) == 656.9282
@@ -2050,7 +2057,7 @@ def test_map_to_basic():
 
 def test_glycan_to_composition_furanoses_and_ketoses():
     # a furanose (Araf), a ketose (Fru) and apiose have the formula of their class, as Galf has that of Hex, so they no longer leave the composition empty
-    assert [map_to_basic(x) for x in ("Araf", "Xylf", "Ribf", "Glcf", "Fucf", "GalfNAc", "Fru", "Fruf", "L-Psif", "Xluf", "D-Apif")] == ["Pen", "Pen", "Pen", "Hex", "dHex", "HexNAc", "Hex", "Hex", "Hex", "Pen", "Pen"]
+    assert [map_to_basic(x) for x in ("Araf", "Xylf", "Ribf", "Glcf", "Fucf", "GalfNAc", "Fru", "Fruf", "L-Psif", "Xulf", "D-Apif")] == ["Pen", "Pen", "Pen", "Hex", "dHex", "HexNAc", "Hex", "Hex", "Hex", "Pen", "Pen"]
     assert [map_to_basic(x) for x in ("Kdof", "5dAraf", "Sedf")] == ["Kdof", "5dAraf", "Sedf"]  # no class has their formula
     assert glycan_to_composition("Araf(a1-5)Araf(a1-3)Gal") == {'Pen': 2, 'Hex': 1}
     assert glycan_to_composition("Glc(a1-2)Fru") == glycan_to_composition("Fruf(b2-1)Glc") == {'Hex': 2}
@@ -2950,9 +2957,14 @@ def test_serinol_amide():
     assert wurcs_to_iupac(glycan_to_wurcs('Ribf(b1-5)GalfNAc(b1-4)GlcA6GroN(a1-2)Ribf')) == 'Ribf(b1-5)GalfNAc(b1-4)GlcA6GroN(a1-2)Ribf'
     with pytest.raises(GlycanSMILESError):  # only a carboxyl can carry it
         glycan_to_smiles('GalGroN')
-    # canonicalize_iupac keeps a numbered EtN or GroN whole outside lib, where it made GalN6Et of Gal6EtN and GalAN6Gro of GalA6GroN, as wurcs_to_iupac reads GalAGroN
-    for glycan in ['Gal6EtN(b1-4)Glc', 'GalNAc6EtN', 'GalA6GroN(b1-3)GalNAc']:
+    # canonicalize_iupac keeps a numbered EtN, GroN, GroA, or NLac whole outside lib, where it made GalN6Et of Gal6EtN, GalAN6Gro of GalA6GroN, RhaA2Gro of Rha2GroA, and QuiNAcLac4N of QuiNAc4NLac, as wurcs_to_iupac reads GalAGroN
+    for glycan in ['Gal6EtN(b1-4)Glc', 'GalNAc6EtN', 'GalA6GroN(b1-3)GalNAc', 'Rha2GroA(a1-4)Glc', 'GlcA2GroA', 'Gal1GroA(a1-6)Glc', 'QuiNAc4NLac']:
         assert canonicalize_iupac(glycan) == glycan
+    assert canonicalize_iupac('Rha3Ac2GroA') == 'Rha2GroA3Ac'  # sorted by position, like any other group
+    # a reducing end outside lib that ends in a substituent keeps its last letter, which an anomer written there (GlcNAcb) loses; it made QuiH4N of Qui4NHb and Rha2Al of Rha2Ala
+    for glycan in ['Gal(b1-3)Qui4NHb', 'Gal(b1-4)Rha2Ala', 'Rha3Hb']:
+        assert canonicalize_iupac(glycan) == glycan
+    assert canonicalize_iupac('Gal(b1-3)GlcNAcb') == 'Gal(b1-3)GlcNAc' and canonicalize_iupac('aDGalp(1-3)[lR3HOBut(1-4)]aDQuip4N') == 'Gal(a1-3)Qui4NHb'
     assert canonicalize_iupac(glycan_to_wurcs('GalAGroN(b1-3)QuiNAc(b1-4)Sed')) == 'GalA6GroN(b1-3)QuiNAc(b1-4)Sed'
 
 
@@ -3248,7 +3260,7 @@ def test_csdb_linear():
                          ("aDGalp(1-3)aDGlcp(1-3)aLRhap(1-4)xDRib-ol(5-P", "Gal(a1-3)Glc(a1-3)Rha(a1-4)Rib5P-ol"), ("<<bDGalp(1-3)|bDGalp(1-4)>>[Ac(1-2)]?DGlcpN", "Gal(b1-3/4)GlcNAc"),
                          ("[25%Ac(1-4),35%Ac(1-3)]aLRhap(1-2)?DGlcp // O-acetylation varies", "Rha3Ac4Ac(a1-2)Glc"),
                          ("?DGlcp(1-3)?XLDmanHepp(1-3)[?DGlcp(1-4)<<?DGlcpN(1-6)|?DGlcpN(1-7)>>]?XLDmanHepp(1-5)?XKdo?", "Glc(?1-3)LDManHep(?1-3)[Glc(?1-4)GlcN(?1-6/7)]LDManHep(?1-5)Kdo"),
-                         ("-1)bDFruf(2-3)bDFruf(2-", "Fruf(b2-3)Fruf(b2-1)Fruf")]:  # a repeating unit stays with the generic reading
+                         ("-1)bDFruf(2-3)bDFruf(2-", "Fruf(b2-3)Fruf(b2-1)Fruf")]:  # a repeating unit
         assert canonicalize_iupac(csdb) == glycan
     # glycan_to_csdb writes CSDB's own order: a sugar chain before a substituent, then the lower acceptor position; side chains in one bracket, the higher position first
     for glycan, csdb in [("Neu5Ac(a2-3)Gal(b1-4)[Fuc(a1-3)]GlcNAc", "aLFucp(1-3)[Ac(1-5)aXNeup(2-3)bDGalp(1-4),Ac(1-2)]?DGlcpN"),
@@ -3275,6 +3287,40 @@ def test_csdb_linear():
         assert canonicalize_iupac(glycan_to_csdb(glycan)) == canonicalize_iupac(glycan)
     with pytest.raises(ValueError):
         csdb_to_iupac("xXEtN(1-P-P-1)Und")
+    # glyceric acid, which CSDB files with its lipids (lDGroA): an ester or amide through its carboxyl, its phosphate on O-2, and at the reducing end the glycoside of O-2 or the 3-phosphate; serinol is an amide through its amino group
+    for glycan, csdb in [("Glc2GroA", "l?GroA(1-2)?DGlcp"), ("Gal(b1-4)Glc6PGroA", "bDGalp(1-4)[l?GroA(2-P-6)]?DGlcp"), ("Glc(a1-6)Glc1GroA", "aDGlcp(1-6)?DGlcp(1-2)l?GroA"), ("GlcA1PGroA6N", "NH2(1-6)?DGlcpA(1-P-3)l?GroA"),
+                         ("QuiNAc4NGroA", "Ac(1-2)[l?GroA(1-4)]?DQuipN4N"), ("GalAGroN(b1-3)GalNAc", "x?GroN(2-6)bDGalpA(1-3)[Ac(1-2)]?DGalpN")]:
+        assert glycan_to_csdb(glycan) == csdb and csdb_to_iupac(csdb) == glycan
+    assert csdb_to_iupac("bLAraf(1-2)l?GroA") == "Araf1GroA" and csdb_to_iupac("lDGroA(2-P-6)aDGlcp(1-4)?DGalp") == "Glc6PGroA(a1-4)Gal"  # as CSDB's own records write them
+    for csdb, glycan in [("-4)[lDGroA(2-P-6)]aDGlcp(1-4)bDGalp(1-4)bDGlcp(1-3)[Ac(1-2)]bDGlcpN(1-", "Glc6PGroA(a1-4)Gal(b1-4)Glc(b1-3)GlcNAc(b1-4)Glc6PGroA"),  # CSDB repeating units
+                         ("-3)[x?GroN(2-6)]bDGlcpA(1-4)bDGlcp(1-4)bDGalpA(1-3)[Ac(1-2)]bDGlcpN(1-", "GlcA6GroN(b1-4)Glc(b1-4)GalA(b1-3)GlcNAc(b1-3)GlcA6GroN"), ("-3)[x?Thr(2-6)]bDGlcpA(1-3)aLRhap(1-", "GlcA6Thr(b1-3)Rha(a1-3)GlcA6Thr")]:
+        assert canonicalize_iupac(csdb) == glycan
+    for csdb in ["lDGroA(3-P-6)aDGlcp", "lDGroA(2-3)bDGlcp", "aDGlcp(1-3)lDGroA", "aDGlcp(1-P-2)lDGroA"]:  # linkages of glyceric acid that glycowork has no name for
+        with pytest.raises(ValueError):
+            csdb_to_iupac(csdb)
+    for glycan in ["GalNAc3PGroAN", "Glc3PGroAN"]:  # a glyceramide phosphate, whose amide made an amino sugar of the residue
+        with pytest.raises(ValueError):
+            glycan_to_csdb(glycan)
+    # a repeating unit is read like an oligomer and ends in a copy of its first main-chain residue, whose side chains stay in brackets; the phosphate between units is written at either end
+    for csdb, glycan in [("-2)[lS3HOBut(1-4)]aDQuip4N(1-4)[Ac(1-2)]bDGalpN(1-4)aLRhap(1-3)[30%Ac(1-6),Ac(1-2)]bDGlcpN(1-", "Qui4NHb(a1-4)GalNAc(b1-4)Rha(a1-3)GlcNAc6Ac(b1-2)Qui4NHb"),  # acyls CSDB files as lipids
+                         ("-2)[lRLac(2-4)bDGlcp(1-3)]aDGlcpA(1-3)aDManp(1-", "[Glc4Lac(b1-3)]GlcA(a1-3)Man(a1-2)GlcA"), ("-4)[aXColp(1-6),aXColp(1-3)]aDGlcp(1-4)aDGalp(1-3)[Ac(1-2)]aDGlcpN(1-", "[Col(a1-6)][Col(a1-3)]Glc(a1-4)Gal(a1-3)GlcNAc(a1-4)Glc"),
+                         ("-3)[Ac(1-2)]aDGlcpN(1-P-", "GlcNAc1P(a1-3)GlcNAc1P"), ("-P-3)aDGlcp(1-4)bDGalp(1-", "Glc(a1-4)Gal1P(b1-3)Glc"), ("-4)aDGalp(1-2)x?Gro(3-P-", "Gal(a1-2)Gro3P(3-4)Gal"),
+                         ("-4)bDGalp(1-4)[Ac(1-2)]bDGlcp(1-3)bDGalf(1-4)[Ac(1-2)]bDGlcpN(1-2)xDRib-ol(1-P-", "Gal(b1-4)Glc2Ac(b1-3)Galf(b1-4)GlcNAc(b1-2)Rib1P-ol(1-4)Gal"),
+                         ("-3)[lS3HOBut(1-2)xDAla?(1-4)]bDQuip4N(1-6)aDGlcp(1-3)[Ac(1-2)]aLQuipN(1-3)[Ac(1-2)]aDGlcpN(1-", "Qui4NAlaHb(b1-6)Glc(a1-3)L-QuiNAc(a1-3)GlcNAc(a1-3)Qui4NAlaHb"),
+                         ("-2)[lSLac(2-3)aDGlcp(1-3)]aLRhap(1-2)aLRhap(1-4)[<<35%Ac(1-3)|35%Ac(1-2)>>]bDGalp(1-3)[Ac(1-2)]bDGalpN(1-", "[Glc3Lac(a1-3)]Rha(a1-2)Rha(a1-4)Gal2/3Ac(b1-3)GalNAc(b1-2)Rha"),
+                         ("-3)[bDXulf(2-2)]aLRhap(1-3)[bDXulf(2-2)]bLRhap(1-", "[Xulf(b2-2)]Rha(a1-3)[Xulf(b2-2)]Rha(b1-3)Rha"), ("-3)[Ac(1-2)]aLRhap(1-3)[xXMal(1-4)]bDQuip4N(1-", "Rha2Ac(a1-3)Qui4NMal(b1-3)Rha2Ac"),
+                         ("-4)[Ac(1-5)[Ac(1-7)]aX8eAcip(2-6)]aDGalp(1-3)[Ac(1-2)]aLFucpN(1-3)[Ac(1-2)]aDFucpN(1-", "[8eAci5Ac7Ac(a2-6)]Gal(a1-3)FucNAc(a1-3)D-FucNAc(a1-4)Gal"),
+                         ("-2)[x?Gro?N(2-6)]bDGalpA(1-3)[Ac(1-2)]bDGlcpN(1-", "GalAGroN(b1-3)GlcNAc(b1-2)GalAGroN"), ("-4)[lDGro?A(2-P-6)]aDGlcp(1-4)bDGalp(1-", "Glc6PGroA(a1-4)Gal(b1-4)Glc6PGroA"),
+                         ("Ac(1-2)bDGlcpN(1-2)[xLAla?(1-6)]bDGlcpA(1-3)[Ac(1-2)]aDGlcpN(1-2)xDGal-ol", "GlcNAc(b1-2)GlcA6Ala(b1-3)GlcNAc(a1-2)Gal-ol")]:
+        assert canonicalize_iupac(csdb) == glycan
+    for glycan, csdb in [("Xulf(b2-3)D-Fuc", "bDXulf(2-3)?DFucp"), ("8eAci5Ac7Ac(a2-6)Gal", "Ac(1-5)[Ac(1-7)]aX8eAcip(2-6)?DGalp"), ("Rha2Ac(a1-3)Qui4NMal", "Ac(1-2)aLRhap(1-3)[xXMal(1-4)]?DQuip4N")]:
+        assert glycan_to_csdb(glycan) == csdb and canonicalize_iupac(csdb) == glycan
+    for csdb in ["-3)[<<x?Thr(2-6)|x?Ser(2-6)>>]bDGlcpA(1-3)aLRhap(1-", "Ac(1-2)aDGlcpN(1-4)[Ac(1-7),<<lS3HOBut(1-5)|Ac(1-5)>>]?XLeg"]:  # alternatives of different groups are two glycans
+        with pytest.raises(ValueError, match = "alternatives"):
+            canonicalize_iupac(csdb)
+    for csdb in ["-6)xXEtN(1-P-6)aDGlcp(1-3)bDGalp(1-", "aDGlcp(1-3)xLSer(2-6)bDGalpA(1-3)?DGlcp"]:  # a unit that starts with a substituent, and a sugar on one
+        with pytest.raises(ValueError, match = "sugar on a substituent"):
+            csdb_to_iupac(csdb)
 
 
 def test_iupac_extended_to_condensed():
@@ -3704,6 +3750,7 @@ def test_glycan_binding():
     # a repeated header would be read as 'glycan.1' and split that glycan's measurements across two columns
     cols = [c for c in glycan_binding.columns if c not in ('target', 'protein')]
     assert len(set(cols)) == len(cols) and not [c for c in cols if re.search(r'\.\d+$', str(c))]
+    assert not [c for c in cols if 'Xlu' in c] and not df_glycan.glycan.str.contains('Xlu').any()  # xylulose is Xul in every table
 
 
 def test_remote_dataset(tmp_path, monkeypatch):

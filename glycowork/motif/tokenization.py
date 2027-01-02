@@ -22,7 +22,7 @@ _CORES = ['dHexNAc', 'GlcNAc', 'GalNAc', 'ManNAc', 'FucNAc', 'QuiNAc', 'RhaNAc',
           'IdoN', 'Glcf', 'Galf', 'Manf', 'Fucf', 'Araf', 'Lyxf', 'Xylf', '6dAltf', 'Ribf', 'Fruf', 'Apif', 'Kdof',
           'Sedf', '6dTal', 'AltNAc', '6dAlt', 'dHex', 'HexNAc', 'dNon', '4eLeg', 'GulN', 'AltN', 'AllN', 'TalN',
           'HexN', 'Glc', 'Gal', 'Man', 'Fuc', 'Qui', 'Rha', 'Ara', 'Oli', 'Gul', 'Lyx', 'Xyl', 'Dha', 'Rib', 'Kdo',
-          'Tal', 'All', 'Pse', 'Leg', 'Asc', 'Hex', 'Fru', 'Alt', 'Xluf', 'Api', 'Ko', 'Pau', 'Fus', 'Erwiniose',
+          'Tal', 'All', 'Pse', 'Leg', 'Asc', 'Hex', 'Fru', 'Alt', 'Xulf', 'Api', 'Ko', 'Pau', 'Fus', 'Erwiniose',
           'Aco', 'Bac', 'Dig', 'Thre-ol', 'Ery-ol', 'Tag', 'Sor', 'Psi', 'Mur', 'Aci', 'Sia', 'Par', 'Col', 'Ido']
 _SPECIAL_MODS = {
     '1,7lactone': {'replacement': '', 'diff_moiety': ('-H2O',)},
@@ -36,7 +36,7 @@ REPORTER_RESIDUES = {'HexNAz': 'HexNAc', 'HexNGly': 'HexNAc', 'Neu5Az': 'Neu5Ac'
 _REPORTER = re.compile(r'(?<![\w-])((?:[DL]-)?(?:Glc|Gal|Man|Hex)N|Neu5)(Az|Gly)(?=[\dO(]|-ol|$)')  # a reporter residue in a sequence (GalNAz, Neu5Az9Ac, D-GlcNGly): its natural residue's stem and its N-acyl
 _VALID_COMPONENTS = {'Hex', 'dHex', 'dHexNAc', 'HexNAc', 'HexN', 'HexA', 'Neu5Ac', 'Neu5Gc', 'Kdn', 'Pen', 'Me', 'S', 'P', 'PCho', 'PEtN', 'Ac', '-H2O', '+N3', '-H', *REPORTER_RESIDUES,
                      'Neu5Ac_a2-6', 'Neu5Ac_a2-3', 'Neu5Gc_a2-6', 'Neu5Gc_a2-3', 'Kdn_a2-6', 'Kdn_a2-3'}
-_SAME_FORMULA = {'Fru': 'Hex', 'Psi': 'Hex', 'Sor': 'Hex', 'Tag': 'Hex', 'Xlu': 'Pen', 'Api': 'Pen'}  # the ketohexoses, xylulose and the branched apiose, with the formula of a hexose or pentose
+_SAME_FORMULA = {'Fru': 'Hex', 'Psi': 'Hex', 'Sor': 'Hex', 'Tag': 'Hex', 'Xul': 'Pen', 'Api': 'Pen'}  # the ketohexoses, xylulose and the branched apiose, with the formula of a hexose or pentose
 _RING_FORM = re.compile(r'^((?:\d?d)?[A-Z][a-z]{2})f(?=NAc|\d|O|$)')  # the furanose f after a residue's stem (Araf, GalfNAc4S, Fruf6P, 6dAltf)
 _COUNTED_MODS = re.compile(r'^(?:[DL]-)?f?|-ol$|1(?:Ser|Thr|Asn|Cer)|[\dO]*(?:/\d+)*(?:PCho|PEtN|Ac|Me|S|P)')  # what glycan_to_composition accounts for beyond a residue's core: enantiomer, furanose, alditol, the dropped aglycones, and the substituents it counts
 _DEHYDRATED = re.compile(r'(?<![\w,-])(?:[DL]-4dThrHexA4en([^()]*)|\d,\d-Anhydro-([^()]+))(?=\(|$)')  # a residue that is its core minus water: a lyase's 4,5-unsaturated uronic acid (DeltaUA, of HexA) or an intramolecular anhydro sugar (3,6-Anhydro-Gal)
@@ -523,7 +523,7 @@ def map_to_basic(glycoletter: str, # Monosaccharide or linkage
     """Map monosaccharide/linkage to corresponding base form"""
     # the rarer enantiomer (D-Rha, L-IdoA2S) is of the same class
     bare = glycoletter[2:] if glycoletter[:2] in ('D-', 'L-') else glycoletter
-    # a furanose (Araf, GalfNAc4S), and a ketose or apiose (Fru, Fruf6P, Xluf, Apif), has the formula of its class, as Galf has that of Hex
+    # a furanose (Araf, GalfNAc4S), and a ketose or apiose (Fru, Fruf6P, Xulf, Apif), has the formula of its class, as Galf has that of Hex
     bare = _RING_FORM.sub(r'\1', bare)
     if (stem := bare[:3]) in _SAME_FORMULA and re.match(r'(?:[\dO]|$)', bare[3:]):
         bare = _SAME_FORMULA[stem] + bare[3:]

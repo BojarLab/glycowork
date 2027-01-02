@@ -14,7 +14,7 @@ RESIDUE = re.compile(r'(?:(?<=[DL])-|-(?=ol\b|onic|aric|ulos|uronic|Anhydro)|(?<
 LINKAGE = re.compile(r'\(([ab?]?)([\d?]+)-([\d?/]+)\)')
 SHORTHAND = re.compile(r'(.+?)([ab?])(\d+(?:/\d+)*|\?)')  # \d+, as the glycolyl O11 of Neu5Gc takes Fuc(a1-11)
 GROUP_SHORTHAND = re.compile(r'([ab](?=[\d?])|\?(?=\d))(\d+(?:/\d+)*|\?)')
-KETOSE = re.compile(r'Neu|Kd|Ko|Sia|Leg|Pse|Aci|Dha|Fus|Sug|Fru|Sor|Tag|Psi|Xlu|Sed|ulos')  # residues linked from C2
+KETOSE = re.compile(r'Neu|Kd|Ko|Sia|Leg|Pse|Aci|Dha|Fus|Sug|Fru|Sor|Tag|Psi|Xul|Sed|ulos')  # residues linked from C2
 QUANTIFIER = re.compile(r'(?:\{(\d*)(,?)(\d*)\}|([*+?]))(\??)')
 LOOKAROUND = re.compile(r'\((\?<?[=!])')
 

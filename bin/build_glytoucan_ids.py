@@ -220,6 +220,6 @@ if __name__ == '__main__':
         new = new.rsplit('/', 1)[-1]
         if old not in df_ids and old not in out and (new in df_ids or new in out):
             out[old] = new if new in df_ids or not GID.fullmatch(out[new]) else out[new]
-    with lzma.open(OUT, 'wt', preset = 9, encoding = 'utf-8') as f:
+    with lzma.open(OUT, 'wt', preset = 9 | lzma.PRESET_EXTREME, encoding = 'utf-8') as f:  # the settings of bin/audit_df_glycan.py, which rewrites this file too
         f.write(json.dumps(dict(sorted(out.items())), separators = (',', ':')))
     print(f'{len(out)} IDs: {sum(not GID.fullmatch(v) for v in out.values())} sequences, {sum(v in df_ids for v in out.values())} aliases into df_glycan')
