@@ -109,6 +109,7 @@ _OXFORD_MAPPING = {"A": "GlcNAc(b1-?)", "G": "Gal(b1-3/4)", "S": "Neu5Ac(a2-3/6)
                    "Lac": "Gal(b1-3/4)GlcNAc(b1-?)", "F": "Fuc(a1-3/4)", "LacDiNAc": "GalNAc(b1-4)GlcNAc(b1-?)"}
 _OXFORD_SIALIC_MAP = {'S': 'Neu5Ac', 'Sg': 'Neu5Gc', 'SAc': 'Neu5AcOAc', 'SgAc': 'Neu5GcOAc'}
 _GAG_NON_RED = {'U': 'HexA', 'D': 'L-4dThrHexA4en', 'G': 'GlcA', 'I': 'IdoA', 'g': 'Gal'}
+_DELTA_UA = re.compile(r'(?:[Δ∆]-?(?:4,5-?)?(?:HexA|GlcA|IdoA|GalA|UA)|(?<![A-Za-z])(?:[Dd]elta-?|[dD])UA)p?(?![c-z])')  # the 4,5-unsaturated uronate at the non-reducing end of a lyase product: ΔUA, ΔHexA, ΔGlcA, ΔIdoA, dUA, DeltaUA
 _GAG_NON_RED_SULF = {'0': '', '2': '2S'}
 _GAG_HEXOSAMINE = {'A': 'GlcNAc', 'a': 'GalNAc', 'S': 'GlcNS', 'H': 'GlcN'}
 _GAG_HEXOSAMINE_SULF = {'0': '', '3': '3S', '4': '4S', '6': '6S', '9': '3S6S', '10': '4S6S'}
@@ -2560,6 +2561,8 @@ def looks_like_oxford(glycan: str # Glycan string in any nomenclature
         return True
     if OXFORD_LONE_RESIDUE.fullmatch(glycan):
         return False
+    if '-' in glycan and all(part in lib for part in glycan.split('-')):  # GlcA2S-GlcNS6S and GalNAc4S-GlcA are chains of residues, not A2S and A4S
+        return False
     if not OXFORD_HAS_NONZERO_DIGIT.search(glycan):
         return False
     if re.search(r'(?<![A-Za-z])[HN]\d', glycan):  # Hex/HexNAc counts mark a composition (H9N2, H5N4F1A2); oxford_to_iupac has no reading for them and would silently return a bare core
@@ -2632,6 +2635,9 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
         glycan = glycoctxml_to_iupac(glycan)
     glycan = re.sub('[\u2010-\u2015\u2212]', '-', glycan.strip()).replace(' ', '')  # hyphen, non-breaking hyphen, figure/en/em dash, and minus sign from PDF copy-paste all mean '-'
     glycan = _COMP_ADDUCT.sub('', glycan)  # an ion written after the glycan, 'FA2G2S1 [M+Na]+' or 'N4H5F1+Ammonium(+17)', names that glycan
+    glycan, delta_ua = _DELTA_UA.subn('L-4dThrHexA4en', re.sub(r'(?<=Glc|Ido|Gal|Man|Hex)UA', 'A', glycan)) if 'UA' in glycan or 'Δ' in glycan or '∆' in glycan else (glycan, 0)  # GlcUA and IdoUA are GlcA and IdoA; ΔUA is L-4dThrHexA4en, as in the disaccharide codes (D2S6)
+    if 'S)' in glycan or 'P)' in glycan:
+        glycan = re.sub(r'(?<=[A-Za-z])\((\d[SP](?:,\d[SP])*)\)(?![A-Z])', lambda m: m.group(1).replace(',', ''), glycan)  # a sulfate or phosphate in parentheses behind its residue: IdoA(2S)-GlcNS(6S), GlcNS(3S,6S), Gal(6S)b1-4GlcNAc
     if '//' in glycan:
         glycan = CSDB_COMMENT.sub('', glycan)
     if 'Subst' in glycan or 'subst' in glycan:
@@ -2646,7 +2652,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     glycan = re.sub(r'^G([01])(F?)-(?:N|GN|GlcNAc)$', lambda m: f"{'F' if m[2] else ''}A1{'G1' if m[1] == '1' else ''}", glycan, flags = re.IGNORECASE)  # IgG names: G0F-N lacks an antennary GlcNAc (FA1), whereas G0FN, which the separator-free lookup below would also give it, is bisected
     mapped_glycan = GLYCAN_MAPPINGS.get(re.sub(r'[-_]', '', glycan.lower()))
     from glycowork.motif.smiles import smiles_to_iupac, looks_like_smiles, SKELETONS
-    is_residue = lambda name: name in lib or (stem := _MONO_STEM.sub('', name)) in lib or stem in SKELETONS or re.match(r'\dd', name) is not None  # Talf, Psi, and 3d6dHex are residues that lib lacks, not substituents
+    is_residue = lambda name: name in lib or (stem := _MONO_STEM.sub('', name)) in lib or stem in SKELETONS or re.match(r'(?:[DL]-)?\dd', name) is not None  # Talf, Psi, 3d6dHex, and L-4dThrHexA4en2S are residues that lib lacks, not substituents
     if mapped_glycan and not (glycan[-1] in 'ab' and glycan[
         :-1].rstrip('-_') in lib):  # 'Gala' and 'Gal-a' are Gal with an a-anomer, not the alpha-Gal epitope 'gala'
         return mapped_glycan
@@ -2698,6 +2704,8 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     elif looks_like_smiles(glycan):  # SMILES hook
         glycan = smiles_to_iupac(glycan)
     glycan = re.sub(r'^(?!-)(.*\((?:[abx?]?[12]))-?$', r'\1-?)', glycan)  # a sequence ending in an unterminated linkage keeps it as an open linkage; left alone, the dash is dropped further down and the dangling '(b1' later reads as an extra residue that shifts every main-chain linkage label in GlycoDraw. A repeat unit is exempt: its trailing linkage is closed by the leading one, not open
+    if '-(' in glycan:
+        glycan = re.sub(r'(?<=[A-Za-z\d])-(?=\([abαβx?]?[12](?:-|→))|(?:(?<=[12][-→][\d?]\))|(?<=[12]->[\d?]\)))-(?=[A-Z\[])', '', glycan)  # dashes around a parenthesized linkage: GlcA-(1→3)-GalNAc, Gal-(b1-4)-Glc
     # Canonicalize usage of monosaccharides and linkages
     # Anomeric indicator placed before parentheses
     if len(re.findall(r'\(', glycan)) == len(re.findall(r'[βα]\(', glycan)):
@@ -2742,7 +2750,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     if '-' in glycan:
         glycan = re.sub(r'(?<=[a-z])1?-(?:O-)?(?=(?!(?:Ser|Thr|Asn|Cer|OMe|Me)$)[A-Z][^()\[\]{}\-]*$)', '-', glycan)  # GalNAca1-Sp8 or Glcb1-OCH2CH2NH2 to GalNAca-Sp8, trimmed below; amino acid, ceramide and methyl aglycones are kept
         last_dash = glycan.rindex('-')
-        if bool(re.search(r'[a-z]\-[a-zA-Z]', glycan[last_dash - 1:])) and not glycan[last_dash + 1:].startswith(('ol', 'onic', 'aric', 'ulos', 'uronic')) and glycan[
+        if bool(re.search(r'[a-zANPS]\-[a-zA-Z]', glycan[last_dash - 1:])) and not glycan[last_dash + 1:].startswith(('ol', 'onic', 'aric', 'ulos', 'uronic')) and glycan[
             last_dash + 1:] not in lib and _MONO_STEM.sub('', glycan[last_dash + 1:]) not in lib and glycan[last_dash + 1:-1] not in lib:  # alditol and acid suffixes (-ol, -onic, -aric, -ulosonic, -ulosaric, -uronic) are part of the residue, not a linker, and neither is a modified residue like the Tal6P of 2,5-Anhydro-Tal6P or a lone residue with its anomer (1,5-Anhydro-Hexb)
             tail_mono = re.match(r'[A-Z][A-Za-z]*', glycan[last_dash + 1:])
             glycan = glycan[:last_dash - 1] + glycan[last_dash + 1:] if glycan[last_dash - 1] in 'ab' and tail_mono and tail_mono.group() in lib else glycan[:last_dash]
@@ -2764,6 +2772,7 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     glycan = re.sub(r'([A-Z][a-z]*)([a-b])\-(?=[A-Z])', r'\1\g<2>1-?', glycan)
     # Open linkages (e.g., "c-")
     glycan = re.sub(r'([a-np-z])\-([A-Z][^\-])', r'\1?1-?\2', glycan)
+    glycan = re.sub(r'(?<![A-Za-z\d])((?:[DL]-)?[A-Za-z\d]*[A-Zo\d])-(?=((?:[DL]-)?[A-Z][A-Za-z\d]*)(?![A-Za-z\d]))', lambda m: f'{m.group(1)}?1-?' if is_residue(m.group(1)) and is_residue(m.group(2)) else m.group(), glycan)  # the same behind a residue that ends in a capital, a digit, or an o: GlcA-GlcNAc, IdoA2S-GlcNS6S, Kdo-Kdo
     # Open linkages2 (e.g., "1-")
     glycan = re.sub(r'([1-2])\-(\))', r'\1-?\2', glycan)
     # Missing linkages (e.g., "c)")
@@ -2901,6 +2910,8 @@ def _canonicalize_iupac(glycan: str | int  # Glycan sequence in any supported fo
     glycan = sanitize_iupac(glycan)
     glycan = re.sub(r'(?<![^()\[\]{}])([^()\[\]{}]*5[AG]c)\((?:\?|a)(1)?', lambda m: m.group() if re.search(r'[A-Z][a-z]{2}f', m.group(1)) else f"{m.group(1)}(a{'2' if m.group(2) else ''}",
                     glycan)  # Neu5Ac(?1- to Neu5Ac(a2-, but a furanose's 5-O-acyl, as in Araf2Ac3Ac5Ac(a1-6), keeps its C1
+    if delta_ua:
+        glycan = re.sub(r'(L-4dThrHexA4en[^()\[\]{}]*\()[ab?](?=1-)', r'\1a', glycan)  # elimination leaves C1 as it was in b-D-GlcA or a-L-IdoA, and that carbon is alpha in the L-threo name, whatever anomer was written
     glycan = multireplace(_sia_onto_neu(glycan), _POST_PROCESS)
     # Assume every unknown "monosaccharide" at the reducing end is a modification and glue it to the preceding monosaccharide
     glycan = re.sub(r'\(([ab\?])([1-2])-([\d\?]+)\)([A-Z][A-Za-z]*)$',

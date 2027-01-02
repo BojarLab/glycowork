@@ -7,6 +7,7 @@
 ### motif
 #### processing
 ##### Added ✨
+- `canonicalize_iupac` reads the unsaturated uronate of lyase products written as `ΔUA`, `ΔHexA`, or `dUA` (`ΔUA2S-GlcNS6S` is `L-4dThrHexA4en2S(a1-?)GlcNS6S`) ()
 
 ##### Changed 🔄
 - `canonicalize_iupac` gives identical arms with the same open positions one each (`Man(a1-3/6)[Man(a1-3/6)]Man` is `Man(a1-3)[Man(a1-6)]Man`) (72f2430)
@@ -16,7 +17,7 @@
 - `PDB_TO_IUPAC` maps `WOA` to `GalA(a` (was `GalA(b`) and adds the 17 reducing-end GLYCAM codes of GlycoShape's current downloads (`ZaD`, `5AU`, `3BC`, `8SB`, and monosaccharide codes such as `0SB` and `0CD`), so glycontact annotates their structures (1bf6a0e)
 - `max_specify_glycan` keeps `dHexNAc` instead of turning it into `FucNAc` in animals (f806ac8)
 - `glycan_to_smiles` builds alditols linked from their last carbon (`Rib5P-ol(5-1)Rib5P-ol`) (2d50c6b)
-- `glycan_to_smiles` builds a group that may sit on several positions (`Gal3/6S(b1-4)GlcNAc`) on the first open one, as it does for linkages; `strict = True` refuses it ()
+- `glycan_to_smiles` builds a group that may sit on several positions (`Gal3/6S(b1-4)GlcNAc`) on the first open one, as it does for linkages; `strict = True` refuses it (83219d9)
 - `smiles_to_iupac` reads reducing ends drawn as open chains, as in ChEBI and PubChem (`O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO` is `Glc`) (a266319)
 - `smiles_to_iupac` names a non-reducing sugar the same from every atom order, sucrose as `Fruf(b2-1)Glc` (a266319)
 - `canonicalize_iupac` gives sucrose its IUPAC order, `Fruf(b2-1)Glc` (a266319)
@@ -41,6 +42,12 @@
 - `canonicalize_iupac` keeps a methylphosphate on its position (`Man6PMe`, was `ManMe6P`) (51c7758)
 - `get_class` no longer calls a glycan that ends in an anhydro sugar (`IdoA2S(a1-4)2,5-Anhydro-Man`) an O-glycan (0d1298d)
 - `canonicalize_iupac` reads position lists of methyl groups (`Rha2,3,4Me3` is `Rha2Me3Me4Me`) (ef9dee9)
+- `canonicalize_iupac` reads dash-separated chains of sulfated and acidic residues (`IdoA2S-GlcNS6S` is `IdoA2S(?1-?)GlcNS6S`, was `IdoAGlcNS2S6S`) ()
+- `canonicalize_iupac` no longer reads chains such as `GlcA2S-GlcNS6S` as Oxford names ()
+- `canonicalize_iupac` reads sulfates and phosphates in parentheses behind their residue (`Gal(6S)b1-4GlcNAc` is `Gal6S(b1-4)GlcNAc`) ()
+- `canonicalize_iupac` trims a spacer behind a sulfated or acidic residue (`Gal(b1-3)GalNAc6S-Sp8`) ()
+- `canonicalize_iupac` drops the dashes around a parenthesized linkage (`GlcA-(1→3)-GalNAc` is `GlcA(?1-3)GalNAc`) ()
+- `canonicalize_iupac` reads `GlcUA`, `IdoUA`, and `HexUA` as `GlcA`, `IdoA`, and `HexA` ()
 
 ##### Deprecated ⚠️
 
@@ -48,7 +55,7 @@
 ##### Added ✨
 - `get_ion_mzs` and `mz_to_composition` take the adducts `Ca2+` and `Mg2+` (`[M+Ca]2+`) (51c7758)
 - `PEPTIDE_MODIFICATIONS` knows `Carboxymethyl` (050a9d8)
-- `PEPTIDE_MODIFICATIONS` knows `Dicarbamidomethyl`, `Met->Hsl`, and `Met->Hse` ()
+- `PEPTIDE_MODIFICATIONS` knows `Dicarbamidomethyl`, `Met->Hsl`, and `Met->Hse` (a5f81f1)
 - `composition_to_mass`, `glycan_to_mass`, and `get_formula` take `sample_prep = 'deuteroperacetylated'` (CD3CO acetyls) (0d1298d)
 - `composition_to_mass`, `glycan_to_mass`, and `get_formula` take `sialic_derivatization = '3-NPH'` (3-nitrophenylhydrazides of sialic acids) (ef9dee9)
 

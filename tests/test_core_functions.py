@@ -633,6 +633,25 @@ def test_canonicalize_iupac():
     assert canonicalize_iupac('D0H0') == 'L-4dThrHexA4en(?1-?)GlcN'
     assert canonicalize_iupac('D2S9') == 'L-4dThrHexA4en2S(?1-?)GlcNS3S6S'
     assert canonicalize_iupac('D2a4') == 'L-4dThrHexA4en2S(?1-?)GalNAc4S'
+    assert canonicalize_iupac('ΔUA2S-GlcNS6S') == 'L-4dThrHexA4en2S(a1-?)GlcNS6S'
+    assert canonicalize_iupac('ΔUA(β1-3)GalNAc4S') == 'L-4dThrHexA4en(a1-3)GalNAc4S'  # written after the GlcA it came from; the same C1 is α in the L-threo name
+    assert canonicalize_iupac('∆HexA(1-4)GlcNAc(a1-4)GlcA(b1-4)GlcNAc') == 'L-4dThrHexA4en(a1-4)GlcNAc(a1-4)GlcA(b1-4)GlcNAc'
+    assert canonicalize_iupac('ΔUAp(2S)-(1→4)-GlcNS') == 'L-4dThrHexA4en2S(a1-4)GlcNS'
+    assert canonicalize_iupac('dUA-GlcNAc') == 'L-4dThrHexA4en(a1-?)GlcNAc'
+    assert round(glycan_to_mass(canonicalize_iupac('ΔUA2S-GlcNS6S')), 4) == round(glycan_to_mass('L-4dThrHexA4en2S(a1-4)GlcNS6S'), 4)
+    assert canonicalize_iupac('ΔUA(2S)-(1→4)-GlcNS(6S)') == 'L-4dThrHexA4en2S(a1-4)GlcNS6S'
+    assert canonicalize_iupac('ΔUAa1-4GlcNS6Sa1-4IdoA2S') == 'L-4dThrHexA4en(a1-4)GlcNS6S(a1-4)IdoA2S'
+    assert canonicalize_iupac('ΔUA2S-GlcNS6S-IdoA2S-GlcNS6S') == 'L-4dThrHexA4en2S(a1-?)GlcNS6S(?1-?)IdoA2S(?1-?)GlcNS6S'
+    assert canonicalize_iupac('Glc(b1-4)L-4dThrHexA4en(b1-4)Kdo') == 'Glc(b1-4)L-4dThrHexA4en(b1-4)Kdo'  # only the shorthand sets the anomer
+    assert canonicalize_iupac('GlcA2S-GlcNS6S') == 'GlcA2S(?1-?)GlcNS6S'  # a chain of residues, not Oxford's A2S
+    assert canonicalize_iupac('GlcNS6S-GlcA-GlcNS3S6S-IdoA2S-GlcNS6S-OMe') == 'GlcNS6S(?1-?)GlcA(?1-?)GlcNS3S6S(?1-?)IdoA2S(?1-?)GlcNS6S'  # fondaparinux as the field writes it
+    assert canonicalize_iupac('Kdo-Kdo') == 'Kdo(?1-?)Kdo'
+    assert canonicalize_iupac('IdoA(2S)-GlcNS(3S,6S)') == 'IdoA2S(?1-?)GlcNS3S6S'
+    assert canonicalize_iupac('Gal(6S)b1-4GlcNAc') == 'Gal6S(b1-4)GlcNAc'
+    assert canonicalize_iupac('Man(6P)a1-2Man') == 'Man6P(a1-2)Man'
+    assert canonicalize_iupac('GlcA-(1→3)-GalNAc') == 'GlcA(?1-3)GalNAc'
+    assert canonicalize_iupac('Gal(b1-3)GalNAc6S-Sp8') == 'Gal(b1-3)GalNAc6S'
+    assert canonicalize_iupac('GlcUAb1-3GlcNAc') == 'GlcA(b1-3)GlcNAc'
     assert round(glycan_to_mass(canonicalize_iupac('D2S9')), 4) == 656.9282
     assert canonicalize_iupac("M4") == "Man(a1-2/3/6)Man(a1-3/6)[Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
     assert canonicalize_iupac("man 4") == "Man(a1-2/3/6)Man(a1-3/6)[Man(a1-3/6)]Man(b1-4)GlcNAc(b1-4)GlcNAc"
