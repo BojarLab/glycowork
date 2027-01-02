@@ -196,6 +196,8 @@ ANOMERIC = {  # what a modification on the anomeric position replaces that whole
     'Pam': 'C' * 15 + 'C(=O)O', 'Ste': 'C' * 17 + 'C(=O)O', 'Ole': 'CCCCCCCC/C=C\\CCCCCCCC(=O)O',
 }
 CARBOXYL = {'Me': 'OC', 'Et': 'OCC', 'Am': 'N', 'NAm': 'N', 'N': 'N', 'NMe': 'NC', 'EtN': 'NCCO', 'GroN': 'NC(CO)CO'}  # what a modification on the carboxyl carbon of a uronic or ulosonic acid does to its hydroxyl: a methyl or ethyl ester, an amide, a methylamide (Neu1NMe5Ac, the a2-3 product of SALSA), or the amide of ethanolamine (GlcA6EtN) or serinol (GlcA6GroN, GalAGroN), with which C. jejuni amidates the GlcA of its HS:2 capsule (PMID 12392544, 39854681)
+AMINO_ACIDS = {'Gly': 'NCC(=O)O', 'Ala': 'NC(C)C(=O)O', 'Ser': 'NC(CO)C(=O)O', 'Thr': 'NC(C(C)O)C(=O)O', 'Lys': 'NC(CCCCN)C(=O)O', 'Glu': 'NC(CCC(=O)O)C(=O)O'}  # amides of a uronic acid with the alpha-amine of an amino acid (GalA6Ala, GlcALys); the stereocentre stays open, as the names do not state it and nature uses both: L-Thr in E. coli K54 (PMID 3896488), D-allo-Thr in E. coli O110 (PMC7685785)
+CARBOXYL |= AMINO_ACIDS
 URONIC = 'C(=O){A}'  # what 'A' does to the primary alcohol: oxidize it to a carboxylic acid, whose hydroxyl stays a slot until the end
 ULOSONIC = '{r}(C(=O)O)'  # C1 of an ulosonic acid, which is its carboxyl rather than its anomeric center
 WILDCARDS = {'Sia', 'dNon', 'ddNon', 'ddHex', 'Monosaccharide', 'Unknown', 'Assigned', 'Sug'}  # 'Hex', 'dHex' and 'Pen' are stereochemistry-free skeletons instead
@@ -278,7 +280,7 @@ def _split_token(token: str  # Monosaccharide token such as 'GlcNAc6S', 'LDManHe
     skeleton, rest, mods = match.group() + states, token[match.end():], []
     while rest:
         m = _MOD_RE.match(rest)
-        if not m:
+        if not m or (m.group(2) in AMINO_ACIDS and re.match('[A-NP-Z]', rest[m.end():])):  # GalA6ThrAc or GalAAlaLys: what follows an amino acid without a position sits on it, not on the sugar
             raise GlycanSMILESError(f"cannot read modification '{rest}' of '{token}'")
         mods.append((int(m.group(1)) if m.group(1) else None, m.group(2)))
         rest = rest[m.end():]
@@ -421,16 +423,18 @@ def _residue(token: str, # Monosaccharide token
             template = template.replace('C{p%d}' % acid, URONIC)
             hetero.pop(acid)
             continue
-        if acid is not None and (position == acid or (position is None and (mod in ('Am', 'NAm') or mod not in SUBSTITUENTS))):  # GlcAGroN: a group that only exists on the carboxyl
+        if acid is not None and (position == acid or (position is None and (mod in ('Am', 'NAm') or mod in AMINO_ACIDS or mod not in SUBSTITUENTS))):  # GlcAGroN or GalAAla: a group that belongs on the carboxyl
             if mod not in CARBOXYL:
                 raise GlycanSMILESError(f"'{mod}' is not defined on the carboxyl of '{token}'")
+            if '{A}' not in template:
+                raise GlycanSMILESError(f"'{token}' has more than one group on its carboxyl")
             template = template.replace('{A}', CARBOXYL[mod])
             continue
         if mod == 'Pyr' and len(pyruvates) == 2 and position in pyruvates:
             template = template.replace('{p%d}' % position, 'OC%s(C)C(=O)O' % bridge if position == pyruvates[0] else 'O%s' % bridge)
             hetero.pop(position, None)
             continue
-        group = SUBSTITUENTS.get(mod)
+        group = SUBSTITUENTS.get(mod, SUBSTITUENTS.get('N' + mod) if hetero.get(position) == 'N' else None)  # GalN2Ala is GalNAla
         if group is None:
             raise GlycanSMILESError(f"unsupported modification '{mod}' in '{token}'")
         if position is None and mod[0] != 'N':  # where a sulfate or phosphate goes is only decided once the linkages are known
@@ -1113,7 +1117,7 @@ def _residue_graph(residues: list, # Perceived residues
                 spelled = [[(None, group)], [(None, 'N'), (default, group[1:])], [(default, group)]]
                 choices.append([spelled[1], spelled[0], spelled[2]] if group[1:] in NUMBERED_N else spelled)
             else:
-                choices.append([[(None, 'N@')], [(position, group)]] if position == acid is not None and group == 'N' else [[(position, group)], [(None, group + '@')]] if position == acid is not None and group in CARBOXYL and group not in SUBSTITUENTS else [[(position, group)]])  # GlcA6GroN or GalAGroN on serinol's amide
+                choices.append([[(None, 'N@')], [(position, group)]] if position == acid is not None and group == 'N' else [[(position, group)], [(None, group + '@')]] if position == acid is not None and group in CARBOXYL and (group in AMINO_ACIDS or group not in SUBSTITUENTS) else [[(position, group)]])  # GlcA6GroN or GalAGroN on serinol's amide
         core, states = re.fullmatch(r'(.*?)((?:\d+(?:Ulo|en))*)', residue['skeleton']).groups()  # D-6dXylHexNAc4Ulo and L-4dThrHexA4en name their keto and ene positions last
         systematic = core[1:2] != '-' and core not in SKELETONS and not residue['chain'] and (match := _SKELETON_RE.fullmatch(core)) is not None and match.group(5) and not match.group(1)  # a systematic name states its enantiomer (D-6dAltHep), which glycowork leaves out of Gal, 8eLeg or LDManHep unless lib only knows it that way (2,5-Anhydro-D-Tal)
         from glycowork.glycan_data.loader import lib  # loaded lazily, as loader sits above this module
