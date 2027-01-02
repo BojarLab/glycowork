@@ -226,6 +226,7 @@ _SKELETON_RE = re.compile(r'(?:([DL]{2})-?)?((?:\d+,)*\d+d)?(?:(\d+)e)?(?:((?:' 
     set(SKELETONS) | set(ALDITOLS), key = len, reverse = True)) + r'))(f?)((?:\d+(?:Ulo|en))*)')  # glycero letters, deoxy and epimer positions, then configurations and chain length or a named skeleton, ring, keto and ene positions
 _PREFIX_RE = re.compile(r'([DL])-|(\d+),(\d+)-Anhydro-')
 _MOD_RE = re.compile(r'(\d*)(' + '|'.join(sorted(_MOD_NAMES, key = len, reverse = True)) + r')')
+_OPTIONS_RE = re.compile(r'\d+(?:/\d+)+(?=[A-Z])')  # the positions a group may sit on, as in Gal3/6S or Glc3/6P-ol
 _ATOM_RE = re.compile(r'\[[^\]]*\]|Br|Cl|[BCNOPSFI]')
 _SLOT_RE = re.compile(r'\{p(\d)\}')
 _HOLDERS = ('O', 'N', 'S', 'F', 'Cl', 'Br', 'I')  # elements that can sit on a numbered carbon in place of its hydroxyl
@@ -490,6 +491,21 @@ _FISCHER_NAMES = {sides: f"{dl}-{name}" for name, fischer in FISCHER.items() for
 _FISCHER_SIDES = {name: sides for sides, name in _FISCHER_NAMES.items()}
 
 
+def _settle_positions(token: str, # Monosaccharide token, such as 'Gal3/6S'
+                      targets: list, # Positions the linkages onto this residue go to, such as ['3', '3/6', '?']
+                      strict: bool = False # Raise instead of settling on a position
+                      ) -> str: # Token with one position per group, such as 'Gal3S'
+    "Put a group that may sit on several positions on the first one that no linkage and no other group needs"
+    while uncertain := _OPTIONS_RE.search(token):
+        taken = set(targets) | set(re.findall(r'(?<![\d/])\d+(?=[A-Z])', token))
+        free = [p for p in uncertain.group().split('/') if p not in taken]
+        if strict or not free:
+            raise GlycanSMILESError(f"'{token}' has no {'known' if free else 'free'} position for '{uncertain.group()}{token[uncertain.end():]}'")
+        position = min(free, key = lambda p: any(p in t.split('/') for t in targets))  # HexNAc(b1-3/4)Gal3/6S: the sulfate leaves position 3 to the linkage
+        token = token[:uncertain.start()] + position + token[uncertain.end():]
+    return token
+
+
 def _alditol_from_last_carbon(token: str, # Alditol token, such as 'Rib5P-ol' or 'Glc6P-ol'
                               donor: str # Position its linkage leaves from
                               ) -> tuple | None: # (The same alditol numbered from its other end, as in L-Rib1P-ol or L-Gul1P-ol, its number of carbons), or None unless it leaves its last carbon and has a configuration to turn around
@@ -522,6 +538,8 @@ def graph_to_smiles(graph: GlycanGraph | nx.DiGraph,  # Glycan graph, as produce
     if len(_component(graph, next(iter(graph)))) != len(graph):
         raise GlycanSMILESError('glycan graph is disconnected; a floating substituent has no defined attachment point')
     labels, turned = {n: graph.nodes[n]['string_labels'] for n in graph.nodes}, {}
+    for node in [n for n in labels if _OPTIONS_RE.search(labels[n])]:
+        labels[node] = _settle_positions(labels[node], [labels[link].split('-')[-1] for link in graph.succ[node]], strict = strict)
     for node, link in ((node, link) for node in labels for link in graph.pred[node]):  # an alditol linked from its last carbon is built as the same alditol numbered from that end
         if labels[node].endswith('-ol') and (renumbered := _alditol_from_last_carbon(labels[node], labels[link].split('-')[0].lstrip('ab?'))):
             labels[node], carbons = renumbered

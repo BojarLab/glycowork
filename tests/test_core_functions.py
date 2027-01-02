@@ -1557,6 +1557,26 @@ def test_strict_refuses_to_guess_a_position():
             glycan_to_smiles(glycan)
 
 
+@pytest.mark.parametrize('glycan, settled', [
+    ('Gal3/6S(b1-3)GalNAc', 'Gal3S(b1-3)GalNAc'),
+    ('Neu5Ac(a2-3)Gal3/6S(b1-4)GlcNAc', 'Neu5Ac(a2-3)Gal6S(b1-4)GlcNAc'),
+    ('HexNAc(b1-3/4)Gal3/6S(b1-3)GalNAc', 'HexNAc(b1-3)Gal6S(b1-3)GalNAc'),  # a linkage that may need position 3 gets it
+    ('Neu5Ac(a2-3/6)Gal3/6S(b1-3)GalNAc', 'Neu5Ac(a2-6)Gal3S(b1-3)GalNAc'),
+    ('GalNAc4S4/6S(b1-4)GlcA', 'GalNAc4S6S(b1-4)GlcA'),
+    ('Fuc(a1-3)GalNAc4/6PCho(b1-4)GlcNAc', 'Fuc(a1-3)GalNAc4PCho(b1-4)GlcNAc'),
+    ('Gal(b1-4)Glc3/6P-ol', 'Gal(b1-4)Glc3P-ol')])
+def test_smiles_of_a_group_with_several_positions(glycan, settled):
+    assert glycan_to_smiles(glycan) == glycan_to_smiles(settled)
+    assert compare_glycans(settled, glycan)
+    with pytest.raises(GlycanSMILESError, match = 'no known position'):
+        glycan_to_smiles(glycan, strict = True)
+
+
+def test_smiles_refuses_a_group_without_an_open_position():
+    with pytest.raises(GlycanSMILESError, match = 'no free position'):
+        glycan_to_smiles('Neu5Ac(a2-3)[GlcNAc(b1-6)]Gal3/6S(b1-3)GalNAc')  # not a sulfate bridging the galactose and a linkage
+
+
 def test_molecule_graph_matches_rdkit():
     Chem = pytest.importorskip('rdkit.Chem')
     for glycan, expected in KNOWN:
